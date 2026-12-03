@@ -80,11 +80,6 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
       .map((line) => line.trim())
       .filter(Boolean);
 
-    if (syllabus.length === 0) {
-      setFeedback({ type: 'error', text: 'কমপক্ষে একটি সিলেবাস মডিউল লিখুন (প্রতি লাইনে একটি)।' });
-      return;
-    }
-
     setSaving(true);
     try {
       const payload = {
@@ -278,10 +273,9 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
 
             <div className="md:col-span-2">
               <label className="block text-xs font-semibold text-[#1A1A19]">
-                সিলেবাস মডিউল (প্রতি লাইনে একটি)
+                সিলেবাস মডিউল (প্রতি লাইনে একটি, ঐচ্ছিক)
               </label>
               <textarea
-                required
                 rows={4}
                 value={form.syllabusText}
                 onChange={(e) => setForm({ ...form, syllabusText: e.target.value })}

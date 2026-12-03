@@ -76,9 +76,9 @@ export const topicInputSchema = z.object({
   audience: z.string().trim().min(2, 'Target audience is required').max(160),
   summary: z.string().trim().min(10, 'Summary must be at least 10 characters').max(1200),
   syllabus: z
-    .array(z.string().trim().min(2).max(180))
-    .min(1, 'At least one syllabus module is required')
-    .max(16),
+    .array(z.string().trim().min(1).max(500))
+    .optional()
+    .default([]),
   isPublished: z.boolean().default(true),
 });
 

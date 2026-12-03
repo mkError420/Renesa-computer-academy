@@ -261,19 +261,21 @@ export function TrainingAndVerifyPage({
                         <p className="text-xs text-[#57534E]">
                           কাদের জন্য: <span className="text-[#1A1A19] font-medium">{topic.audience}</span>
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => toggleSyllabus(topic.id)}
-                          aria-expanded={isExpanded}
-                          className="min-h-[36px] text-xs font-semibold text-[#1B365D] hover:underline whitespace-nowrap cursor-pointer"
-                        >
-                          {isExpanded
-                            ? 'সিলেবাস লুকান'
-                            : `সিলেবাস দেখুন (${topic.syllabus.length}টি মডিউল)`}
-                        </button>
+                        {topic.syllabus.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => toggleSyllabus(topic.id)}
+                            aria-expanded={isExpanded}
+                            className="min-h-[36px] text-xs font-semibold text-[#1B365D] hover:underline whitespace-nowrap cursor-pointer"
+                          >
+                            {isExpanded
+                              ? 'সিলেবাস লুকান'
+                              : `সিলেবাস দেখুন (${topic.syllabus.length}টি মডিউল)`}
+                          </button>
+                        )}
                       </div>
 
-                      {isExpanded && (
+                      {isExpanded && topic.syllabus.length > 0 && (
                         <div className="mt-5 pt-5 border-t border-[#EBE7DF] bg-white border px-5 py-4">
                           <p className="text-xs font-semibold text-[#57534E] mb-3">
                             কোর্সের মডিউলসমূহ

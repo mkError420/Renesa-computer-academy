@@ -146,9 +146,13 @@ final class Validator
             $details[] = 'summary: Summary must be between 10 and 1200 characters';
         }
 
-        $syllabus = self::cleanStringArray($syllabusRaw, 2, 180);
-        if (count($syllabus) < 1 || count($syllabus) > 16) {
-            $details[] = 'syllabus: At least one syllabus module (max 16) is required';
+        if ($syllabusRaw === null || $syllabusRaw === []) {
+            $syllabus = [];
+        } else {
+            $syllabus = self::cleanStringArray($syllabusRaw, 1, 500);
+            if ($syllabus === []) {
+                $details[] = 'syllabus: Each syllabus module must be between 1 and 500 characters';
+            }
         }
 
         if ($details !== []) {

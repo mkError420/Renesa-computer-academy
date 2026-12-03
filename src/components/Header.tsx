@@ -15,9 +15,9 @@ interface HeaderProps {
 
 const NAV_ITEMS: Array<{ route: PageRoute; label: string }> = [
   { route: 'services', label: 'সেবাসমূহ' },
-  { route: 'about', label: 'আমাদের কথা' },
   { route: 'training', label: 'প্রশিক্ষণ' },
   { route: 'verify', label: 'সার্টিফিকেট যাচাই' },
+  { route: 'about', label: 'আমাদের কথা' },
   { route: 'jobs', label: 'চাকুরী' },
 ];
 

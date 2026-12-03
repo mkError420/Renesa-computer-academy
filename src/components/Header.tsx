@@ -16,7 +16,6 @@ const NAV_ITEMS: Array<{ route: PageRoute; label: string }> = [
   { route: 'services', label: 'সেবাসমূহ' },
   { route: 'training', label: 'প্রশিক্ষণ' },
   { route: 'verify', label: 'সার্টিফিকেট যাচাই' },
-  { route: 'docs', label: 'API ডকুমেন্টেশন' },
 ];
 
 export function Header({ practiceName, currentRoute, onNavigate }: HeaderProps) {

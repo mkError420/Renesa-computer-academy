@@ -60,15 +60,6 @@ export function Footer({ settings, onNavigate }: FooterProps) {
                   সার্টিফিকেট যাচাই রেজিস্ট্রি
                 </button>
               </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('docs')}
-                  className="text-[#1A1A19] hover:text-[#1B365D] hover:underline cursor-pointer"
-                >
-                  Swagger / OpenAPI ডকুমেন্টেশন
-                </button>
-              </li>
             </ul>
           </div>
 
@@ -86,16 +77,6 @@ export function Footer({ settings, onNavigate }: FooterProps) {
               <p className="text-[#57534E] text-xs">
                 সনদ প্রদানকারী কর্তৃপক্ষ: {settings?.issuingAuthority || 'রেনেশ কম্পিউটার'}
               </p>
-              <p className="pt-1">
-                <a
-                  href="/api/openapi.json"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs text-[#1B365D] hover:underline"
-                >
-                  OpenAPI 3.0 JSON স্পেসিফিকেশন
-                </a>
-              </p>
             </div>
           </div>
         </div>
@@ -110,10 +91,6 @@ export function Footer({ settings, onNavigate }: FooterProps) {
             >
               অ্যাডমিন প্যানেল
             </button>
-            <span aria-hidden="true">·</span>
-            <a href="/api/docs" target="_blank" rel="noreferrer" className="hover:text-[#1A1A19] hover:underline">
-              API রেফারেন্স
-            </a>
           </div>
         </div>
       </div>

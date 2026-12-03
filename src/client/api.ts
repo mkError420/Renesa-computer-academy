@@ -214,6 +214,32 @@ export function updateAdminSettings(
   return requestJson('/api/admin/settings', { method: 'PUT', body: JSON.stringify(payload) }, token);
 }
 
+export async function uploadAdminImage(
+  token: string,
+  target: 'services' | 'training',
+  file: File
+): Promise<{ url: string }> {
+  const dataBase64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(new Error('Unable to read image file.'));
+    reader.readAsDataURL(file);
+  });
+
+  return requestJson(
+    '/api/admin/upload-image',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        target,
+        mimeType: file.type,
+        dataBase64,
+      }),
+    },
+    token
+  );
+}
+
 export function fetchAdminUsers(token: string): Promise<AdminUserRecord[]> {
   return requestJson('/api/admin/users', {}, token);
 }

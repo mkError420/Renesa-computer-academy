@@ -57,6 +57,24 @@ function isDuplicateKeyException(PDOException $e): bool
     return $e->getCode() === '23000' || (($e->errorInfo[1] ?? null) === 1062);
 }
 
+function detectImageExtension(string $bytes): ?string
+{
+    $len = strlen($bytes);
+    if ($len >= 3 && substr($bytes, 0, 3) === "\xFF\xD8\xFF") {
+        return 'jpg';
+    }
+    if ($len >= 8 && substr($bytes, 0, 4) === "\x89PNG") {
+        return 'png';
+    }
+    if ($len >= 12 && substr($bytes, 0, 4) === 'RIFF' && substr($bytes, 8, 4) === 'WEBP') {
+        return 'webp';
+    }
+    if ($len >= 6 && substr($bytes, 0, 3) === 'GIF') {
+        return 'gif';
+    }
+    return null;
+}
+
 try {
     $cfg = Database::config();
     $pdo = Database::connection();
@@ -65,6 +83,7 @@ try {
     $auth = new Auth($pdo, (string) ($cfg['session_secret'] ?? ''));
     $configuredPasscode = trim((string) ($cfg['admin_passcode'] ?? ''));
     $backupDir = (string) ($cfg['backup_dir'] ?? (__DIR__ . '/../backups'));
+    $uploadsDir = (string) ($cfg['uploads_dir'] ?? (__DIR__ . '/../../uploads'));
 
     $getAuthMode = static function () use ($configuredPasscode, $repo): string {
         if ($configuredPasscode !== '') {
@@ -436,6 +455,53 @@ try {
             jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
         }
         jsonResponse($repo->updateSettings($validated['data']));
+    }
+
+    // Admin Image Upload (Services & Training Hero/Banner images)
+    if ($method === 'POST' && $path === '/api/admin/upload-image') {
+        $requireAdmin();
+        $body = readJsonBody();
+        $target = is_string($body['target'] ?? null) ? $body['target'] : '';
+        $mimeType = is_string($body['mimeType'] ?? null) ? $body['mimeType'] : '';
+        $dataBase64 = is_string($body['dataBase64'] ?? null) ? $body['dataBase64'] : '';
+
+        if (!in_array($target, ['services', 'training'], true)) {
+            jsonResponse(['error' => 'Invalid upload target.'], 400);
+        }
+        if (!in_array($mimeType, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
+            jsonResponse(['error' => 'শুধুমাত্র JPG, PNG, WebP বা GIF ছবি আপলোড করা যাবে।'], 400);
+        }
+
+        $cleanB64 = preg_replace('/^data:image\/[a-zA-Z0-9+.-]+;base64,/', '', $dataBase64) ?? '';
+        $bytes = base64_decode($cleanB64, true);
+        if ($bytes === false || strlen($bytes) === 0 || strlen($bytes) > 4 * 1024 * 1024) {
+            jsonResponse(['error' => 'ছবির আকার ৪ মেগাবাইটের কম হতে হবে।'], 400);
+        }
+
+        $ext = detectImageExtension($bytes);
+        if ($ext === null) {
+            jsonResponse(['error' => 'শুধুমাত্র JPG, PNG, WebP বা GIF ছবি আপলোড করা যাবে।'], 400);
+        }
+
+        if (!is_dir($uploadsDir) && !mkdir($uploadsDir, 0755, true) && !is_dir($uploadsDir)) {
+            jsonResponse(['error' => 'আপলোড ফোল্ডার তৈরি করা যায়নি।'], 500);
+        }
+
+        $htaccessFile = rtrim($uploadsDir, DIRECTORY_SEPARATOR . '/') . DIRECTORY_SEPARATOR . '.htaccess';
+        if (!is_file($htaccessFile)) {
+            @file_put_contents(
+                $htaccessFile,
+                "Options -Indexes\n<FilesMatch \"\\.(php|phtml|php3|php4|php5|phar)$\">\n  Require all denied\n</FilesMatch>\n"
+            );
+        }
+
+        $filename = sprintf('%s-%d-%s.%s', $target, time(), bin2hex(random_bytes(4)), $ext);
+        $dest = rtrim($uploadsDir, DIRECTORY_SEPARATOR . '/') . DIRECTORY_SEPARATOR . $filename;
+        if (file_put_contents($dest, $bytes) === false) {
+            jsonResponse(['error' => 'ছবি সংরক্ষণ করা যায়নি।'], 500);
+        }
+
+        jsonResponse(['url' => '/uploads/' . $filename], 201);
     }
 
     // Admin Users & Roles Management

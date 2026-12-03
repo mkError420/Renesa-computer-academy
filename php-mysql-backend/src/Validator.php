@@ -256,6 +256,23 @@ final class Validator
         ];
     }
 
+    private const DEFAULT_WHATSAPP_NUMBER = '+880 1792-785028';
+    private const DEFAULT_SERVICES_IMAGE = '/src/assets/images/classic_advisory_hall_1796272461351.jpg';
+    private const DEFAULT_TRAINING_IMAGE = '/src/assets/images/classic_seminar_room_1796272463110.jpg';
+
+    public static function isSafeImageUrl(string $url): bool
+    {
+        $trimmed = trim($url);
+        if ($trimmed === '' || mb_strlen($trimmed) > 500) {
+            return false;
+        }
+        if (str_starts_with($trimmed, '/')) {
+            return !str_starts_with($trimmed, '//');
+        }
+        $scheme = parse_url($trimmed, PHP_URL_SCHEME);
+        return is_string($scheme) && in_array(strtolower($scheme), ['http', 'https'], true);
+    }
+
     /**
      * @param array<string, mixed> $input
      * @return array{ok: true, data: array<string, string>}|array{ok: false, error: string, details: array<int, string>}
@@ -268,9 +285,14 @@ final class Validator
         $heroHeading = self::cleanStr($input['heroHeading'] ?? '');
         $heroSummary = self::cleanStr($input['heroSummary'] ?? '');
         $contactEmail = self::cleanStr($input['contactEmail'] ?? '');
+        $whatsappNumber = array_key_exists('whatsappNumber', $input)
+            ? self::cleanStr($input['whatsappNumber'])
+            : self::DEFAULT_WHATSAPP_NUMBER;
         $officeLocation = self::cleanStr($input['officeLocation'] ?? '');
         $officeHours = self::cleanStr($input['officeHours'] ?? '');
         $issuingAuthority = self::cleanStr($input['issuingAuthority'] ?? '');
+        $servicesImageUrl = self::cleanStr($input['servicesImageUrl'] ?? '') ?: self::DEFAULT_SERVICES_IMAGE;
+        $trainingImageUrl = self::cleanStr($input['trainingImageUrl'] ?? '') ?: self::DEFAULT_TRAINING_IMAGE;
 
         if (mb_strlen($practiceName) < 2 || mb_strlen($practiceName) > 100) {
             $details[] = 'practiceName: Practice name must be 2–100 characters';
@@ -287,6 +309,9 @@ final class Validator
         if (!filter_var($contactEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($contactEmail) > 140) {
             $details[] = 'contactEmail: Valid contact email is required';
         }
+        if (mb_strlen($whatsappNumber) > 40) {
+            $details[] = 'whatsappNumber: WhatsApp number cannot exceed 40 characters';
+        }
         if (mb_strlen($officeLocation) < 2 || mb_strlen($officeLocation) > 120) {
             $details[] = 'officeLocation: Office location is required';
         }
@@ -295,6 +320,12 @@ final class Validator
         }
         if (mb_strlen($issuingAuthority) < 2 || mb_strlen($issuingAuthority) > 140) {
             $details[] = 'issuingAuthority: Issuing authority is required';
+        }
+        if (!self::isSafeImageUrl($servicesImageUrl)) {
+            $details[] = 'servicesImageUrl: Services image must be a valid http(s) or relative path URL';
+        }
+        if (!self::isSafeImageUrl($trainingImageUrl)) {
+            $details[] = 'trainingImageUrl: Training image must be a valid http(s) or relative path URL';
         }
 
         if ($details !== []) {
@@ -309,9 +340,12 @@ final class Validator
                 'heroHeading' => $heroHeading,
                 'heroSummary' => $heroSummary,
                 'contactEmail' => $contactEmail,
+                'whatsappNumber' => $whatsappNumber,
                 'officeLocation' => $officeLocation,
                 'officeHours' => $officeHours,
                 'issuingAuthority' => $issuingAuthority,
+                'servicesImageUrl' => $servicesImageUrl,
+                'trainingImageUrl' => $trainingImageUrl,
             ],
         ];
     }

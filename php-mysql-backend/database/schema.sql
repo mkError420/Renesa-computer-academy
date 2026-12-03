@@ -11,9 +11,12 @@ CREATE TABLE IF NOT EXISTS site_settings (
   hero_heading VARCHAR(200) NOT NULL,
   hero_summary TEXT NOT NULL,
   contact_email VARCHAR(140) NOT NULL,
+  whatsapp_number VARCHAR(40) NOT NULL DEFAULT '+880 1792-785028',
   office_location VARCHAR(120) NOT NULL,
   office_hours VARCHAR(120) NOT NULL,
   issuing_authority VARCHAR(140) NOT NULL,
+  services_image_url VARCHAR(500) NOT NULL DEFAULT '/src/assets/images/classic_advisory_hall_1796272461351.jpg',
+  training_image_url VARCHAR(500) NOT NULL DEFAULT '/src/assets/images/classic_seminar_room_1796272463110.jpg',
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT chk_singleton_settings CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

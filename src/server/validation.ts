@@ -109,15 +109,50 @@ export const certificateInputSchema = z.object({
   notes: z.string().trim().max(500).optional().default(''),
 });
 
+export const DEFAULT_SERVICES_IMAGE_URL = '/src/assets/images/classic_advisory_hall_1796272461351.jpg';
+export const DEFAULT_TRAINING_IMAGE_URL = '/src/assets/images/classic_seminar_room_1796272463110.jpg';
+export const DEFAULT_WHATSAPP_NUMBER = '+880 1792-785028';
+
+export function isSafeImageUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.length > 500) return false;
+  if (trimmed.startsWith('/')) return !trimmed.startsWith('//');
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 export const settingsInputSchema = z.object({
   practiceName: z.string().trim().min(2).max(100),
   tagline: z.string().trim().min(4).max(180),
   heroHeading: z.string().trim().min(6).max(200),
   heroSummary: z.string().trim().min(12).max(600),
   contactEmail: z.string().trim().email().max(140),
+  whatsappNumber: z.string().trim().max(40).optional().default(DEFAULT_WHATSAPP_NUMBER),
   officeLocation: z.string().trim().min(2).max(120),
   officeHours: z.string().trim().min(2).max(120),
   issuingAuthority: z.string().trim().min(2).max(140),
+  servicesImageUrl: z
+    .string()
+    .trim()
+    .optional()
+    .default(DEFAULT_SERVICES_IMAGE_URL)
+    .refine((v) => isSafeImageUrl(v), { message: 'Services image must be a valid http(s) or relative path URL' }),
+  trainingImageUrl: z
+    .string()
+    .trim()
+    .optional()
+    .default(DEFAULT_TRAINING_IMAGE_URL)
+    .refine((v) => isSafeImageUrl(v), { message: 'Training image must be a valid http(s) or relative path URL' }),
+});
+
+export const imageUploadSchema = z.object({
+  target: z.enum(['services', 'training']),
+  mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
+  dataBase64: z.string().min(8).max(6_000_000),
 });
 
 export const adminSetupSchema = z.object({

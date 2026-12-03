@@ -48,10 +48,12 @@ describe('HTTP API Integration Tests', () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alden-integration-'));
     const dbPath = path.join(tempDir, 'test.db');
     const backupDir = path.join(tempDir, 'backups');
+    const uploadsDir = path.join(tempDir, 'uploads');
 
     const instance = createApiApp({
       dbPath,
       backupDir,
+      uploadsDir,
       adminPasscode: '',
       tokenSecret: 'integration-test-secret-key-32-chars',
       disableRateLimiting: true,
@@ -320,7 +322,63 @@ describe('HTTP API Integration Tests', () => {
     });
     assert.equal(deleteAdminRes.status, 200);
 
-    // 9. Logout revokes Bearer token
+    // 9. Upload dynamic page image and update WhatsApp + image settings
+    // 1x1 valid PNG bytes
+    const tinyPngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const uploadRes = await apiRequest('/api/admin/upload-image', {
+      method: 'POST',
+      token,
+      body: {
+        target: 'services',
+        mimeType: 'image/png',
+        dataBase64: `data:image/png;base64,${tinyPngBase64}`,
+      },
+    });
+    assert.equal(uploadRes.status, 201);
+    const uploadedUrl = (uploadRes.body as { url: string }).url;
+    assert.ok(uploadedUrl.startsWith('/uploads/services-'));
+
+    // Reject non-image payload disguised as PNG
+    const badUpload = await apiRequest('/api/admin/upload-image', {
+      method: 'POST',
+      token,
+      body: {
+        target: 'training',
+        mimeType: 'image/png',
+        dataBase64: Buffer.from('<?php echo 1; ?>').toString('base64'),
+      },
+    });
+    assert.equal(badUpload.status, 400);
+
+    // Save dynamic WhatsApp number & page images in site settings
+    const currentSettings = (await apiRequest('/api/admin/settings', { token })).body as Record<string, string>;
+    const updateSettingsRes = await apiRequest('/api/admin/settings', {
+      method: 'PUT',
+      token,
+      body: {
+        practiceName: currentSettings.practiceName,
+        tagline: currentSettings.tagline,
+        heroHeading: currentSettings.heroHeading,
+        heroSummary: currentSettings.heroSummary,
+        contactEmail: currentSettings.contactEmail,
+        whatsappNumber: '+880 1811-223344',
+        officeLocation: currentSettings.officeLocation,
+        officeHours: currentSettings.officeHours,
+        issuingAuthority: currentSettings.issuingAuthority,
+        servicesImageUrl: uploadedUrl,
+        trainingImageUrl: 'https://example.com/training-banner.jpg',
+      },
+    });
+    assert.equal(updateSettingsRes.status, 200);
+
+    const overviewAfter = await apiRequest('/api/public/overview');
+    const updatedSettings = (overviewAfter.body as { settings: Record<string, string> }).settings;
+    assert.equal(updatedSettings.whatsappNumber, '+880 1811-223344');
+    assert.equal(updatedSettings.servicesImageUrl, uploadedUrl);
+    assert.equal(updatedSettings.trainingImageUrl, 'https://example.com/training-banner.jpg');
+
+    // 10. Logout revokes Bearer token
     const logoutRes = await apiRequest('/api/admin/auth/logout', { method: 'POST', token });
     assert.equal(logoutRes.status, 200);
 

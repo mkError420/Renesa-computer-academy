@@ -1,14 +1,18 @@
 /**
  * Site Settings Editor & Automated Data Backup Snapshot Manager for Admin Dashboard.
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   ApiError,
   createAdminBackup,
   downloadAdminBackup,
   updateAdminSettings,
+  uploadAdminImage,
 } from '../../client/api.ts';
 import type { BackupRecord, SiteSettings } from '../../shared/types.ts';
+
+const DEFAULT_SERVICES_IMAGE = '/src/assets/images/classic_advisory_hall_1796272461351.jpg';
+const DEFAULT_TRAINING_IMAGE = '/src/assets/images/classic_seminar_room_1796272463110.jpg';
 
 interface SettingsManagerProps {
   token: string;
@@ -23,11 +27,15 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
     heroHeading: '',
     heroSummary: '',
     contactEmail: '',
+    whatsappNumber: '',
     officeLocation: '',
     officeHours: '',
     issuingAuthority: '',
+    servicesImageUrl: DEFAULT_SERVICES_IMAGE,
+    trainingImageUrl: DEFAULT_TRAINING_IMAGE,
   });
   const [saving, setSaving] = useState(false);
+  const [uploadingTarget, setUploadingTarget] = useState<'services' | 'training' | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
   useEffect(() => {
@@ -38,12 +46,66 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
         heroHeading: settings.heroHeading,
         heroSummary: settings.heroSummary,
         contactEmail: settings.contactEmail,
+        whatsappNumber: settings.whatsappNumber || '',
         officeLocation: settings.officeLocation,
         officeHours: settings.officeHours,
         issuingAuthority: settings.issuingAuthority,
+        servicesImageUrl: settings.servicesImageUrl || DEFAULT_SERVICES_IMAGE,
+        trainingImageUrl: settings.trainingImageUrl || DEFAULT_TRAINING_IMAGE,
       });
     }
   }, [settings]);
+
+  async function handleImageFileChange(
+    target: 'services' | 'training',
+    event: ChangeEvent<HTMLInputElement>
+  ) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (file.size > 4 * 1024 * 1024) {
+      setFeedback({ type: 'error', text: 'ছবির আকার সর্বোচ্চ ৪ মেগাবাইট হতে পারবে।' });
+      return;
+    }
+
+    setFeedback(null);
+    setUploadingTarget(target);
+    try {
+      const uploaded = await uploadAdminImage(token, target, file);
+      const nextForm = {
+        ...form,
+        ...(target === 'services'
+          ? { servicesImageUrl: uploaded.url }
+          : { trainingImageUrl: uploaded.url }),
+      };
+      setForm(nextForm);
+
+      if (settings) {
+        await updateAdminSettings(token, nextForm);
+        await onRefresh();
+        setFeedback({
+          type: 'success',
+          text:
+            target === 'services'
+              ? 'সেবাসমূহ পেজের নতুন ছবি আপলোড ও সংরক্ষণ হয়েছে।'
+              : 'প্রশিক্ষণ পেজের নতুন ছবি আপলোড ও সংরক্ষণ হয়েছে।',
+        });
+      } else {
+        setFeedback({
+          type: 'success',
+          text: 'ছবি আপলোড হয়েছে। পরিবর্তন সংরক্ষণ করতে "সেটিংস সংরক্ষণ করুন" বাটনে ক্লিক করুন।',
+        });
+      }
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'ছবি আপলোড করা যায়নি।',
+      });
+    } finally {
+      setUploadingTarget(null);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -156,6 +218,19 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
           </div>
 
           <div>
+            <label className="block text-xs font-semibold text-[#1A1A19]">
+              WhatsApp নম্বর (ফাঁকা রাখলে বাটন লুকানো থাকবে)
+            </label>
+            <input
+              type="text"
+              placeholder="+880 1792-785028"
+              value={form.whatsappNumber}
+              onChange={(e) => setForm({ ...form, whatsappNumber: e.target.value })}
+              className="mt-1 w-full min-h-[40px] px-3 py-1.5 font-mono text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+            />
+          </div>
+
+          <div>
             <label className="block text-xs font-semibold text-[#1A1A19]">অফিসের ঠিকানা</label>
             <input
               type="text"
@@ -166,7 +241,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
             />
           </div>
 
-          <div className="md:col-span-2">
+          <div>
             <label className="block text-xs font-semibold text-[#1A1A19]">অফিস সময়সূচি</label>
             <input
               type="text"
@@ -175,6 +250,106 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
               onChange={(e) => setForm({ ...form, officeHours: e.target.value })}
               className="mt-1 w-full min-h-[40px] px-3 py-1.5 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
             />
+          </div>
+
+          {/* Services Page Image */}
+          <div className="md:col-span-2 pt-3 border-t border-[#EBE7DF] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-[#1A1A19]">
+                সেবাসমূহ পেজের ছবি (প্রচ্ছদ)
+              </label>
+              <div className="flex items-center gap-2">
+                <label className="min-h-[34px] inline-flex items-center px-3 py-1 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] cursor-pointer">
+                  {uploadingTarget === 'services' ? 'আপলোড হচ্ছে...' : 'ছবি আপলোড করুন'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    disabled={uploadingTarget !== null}
+                    onChange={(e) => void handleImageFileChange('services', e)}
+                    className="sr-only"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, servicesImageUrl: DEFAULT_SERVICES_IMAGE })}
+                  className="min-h-[34px] px-3 py-1 text-xs font-medium border border-[#C5BFB3] bg-white text-[#1A1A19] hover:border-[#1A1A19] cursor-pointer"
+                >
+                  ডিফল্ট ছবি
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+              <div className="sm:col-span-4 h-28 border border-[#DDD9D0] bg-[#ECE8DF] overflow-hidden">
+                <img
+                  src={form.servicesImageUrl || DEFAULT_SERVICES_IMAGE}
+                  alt="সেবাসমূহ পেজের প্রিভিউ"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="sm:col-span-8">
+                <input
+                  type="text"
+                  required
+                  value={form.servicesImageUrl}
+                  onChange={(e) => setForm({ ...form, servicesImageUrl: e.target.value })}
+                  placeholder="/src/assets/images/..."
+                  className="w-full min-h-[40px] px-3 py-1.5 font-mono text-xs bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+                />
+                <p className="mt-1.5 text-[11px] text-[#57534E]">
+                  নতুন ছবি আপলোড করুন (JPG/PNG/WebP/GIF, সর্বোচ্চ ৪ MB) অথবা সরাসরি ছবির URL দিন।
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Training Page Image */}
+          <div className="md:col-span-2 pt-3 border-t border-[#EBE7DF] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-[#1A1A19]">
+                প্রশিক্ষণ পেজের ছবি (ব্যানার)
+              </label>
+              <div className="flex items-center gap-2">
+                <label className="min-h-[34px] inline-flex items-center px-3 py-1 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] cursor-pointer">
+                  {uploadingTarget === 'training' ? 'আপলোড হচ্ছে...' : 'ছবি আপলোড করুন'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    disabled={uploadingTarget !== null}
+                    onChange={(e) => void handleImageFileChange('training', e)}
+                    className="sr-only"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, trainingImageUrl: DEFAULT_TRAINING_IMAGE })}
+                  className="min-h-[34px] px-3 py-1 text-xs font-medium border border-[#C5BFB3] bg-white text-[#1A1A19] hover:border-[#1A1A19] cursor-pointer"
+                >
+                  ডিফল্ট ছবি
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+              <div className="sm:col-span-4 h-28 border border-[#DDD9D0] bg-[#ECE8DF] overflow-hidden">
+                <img
+                  src={form.trainingImageUrl || DEFAULT_TRAINING_IMAGE}
+                  alt="প্রশিক্ষণ পেজের প্রিভিউ"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="sm:col-span-8">
+                <input
+                  type="text"
+                  required
+                  value={form.trainingImageUrl}
+                  onChange={(e) => setForm({ ...form, trainingImageUrl: e.target.value })}
+                  placeholder="/src/assets/images/..."
+                  className="w-full min-h-[40px] px-3 py-1.5 font-mono text-xs bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+                />
+                <p className="mt-1.5 text-[11px] text-[#57534E]">
+                  নতুন ছবি আপলোড করুন (JPG/PNG/WebP/GIF, সর্বোচ্চ ৪ MB) অথবা সরাসরি ছবির URL দিন।
+                </p>
+              </div>
+            </div>
           </div>
         </div>
 

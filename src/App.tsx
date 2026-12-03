@@ -178,7 +178,9 @@ export default function App() {
 
       <Footer settings={overview?.settings || null} onNavigate={navigate} />
 
-      {route !== 'admin' && <WhatsAppFloatingButton />}
+      {route !== 'admin' && (
+        <WhatsAppFloatingButton phoneNumber={overview?.settings.whatsappNumber} />
+      )}
     </div>
   );
 }

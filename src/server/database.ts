@@ -27,7 +27,13 @@ import type {
   SettingsInput,
   TopicInput,
 } from './validation.ts';
-import { isSafeBackupFilename, normalizeCertificateCode } from './validation.ts';
+import {
+  DEFAULT_SERVICES_IMAGE_URL,
+  DEFAULT_TRAINING_IMAGE_URL,
+  DEFAULT_WHATSAPP_NUMBER,
+  isSafeBackupFilename,
+  normalizeCertificateCode,
+} from './validation.ts';
 import { hashPassword } from './security.ts';
 
 interface ServiceRow {
@@ -83,9 +89,12 @@ interface SettingsRow {
   hero_heading: string;
   hero_summary: string;
   contact_email: string;
+  whatsapp_number: string;
   office_location: string;
   office_hours: string;
   issuing_authority: string;
+  services_image_url: string;
+  training_image_url: string;
   updated_at: string;
 }
 
@@ -173,9 +182,12 @@ function mapSettingsRow(row: SettingsRow): SiteSettings {
     heroHeading: row.hero_heading,
     heroSummary: row.hero_summary,
     contactEmail: row.contact_email,
+    whatsappNumber: row.whatsapp_number ?? DEFAULT_WHATSAPP_NUMBER,
     officeLocation: row.office_location,
     officeHours: row.office_hours,
     issuingAuthority: row.issuing_authority,
+    servicesImageUrl: row.services_image_url || DEFAULT_SERVICES_IMAGE_URL,
+    trainingImageUrl: row.training_image_url || DEFAULT_TRAINING_IMAGE_URL,
     updatedAt: row.updated_at,
   };
 }
@@ -221,9 +233,12 @@ export function createDatabase(dbFilePath?: string) {
       hero_heading TEXT NOT NULL,
       hero_summary TEXT NOT NULL,
       contact_email TEXT NOT NULL,
+      whatsapp_number TEXT NOT NULL DEFAULT '+880 1792-785028',
       office_location TEXT NOT NULL,
       office_hours TEXT NOT NULL,
       issuing_authority TEXT NOT NULL,
+      services_image_url TEXT NOT NULL DEFAULT '/src/assets/images/classic_advisory_hall_1796272461351.jpg',
+      training_image_url TEXT NOT NULL DEFAULT '/src/assets/images/classic_seminar_room_1796272463110.jpg',
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -316,6 +331,17 @@ export function createDatabase(dbFilePath?: string) {
     sqlite.exec("ALTER TABLE admin_users ADD COLUMN role TEXT NOT NULL DEFAULT 'Super Admin'");
   }
 
+  const settingsCols = sqlite.prepare('PRAGMA table_info(site_settings)').all() as Array<{ name: string }>;
+  if (!settingsCols.some((c) => c.name === 'whatsapp_number')) {
+    sqlite.exec(`ALTER TABLE site_settings ADD COLUMN whatsapp_number TEXT NOT NULL DEFAULT '${DEFAULT_WHATSAPP_NUMBER}'`);
+  }
+  if (!settingsCols.some((c) => c.name === 'services_image_url')) {
+    sqlite.exec(`ALTER TABLE site_settings ADD COLUMN services_image_url TEXT NOT NULL DEFAULT '${DEFAULT_SERVICES_IMAGE_URL}'`);
+  }
+  if (!settingsCols.some((c) => c.name === 'training_image_url')) {
+    sqlite.exec(`ALTER TABLE site_settings ADD COLUMN training_image_url TEXT NOT NULL DEFAULT '${DEFAULT_TRAINING_IMAGE_URL}'`);
+  }
+
   seedInitialData(sqlite);
 
   // Prepared statements (100% parameterized queries — zero string interpolation)
@@ -327,9 +353,12 @@ export function createDatabase(dbFilePath?: string) {
         hero_heading = ?,
         hero_summary = ?,
         contact_email = ?,
+        whatsapp_number = ?,
         office_location = ?,
         office_hours = ?,
         issuing_authority = ?,
+        services_image_url = ?,
+        training_image_url = ?,
         updated_at = datetime('now')
     WHERE id = 1
   `);
@@ -475,9 +504,12 @@ export function createDatabase(dbFilePath?: string) {
         input.heroHeading,
         input.heroSummary,
         input.contactEmail,
+        input.whatsappNumber,
         input.officeLocation,
         input.officeHours,
-        input.issuingAuthority
+        input.issuingAuthority,
+        input.servicesImageUrl,
+        input.trainingImageUrl
       );
       return this.getSettings();
     },
@@ -961,8 +993,9 @@ function seedInitialData(sqlite: Database.Database) {
       .prepare(
         `INSERT INTO site_settings (
           id, practice_name, tagline, hero_heading, hero_summary,
-          contact_email, office_location, office_hours, issuing_authority
-        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)`
+          contact_email, whatsapp_number, office_location, office_hours,
+          issuing_authority, services_image_url, training_image_url
+        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         'রেনেশ কম্পিউটার',
@@ -970,9 +1003,12 @@ function seedInitialData(sqlite: Database.Database) {
         'নির্ভরযোগ্য কারিগরি পরামর্শ এবং মানসম্মত কম্পিউটার প্রশিক্ষণ।',
         'আমরা বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ দিয়ে থাকি—যার প্রতিটি কোর্স শেষে থাকে অনলাইনে যাচাইযোগ্য সার্টিফিকেট।',
         'inquiries@renesacomputer.example',
+        DEFAULT_WHATSAPP_NUMBER,
         'ঢাকা, বাংলাদেশ ও অনলাইন',
         'শনিবার – বৃহস্পতিবার, সকাল ০৯:০০ – সন্ধ্যা ০৬:০০',
-        'রেনেশ কম্পিউটার'
+        'রেনেশ কম্পিউটার',
+        DEFAULT_SERVICES_IMAGE_URL,
+        DEFAULT_TRAINING_IMAGE_URL
       );
   }
 

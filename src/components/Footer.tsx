@@ -4,7 +4,7 @@
  */
 import type { SiteSettings } from '../shared/types.ts';
 import type { PageRoute } from './Header.tsx';
-import { WHATSAPP_DISPLAY_NUMBER, WhatsAppIcon } from './WhatsAppButton.tsx';
+import { DEFAULT_WHATSAPP_NUMBER, formatWhatsAppUrl, WhatsAppIcon } from './WhatsAppButton.tsx';
 
 interface FooterProps {
   settings: SiteSettings | null;
@@ -13,6 +13,8 @@ interface FooterProps {
 
 export function Footer({ settings, onNavigate }: FooterProps) {
   const practiceName = settings?.practiceName || 'রেনেশ কম্পিউটার';
+  const whatsappNumber = (settings?.whatsappNumber ?? DEFAULT_WHATSAPP_NUMBER).trim();
+  const whatsappHref = formatWhatsAppUrl(whatsappNumber);
   const year = new Date().getFullYear();
 
   return (
@@ -75,17 +77,19 @@ export function Footer({ settings, onNavigate }: FooterProps) {
                   {settings?.contactEmail || 'inquiries@renesacomputer.example'}
                 </a>
               </p>
-              <p>
-                <a
-                  href="https://wa.me/8801792785028"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-[#14532D] hover:underline font-mono text-xs tabular-nums"
-                >
-                  <WhatsAppIcon className="w-4 h-4 text-[#25D366] shrink-0" />
-                  <span>{WHATSAPP_DISPLAY_NUMBER}</span>
-                </a>
-              </p>
+              {whatsappHref && (
+                <p>
+                  <a
+                    href={whatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 text-[#14532D] hover:underline font-mono text-xs tabular-nums"
+                  >
+                    <WhatsAppIcon className="w-4 h-4 text-[#25D366] shrink-0" />
+                    <span>{whatsappNumber}</span>
+                  </a>
+                </p>
+              )}
               <p className="text-[#57534E] text-xs">
                 সনদ প্রদানকারী কর্তৃপক্ষ: {settings?.issuingAuthority || 'রেনেশ কম্পিউটার'}
               </p>

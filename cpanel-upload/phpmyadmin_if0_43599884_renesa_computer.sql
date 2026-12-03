@@ -23,11 +23,53 @@ CREATE TABLE IF NOT EXISTS `site_settings` (
   `hero_heading` VARCHAR(200) NOT NULL,
   `hero_summary` TEXT NOT NULL,
   `contact_email` VARCHAR(140) NOT NULL,
+  `whatsapp_number` VARCHAR(40) NOT NULL DEFAULT '+880 1792-785028',
   `office_location` VARCHAR(120) NOT NULL,
   `office_hours` VARCHAR(120) NOT NULL,
   `issuing_authority` VARCHAR(140) NOT NULL,
+  `services_image_url` VARCHAR(500) NOT NULL DEFAULT '/src/assets/images/classic_advisory_hall_1796272461351.jpg',
+  `training_image_url` VARCHAR(500) NOT NULL DEFAULT '/src/assets/images/classic_seminar_room_1796272463110.jpg',
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @has_whatsapp_col := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'site_settings' AND COLUMN_NAME = 'whatsapp_number'
+);
+SET @alter_wa_sql := IF(
+  @has_whatsapp_col = 0,
+  'ALTER TABLE `site_settings` ADD COLUMN `whatsapp_number` VARCHAR(40) NOT NULL DEFAULT ''+880 1792-785028'' AFTER `contact_email`',
+  'SELECT 1'
+);
+PREPARE stmt_add_wa FROM @alter_wa_sql;
+EXECUTE stmt_add_wa;
+DEALLOCATE PREPARE stmt_add_wa;
+
+SET @has_svc_img_col := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'site_settings' AND COLUMN_NAME = 'services_image_url'
+);
+SET @alter_svc_img_sql := IF(
+  @has_svc_img_col = 0,
+  'ALTER TABLE `site_settings` ADD COLUMN `services_image_url` VARCHAR(500) NOT NULL DEFAULT ''/src/assets/images/classic_advisory_hall_1796272461351.jpg'' AFTER `issuing_authority`',
+  'SELECT 1'
+);
+PREPARE stmt_add_svc_img FROM @alter_svc_img_sql;
+EXECUTE stmt_add_svc_img;
+DEALLOCATE PREPARE stmt_add_svc_img;
+
+SET @has_trn_img_col := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'site_settings' AND COLUMN_NAME = 'training_image_url'
+);
+SET @alter_trn_img_sql := IF(
+  @has_trn_img_col = 0,
+  'ALTER TABLE `site_settings` ADD COLUMN `training_image_url` VARCHAR(500) NOT NULL DEFAULT ''/src/assets/images/classic_seminar_room_1796272463110.jpg'' AFTER `services_image_url`',
+  'SELECT 1'
+);
+PREPARE stmt_add_trn_img FROM @alter_trn_img_sql;
+EXECUTE stmt_add_trn_img;
+DEALLOCATE PREPARE stmt_add_trn_img;
 
 -- ----------------------------------------------------------------------------
 -- Table structure: services
@@ -149,7 +191,8 @@ CREATE TABLE IF NOT EXISTS `revoked_tokens` (
 -- ----------------------------------------------------------------------------
 INSERT IGNORE INTO `site_settings` (
   `id`, `practice_name`, `tagline`, `hero_heading`, `hero_summary`,
-  `contact_email`, `office_location`, `office_hours`, `issuing_authority`
+  `contact_email`, `whatsapp_number`, `office_location`, `office_hours`,
+  `issuing_authority`, `services_image_url`, `training_image_url`
 ) VALUES (
   1,
   'রেনেশ কম্পিউটার',
@@ -157,9 +200,12 @@ INSERT IGNORE INTO `site_settings` (
   'নির্ভরযোগ্য কারিগরি পরামর্শ এবং মানসম্মত কম্পিউটার প্রশিক্ষণ।',
   'আমরা বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ দিয়ে থাকি—যার প্রতিটি কোর্স শেষে থাকে অনলাইনে যাচাইযোগ্য সার্টিফিকেট।',
   'inquiries@renesacomputer.example',
+  '+880 1792-785028',
   'ঢাকা, বাংলাদেশ ও অনলাইন',
   'শনিবার – বৃহস্পতিবার, সকাল ০৯:০০ – সন্ধ্যা ০৬:০০',
-  'রেনেশ কম্পিউটার'
+  'রেনেশ কম্পিউটার',
+  '/src/assets/images/classic_advisory_hall_1796272461351.jpg',
+  '/src/assets/images/classic_seminar_room_1796272463110.jpg'
 );
 
 UPDATE `site_settings`

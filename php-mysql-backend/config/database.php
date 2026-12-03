@@ -16,4 +16,5 @@ return [
     'session_secret' => getenv('SESSION_SECRET') ?: 'b6053406297d49023ced74f80ed2448ff41cce36d1eca38f672e1d80e3c66414',
     'admin_passcode' => getenv('ADMIN_PASSCODE') ?: '',
     'backup_dir' => getenv('BACKUP_DIR') ?: (__DIR__ . '/../backups'),
+    'uploads_dir' => getenv('UPLOADS_DIR') ?: (__DIR__ . '/../../uploads'),
 ];

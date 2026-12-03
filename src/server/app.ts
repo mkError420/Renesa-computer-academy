@@ -4,6 +4,8 @@
  * instances backed by temporary databases without port conflicts.
  */
 import express, { type NextFunction, type Request, type Response } from 'express';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import type { ZodError } from 'zod';
 import { createDatabase, type AppDatabase } from './database.ts';
@@ -23,6 +25,7 @@ import {
   adminSetupSchema,
   adminUpdateSchema,
   certificateInputSchema,
+  imageUploadSchema,
   isSafeBackupFilename,
   isValidCertificateCodeFormat,
   normalizeCertificateCode,
@@ -35,6 +38,7 @@ import {
 export interface ApiAppOptions {
   dbPath?: string;
   backupDir?: string;
+  uploadsDir?: string;
   adminPasscode?: string;
   tokenSecret?: string;
   disableRateLimiting?: boolean;
@@ -64,6 +68,32 @@ function isUniqueConstraintError(err: unknown): boolean {
   );
 }
 
+function detectImageExtension(buffer: Buffer): string | null {
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'jpg';
+  }
+  if (
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
+    return 'png';
+  }
+  if (
+    buffer.length >= 12 &&
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'webp';
+  }
+  if (buffer.length >= 6 && buffer.subarray(0, 3).toString('ascii') === 'GIF') {
+    return 'gif';
+  }
+  return null;
+}
+
 export function createApiApp(options: ApiAppOptions = {}): {
   app: express.Express;
   db: AppDatabase;
@@ -71,13 +101,16 @@ export function createApiApp(options: ApiAppOptions = {}): {
 } {
   const db = createDatabase(options.dbPath);
   const backupDir = options.backupDir || path.resolve(process.cwd(), 'backups');
+  const uploadsDir = options.uploadsDir || path.resolve(process.cwd(), 'uploads');
   const configuredPasscode =
     options.adminPasscode !== undefined ? options.adminPasscode : process.env.ADMIN_PASSCODE || '';
   const tokens = createTokenManager(options.tokenSecret);
 
   const app = express();
   app.disable('x-powered-by');
+  app.use('/api/admin/upload-image', express.json({ limit: '6mb' }));
   app.use(express.json({ limit: '256kb' }));
+  app.use('/uploads', express.static(uploadsDir));
 
   // Baseline security headers (avoiding X-Frame-Options so iframe preview works cleanly)
   app.use((_req, res, next) => {
@@ -510,6 +543,39 @@ export function createApiApp(options: ApiAppOptions = {}): {
       return;
     }
     res.json(db.updateSettings(parsed.data));
+  });
+
+  // Admin Image Upload (Services & Training Hero/Banner images)
+  app.post('/api/admin/upload-image', requireAdmin, (req, res) => {
+    const parsed = imageUploadSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+
+    const base64Clean = parsed.data.dataBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+    const buffer = Buffer.from(base64Clean, 'base64');
+    if (buffer.length === 0 || buffer.length > 4 * 1024 * 1024) {
+      res.status(400).json({ error: 'ছবির আকার ৪ মেগাবাইটের কম হতে হবে।' });
+      return;
+    }
+
+    const ext = detectImageExtension(buffer);
+    if (!ext) {
+      res.status(400).json({ error: 'শুধুমাত্র JPG, PNG, WebP বা GIF ছবি আপলোড করা যাবে।' });
+      return;
+    }
+
+    fs.mkdirSync(uploadsDir, { recursive: true });
+    const filename = `${parsed.data.target}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+    const targetPath = path.resolve(uploadsDir, filename);
+    if (!targetPath.startsWith(path.resolve(uploadsDir) + path.sep)) {
+      res.status(400).json({ error: 'Invalid upload path.' });
+      return;
+    }
+
+    fs.writeFileSync(targetPath, buffer);
+    res.status(201).json({ url: `/uploads/${filename}` });
   });
 
   // Admin Users & Roles Management

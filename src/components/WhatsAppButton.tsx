@@ -2,8 +2,16 @@
  * WhatsApp messaging icon and floating contact button for Renesh Computer.
  */
 
-const WHATSAPP_URL = 'https://wa.me/8801792785028';
-export const WHATSAPP_DISPLAY_NUMBER = '+880 1792-785028';
+export const DEFAULT_WHATSAPP_NUMBER = '+880 1792-785028';
+
+export function formatWhatsAppUrl(phoneNumber: string): string | null {
+  let digits = phoneNumber.replace(/\D/g, '');
+  if (!digits) return null;
+  if (digits.startsWith('0') && digits.length === 11) {
+    digits = `88${digits}`;
+  }
+  return `https://wa.me/${digits}`;
+}
 
 export function WhatsAppIcon({ className = 'w-6 h-6' }: { className?: string }) {
   return (
@@ -18,14 +26,18 @@ export function WhatsAppIcon({ className = 'w-6 h-6' }: { className?: string }) 
   );
 }
 
-export function WhatsAppFloatingButton() {
+export function WhatsAppFloatingButton({ phoneNumber }: { phoneNumber?: string }) {
+  const displayNumber = (phoneNumber ?? DEFAULT_WHATSAPP_NUMBER).trim();
+  const href = formatWhatsAppUrl(displayNumber);
+  if (!href) return null;
+
   return (
     <a
-      href={WHATSAPP_URL}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`WhatsApp-এ মেসেজ করুন (${WHATSAPP_DISPLAY_NUMBER})`}
-      title={`WhatsApp: ${WHATSAPP_DISPLAY_NUMBER}`}
+      aria-label={`WhatsApp-এ মেসেজ করুন (${displayNumber})`}
+      title={`WhatsApp: ${displayNumber}`}
       className="fixed bottom-5 right-5 z-40 inline-flex items-center justify-center w-14 h-14 rounded-full bg-[#25D366] text-white shadow-lg hover:bg-[#1EBE5D] transition-transform duration-150 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B365D]"
     >
       <WhatsAppIcon className="w-7 h-7" />

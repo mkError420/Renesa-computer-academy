@@ -12,6 +12,11 @@ use RuntimeException;
  */
 final class AppRepository
 {
+    private const DEFAULT_WHATSAPP_NUMBER = '+880 1792-785028';
+    private const DEFAULT_SERVICES_IMAGE = '/src/assets/images/classic_advisory_hall_1796272461351.jpg';
+    private const DEFAULT_TRAINING_IMAGE = '/src/assets/images/classic_seminar_room_1796272463110.jpg';
+    private bool $settingsSchemaChecked = false;
+
     public function __construct(private readonly PDO $pdo)
     {
     }
@@ -20,11 +25,29 @@ final class AppRepository
     // Site Settings & Public Overview
     // -------------------------------------------------------------------------
 
+    private function ensureSettingsSchema(): void
+    {
+        if ($this->settingsSchemaChecked) {
+            return;
+        }
+        $this->settingsSchemaChecked = true;
+        if (!$this->pdo->query("SHOW COLUMNS FROM site_settings LIKE 'whatsapp_number'")->fetch()) {
+            $this->pdo->exec("ALTER TABLE site_settings ADD COLUMN whatsapp_number VARCHAR(40) NOT NULL DEFAULT '+880 1792-785028' AFTER contact_email");
+        }
+        if (!$this->pdo->query("SHOW COLUMNS FROM site_settings LIKE 'services_image_url'")->fetch()) {
+            $this->pdo->exec("ALTER TABLE site_settings ADD COLUMN services_image_url VARCHAR(500) NOT NULL DEFAULT '/src/assets/images/classic_advisory_hall_1796272461351.jpg' AFTER issuing_authority");
+        }
+        if (!$this->pdo->query("SHOW COLUMNS FROM site_settings LIKE 'training_image_url'")->fetch()) {
+            $this->pdo->exec("ALTER TABLE site_settings ADD COLUMN training_image_url VARCHAR(500) NOT NULL DEFAULT '/src/assets/images/classic_seminar_room_1796272463110.jpg' AFTER services_image_url");
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function getSettings(): array
     {
+        $this->ensureSettingsSchema();
         $stmt = $this->pdo->query('SELECT * FROM site_settings WHERE id = 1 LIMIT 1');
         $row = $stmt->fetch();
         if (!$row) {
@@ -34,9 +57,12 @@ final class AppRepository
                 'heroHeading' => 'নির্ভরযোগ্য কারিগরি পরামর্শ এবং মানসম্মত কম্পিউটার প্রশিক্ষণ।',
                 'heroSummary' => 'আমরা বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ দিয়ে থাকি—যার প্রতিটি কোর্স শেষে থাকে অনলাইনে যাচাইযোগ্য সার্টিফিকেট।',
                 'contactEmail' => 'inquiries@renesacomputer.example',
+                'whatsappNumber' => self::DEFAULT_WHATSAPP_NUMBER,
                 'officeLocation' => 'ঢাকা, বাংলাদেশ ও অনলাইন',
                 'officeHours' => 'শনিবার – বৃহস্পতিবার, সকাল ০৯:০০ – সন্ধ্যা ০৬:০০',
                 'issuingAuthority' => 'রেনেশ কম্পিউটার',
+                'servicesImageUrl' => self::DEFAULT_SERVICES_IMAGE,
+                'trainingImageUrl' => self::DEFAULT_TRAINING_IMAGE,
                 'updatedAt' => gmdate('c'),
             ];
         }
@@ -49,6 +75,7 @@ final class AppRepository
      */
     public function updateSettings(array $input): array
     {
+        $this->ensureSettingsSchema();
         $stmt = $this->pdo->prepare(
             'UPDATE site_settings
                 SET practice_name = :practice_name,
@@ -56,9 +83,12 @@ final class AppRepository
                     hero_heading = :hero_heading,
                     hero_summary = :hero_summary,
                     contact_email = :contact_email,
+                    whatsapp_number = :whatsapp_number,
                     office_location = :office_location,
                     office_hours = :office_hours,
                     issuing_authority = :issuing_authority,
+                    services_image_url = :services_image_url,
+                    training_image_url = :training_image_url,
                     updated_at = CURRENT_TIMESTAMP
               WHERE id = 1'
         );
@@ -68,9 +98,12 @@ final class AppRepository
             ':hero_heading' => $input['heroHeading'],
             ':hero_summary' => $input['heroSummary'],
             ':contact_email' => $input['contactEmail'],
+            ':whatsapp_number' => $input['whatsappNumber'],
             ':office_location' => $input['officeLocation'],
             ':office_hours' => $input['officeHours'],
             ':issuing_authority' => $input['issuingAuthority'],
+            ':services_image_url' => $input['servicesImageUrl'],
+            ':training_image_url' => $input['trainingImageUrl'],
         ]);
         return $this->getSettings();
     }
@@ -897,9 +930,12 @@ final class AppRepository
             'heroHeading' => (string) $row['hero_heading'],
             'heroSummary' => (string) $row['hero_summary'],
             'contactEmail' => (string) $row['contact_email'],
+            'whatsappNumber' => (string) ($row['whatsapp_number'] ?? self::DEFAULT_WHATSAPP_NUMBER),
             'officeLocation' => (string) $row['office_location'],
             'officeHours' => (string) $row['office_hours'],
             'issuingAuthority' => (string) $row['issuing_authority'],
+            'servicesImageUrl' => ((string) ($row['services_image_url'] ?? '')) ?: self::DEFAULT_SERVICES_IMAGE,
+            'trainingImageUrl' => ((string) ($row['training_image_url'] ?? '')) ?: self::DEFAULT_TRAINING_IMAGE,
             'updatedAt' => (string) $row['updated_at'],
         ];
     }

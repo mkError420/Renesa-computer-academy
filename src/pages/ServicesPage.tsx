@@ -4,7 +4,7 @@
  * operational summary bar, numbered editorial service catalog, featured training
  * preview, and direct certificate verification lookup.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CertificateVerifier } from '../components/CertificateVerifier.tsx';
 import type { PageRoute } from '../components/Header.tsx';
 import type { PublicOverviewResponse, ServiceItem, TrainingTopic } from '../shared/types.ts';
@@ -40,7 +40,12 @@ export function ServicesPage({
   const [heroImageFailed, setHeroImageFailed] = useState(false);
 
   const settings = overview?.settings;
+  const heroImageSrc = settings?.servicesImageUrl?.trim() || HERO_IMAGE_PATH;
   const featuredTopics = topics.slice(0, 3);
+
+  useEffect(() => {
+    setHeroImageFailed(false);
+  }, [heroImageSrc]);
 
   return (
     <main className="max-w-6xl mx-auto px-5 sm:px-8">
@@ -84,7 +89,7 @@ export function ServicesPage({
             <div className="flex-1 min-h-[280px] sm:min-h-[340px] border border-[#DDD9D0] bg-[#ECE8DF] overflow-hidden">
               {!heroImageFailed ? (
                 <img
-                  src={HERO_IMAGE_PATH}
+                  src={heroImageSrc}
                   alt="রেনেশ কম্পিউটার প্রশিক্ষণ ও পরামর্শ কক্ষ"
                   referrerPolicy="no-referrer"
                   onError={() => setHeroImageFailed(true)}

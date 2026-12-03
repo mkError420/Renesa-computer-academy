@@ -85,9 +85,12 @@ export interface SiteSettings {
   heroHeading: string;
   heroSummary: string;
   contactEmail: string;
+  whatsappNumber: string;
   officeLocation: string;
   officeHours: string;
   issuingAuthority: string;
+  servicesImageUrl: string;
+  trainingImageUrl: string;
   updatedAt: string;
 }
 

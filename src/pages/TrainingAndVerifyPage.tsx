@@ -47,6 +47,11 @@ export function TrainingAndVerifyPage({
   const [bannerImageFailed, setBannerImageFailed] = useState(false);
 
   const verifySectionRef = useRef<HTMLElement | null>(null);
+  const bannerImageSrc = overview?.settings?.trainingImageUrl?.trim() || SEMINAR_IMAGE_PATH;
+
+  useEffect(() => {
+    setBannerImageFailed(false);
+  }, [bannerImageSrc]);
 
   useEffect(() => {
     if (focusSection === 'verify' && verifySectionRef.current) {
@@ -115,7 +120,7 @@ export function TrainingAndVerifyPage({
           <div className="aspect-[16/7] w-full border border-[#DDD9D0] bg-[#ECE8DF] overflow-hidden">
             {!bannerImageFailed ? (
               <img
-                src={SEMINAR_IMAGE_PATH}
+                src={bannerImageSrc}
                 alt="রেনেশ কম্পিউটার সেমিনার ও প্রশিক্ষণ কক্ষ"
                 referrerPolicy="no-referrer"
                 onError={() => setBannerImageFailed(true)}

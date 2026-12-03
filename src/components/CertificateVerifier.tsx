@@ -151,31 +151,6 @@ export function CertificateVerifier({
         </button>
       </form>
 
-      {sampleCodes.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#57534E]">
-          <span>নমুনা আইডি:</span>
-          {sampleCodes.map((sample, index) => (
-            <span key={sample.code} className="inline-flex items-center gap-2">
-              {index > 0 && <span aria-hidden="true">·</span>}
-              <button
-                type="button"
-                onClick={() => {
-                  setInputCode(sample.code);
-                  if (compact && onQuickSubmit) {
-                    onQuickSubmit(sample.code);
-                  } else {
-                    void runVerification(sample.code);
-                  }
-                }}
-                className="font-mono text-[#1B365D] hover:underline cursor-pointer"
-              >
-                {sample.code} ({translateSampleLabel(sample.label)})
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-
       {errorMessage && (
         <div
           role="alert"

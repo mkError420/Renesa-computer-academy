@@ -10,6 +10,8 @@ import type {
   AdminDashboardStats,
   AdminRole,
   AdminUserRecord,
+  AboutPageData,
+  AboutTeamMember,
   BackupRecord,
   CertificateRecord,
   CertificateStatus,
@@ -23,6 +25,8 @@ import type {
 } from '../shared/types.ts';
 import type {
   CertificateInput,
+  AboutPageInput,
+  AboutTeamMemberInput,
   ServiceInput,
   SettingsInput,
   TopicInput,
@@ -30,6 +34,7 @@ import type {
 import {
   DEFAULT_ABOUT_CONTENT,
   DEFAULT_ABOUT_HEADING,
+  DEFAULT_ABOUT_IMAGE_URL,
   DEFAULT_SERVICES_IMAGE_URL,
   DEFAULT_TRAINING_IMAGE_URL,
   DEFAULT_WHATSAPP_NUMBER,
@@ -94,6 +99,7 @@ interface SettingsRow {
   hero_summary: string;
   about_heading: string;
   about_content: string;
+  about_image_url: string;
   contact_email: string;
   whatsapp_number: string;
   office_location: string;
@@ -101,6 +107,18 @@ interface SettingsRow {
   issuing_authority: string;
   services_image_url: string;
   training_image_url: string;
+  updated_at: string;
+}
+
+interface AboutTeamMemberRow {
+  id: number;
+  name: string;
+  role: string;
+  bio: string;
+  image_url: string;
+  sort_order: number;
+  is_published: number;
+  created_at: string;
   updated_at: string;
 }
 
@@ -191,6 +209,7 @@ function mapSettingsRow(row: SettingsRow): SiteSettings {
     heroSummary: row.hero_summary,
     aboutHeading: row.about_heading || DEFAULT_ABOUT_HEADING,
     aboutContent: row.about_content || DEFAULT_ABOUT_CONTENT,
+    aboutImageUrl: row.about_image_url || DEFAULT_ABOUT_IMAGE_URL,
     contactEmail: row.contact_email,
     whatsappNumber: row.whatsapp_number ?? DEFAULT_WHATSAPP_NUMBER,
     officeLocation: row.office_location,
@@ -198,6 +217,20 @@ function mapSettingsRow(row: SettingsRow): SiteSettings {
     issuingAuthority: row.issuing_authority,
     servicesImageUrl: row.services_image_url || DEFAULT_SERVICES_IMAGE_URL,
     trainingImageUrl: row.training_image_url || DEFAULT_TRAINING_IMAGE_URL,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapAboutTeamMemberRow(row: AboutTeamMemberRow): AboutTeamMember {
+  return {
+    id: row.id,
+    name: row.name,
+    role: row.role,
+    bio: row.bio || '',
+    imageUrl: row.image_url || '',
+    sortOrder: row.sort_order,
+    isPublished: row.is_published === 1,
+    createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
@@ -244,6 +277,7 @@ export function createDatabase(dbFilePath?: string) {
       hero_summary TEXT NOT NULL,
       about_heading TEXT NOT NULL DEFAULT 'আমাদের কথা',
       about_content TEXT NOT NULL DEFAULT 'রেনেশ কম্পিউটার বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ প্রদান করে। আমাদের প্রশিক্ষণ কোর্স শেষে অনলাইনে যাচাইযোগ্য সার্টিফিকেট প্রদান করা হয়।',
+      about_image_url TEXT NOT NULL DEFAULT '',
       contact_email TEXT NOT NULL,
       whatsapp_number TEXT NOT NULL DEFAULT '+880 1792-785028',
       office_location TEXT NOT NULL,
@@ -281,6 +315,18 @@ export function createDatabase(dbFilePath?: string) {
       summary TEXT NOT NULL,
       syllabus_json TEXT NOT NULL,
       cover_image_url TEXT NOT NULL DEFAULT '',
+      is_published INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS about_team_members (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      role TEXT NOT NULL,
+      bio TEXT NOT NULL DEFAULT '',
+      image_url TEXT NOT NULL DEFAULT '',
+      sort_order INTEGER NOT NULL DEFAULT 0,
       is_published INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -327,6 +373,9 @@ export function createDatabase(dbFilePath?: string) {
     CREATE INDEX IF NOT EXISTS idx_topics_code
       ON training_topics(course_code);
 
+    CREATE INDEX IF NOT EXISTS idx_about_team_published_order
+      ON about_team_members(is_published, sort_order, id);
+
     CREATE INDEX IF NOT EXISTS idx_certificates_code
       ON certificates(certificate_code);
 
@@ -358,6 +407,9 @@ export function createDatabase(dbFilePath?: string) {
   if (!settingsCols.some((c) => c.name === 'about_content')) {
     sqlite.exec(`ALTER TABLE site_settings ADD COLUMN about_content TEXT NOT NULL DEFAULT '${DEFAULT_ABOUT_CONTENT}'`);
   }
+  if (!settingsCols.some((c) => c.name === 'about_image_url')) {
+    sqlite.exec(`ALTER TABLE site_settings ADD COLUMN about_image_url TEXT NOT NULL DEFAULT '${DEFAULT_ABOUT_IMAGE_URL}'`);
+  }
 
   const serviceCols = sqlite.prepare('PRAGMA table_info(services)').all() as Array<{ name: string }>;
   if (!serviceCols.some((c) => c.name === 'cover_image_url')) {
@@ -382,8 +434,6 @@ export function createDatabase(dbFilePath?: string) {
         tagline = ?,
         hero_heading = ?,
         hero_summary = ?,
-        about_heading = ?,
-        about_content = ?,
         contact_email = ?,
         whatsapp_number = ?,
         office_location = ?,
@@ -394,6 +444,33 @@ export function createDatabase(dbFilePath?: string) {
         updated_at = datetime('now')
     WHERE id = 1
   `);
+  const stmtUpdateAboutPage = sqlite.prepare(`
+    UPDATE site_settings
+    SET about_heading = ?,
+        about_content = ?,
+        about_image_url = ?,
+        updated_at = datetime('now')
+    WHERE id = 1
+  `);
+  const stmtListPublishedAboutTeam = sqlite.prepare(
+    'SELECT * FROM about_team_members WHERE is_published = 1 ORDER BY sort_order ASC, id ASC'
+  );
+  const stmtListAllAboutTeam = sqlite.prepare(
+    'SELECT * FROM about_team_members ORDER BY sort_order ASC, id ASC'
+  );
+  const stmtGetAboutTeamMember = sqlite.prepare('SELECT * FROM about_team_members WHERE id = ?');
+  const stmtInsertAboutTeamMember = sqlite.prepare(`
+    INSERT INTO about_team_members (
+      name, role, bio, image_url, sort_order, is_published, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+  `);
+  const stmtUpdateAboutTeamMember = sqlite.prepare(`
+    UPDATE about_team_members
+    SET name = ?, role = ?, bio = ?, image_url = ?, sort_order = ?,
+        is_published = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `);
+  const stmtDeleteAboutTeamMember = sqlite.prepare('DELETE FROM about_team_members WHERE id = ?');
 
   const stmtListPublishedServices = sqlite.prepare(
     'SELECT * FROM services WHERE is_published = 1 ORDER BY sort_order ASC, id ASC'
@@ -537,8 +614,6 @@ export function createDatabase(dbFilePath?: string) {
         input.tagline,
         input.heroHeading,
         input.heroSummary,
-        input.aboutHeading,
-        input.aboutContent,
         input.contactEmail,
         input.whatsappNumber,
         input.officeLocation,
@@ -548,6 +623,66 @@ export function createDatabase(dbFilePath?: string) {
         input.trainingImageUrl
       );
       return this.getSettings();
+    },
+
+    updateAboutPage(input: AboutPageInput): SiteSettings {
+      stmtUpdateAboutPage.run(input.aboutHeading, input.aboutContent, input.aboutImageUrl);
+      return this.getSettings();
+    },
+
+    getPublicAboutPage(): AboutPageData {
+      const settings = this.getSettings();
+      return {
+        aboutHeading: settings.aboutHeading,
+        aboutContent: settings.aboutContent,
+        aboutImageUrl: settings.aboutImageUrl,
+        practiceName: settings.practiceName,
+        officeLocation: settings.officeLocation,
+        officeHours: settings.officeHours,
+        teamMembers: this.listAboutTeamMembers(false),
+      };
+    },
+
+    listAboutTeamMembers(includeUnpublished: boolean): AboutTeamMember[] {
+      const rows = (includeUnpublished
+        ? stmtListAllAboutTeam.all()
+        : stmtListPublishedAboutTeam.all()) as AboutTeamMemberRow[];
+      return rows.map(mapAboutTeamMemberRow);
+    },
+
+    getAboutTeamMember(id: number): AboutTeamMember | null {
+      const row = stmtGetAboutTeamMember.get(id) as AboutTeamMemberRow | undefined;
+      return row ? mapAboutTeamMemberRow(row) : null;
+    },
+
+    createAboutTeamMember(input: AboutTeamMemberInput): AboutTeamMember {
+      const result = stmtInsertAboutTeamMember.run(
+        input.name,
+        input.role,
+        input.bio,
+        input.imageUrl,
+        input.sortOrder,
+        input.isPublished ? 1 : 0
+      );
+      return this.getAboutTeamMember(Number(result.lastInsertRowid))!;
+    },
+
+    updateAboutTeamMember(id: number, input: AboutTeamMemberInput): AboutTeamMember | null {
+      if (!this.getAboutTeamMember(id)) return null;
+      stmtUpdateAboutTeamMember.run(
+        input.name,
+        input.role,
+        input.bio,
+        input.imageUrl,
+        input.sortOrder,
+        input.isPublished ? 1 : 0,
+        id
+      );
+      return this.getAboutTeamMember(id);
+    },
+
+    deleteAboutTeamMember(id: number): boolean {
+      return stmtDeleteAboutTeamMember.run(id).changes > 0;
     },
 
     // Public Overview
@@ -927,6 +1062,7 @@ export function createDatabase(dbFilePath?: string) {
       const services = this.listServices(true);
       const topics = this.listTopics(true);
       const certificates = this.listCertificates();
+      const aboutTeamMembers = this.listAboutTeamMembers(true);
       const settings = this.getSettings();
 
       const payload = {
@@ -936,12 +1072,14 @@ export function createDatabase(dbFilePath?: string) {
           services: services.length,
           topics: topics.length,
           certificates: certificates.length,
+          aboutTeamMembers: aboutTeamMembers.length,
         },
         data: {
           settings,
           services,
           trainingTopics: topics,
           certificates,
+          aboutTeamMembers,
         },
       };
 

@@ -23,7 +23,7 @@ export function buildOpenApiSpec(serverUrl: string = '/') {
       { name: 'Admin Services', description: 'Manage published and draft advisory services' },
       { name: 'Admin Training', description: 'Manage training curriculum topics and syllabi' },
       { name: 'Admin Certificates', description: 'Issue, update, revoke, and audit credentials' },
-      { name: 'Admin Operations', description: 'Site settings, dashboard metrics, and backup snapshots' },
+      { name: 'Admin Operations', description: 'Site settings, About page management, dashboard metrics, and backups' },
     ],
     components: {
       securitySchemes: {
@@ -136,6 +136,13 @@ export function buildOpenApiSpec(serverUrl: string = '/') {
           tags: ['Public'],
           summary: 'Fetch site settings, aggregate public counts, and sample verification IDs',
           responses: { '200': { description: 'Overview payload' } },
+        },
+      },
+      '/api/public/about': {
+        get: {
+          tags: ['Public'],
+          summary: 'Fetch About page content and published team members',
+          responses: { '200': { description: 'About page and published team members' } },
         },
       },
       '/api/services': {
@@ -384,6 +391,44 @@ export function buildOpenApiSpec(serverUrl: string = '/') {
           security: [{ BearerAuth: [] }],
           summary: 'Update practice title, contact details, and issuing authority',
           responses: { '200': { description: 'Updated settings' } },
+        },
+      },
+      '/api/admin/about': {
+        put: {
+          tags: ['Admin Operations'],
+          security: [{ BearerAuth: [] }],
+          summary: 'Update About page heading, content, and cover image',
+          responses: { '200': { description: 'Updated About page' } },
+        },
+      },
+      '/api/admin/about/team': {
+        get: {
+          tags: ['Admin Operations'],
+          security: [{ BearerAuth: [] }],
+          summary: 'List all About page team members, including drafts',
+          responses: { '200': { description: 'Array of team members' } },
+        },
+        post: {
+          tags: ['Admin Operations'],
+          security: [{ BearerAuth: [] }],
+          summary: 'Create an About page team member',
+          responses: { '201': { description: 'Created team member' } },
+        },
+      },
+      '/api/admin/about/team/{id}': {
+        put: {
+          tags: ['Admin Operations'],
+          security: [{ BearerAuth: [] }],
+          summary: 'Update a team member',
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+          responses: { '200': { description: 'Updated team member' } },
+        },
+        delete: {
+          tags: ['Admin Operations'],
+          security: [{ BearerAuth: [] }],
+          summary: 'Delete a team member',
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+          responses: { '200': { description: 'Deleted team member' } },
         },
       },
       '/api/admin/backups': {

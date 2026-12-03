@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS `site_settings` (
   `hero_summary` TEXT NOT NULL,
   `about_heading` VARCHAR(180) NOT NULL DEFAULT 'আমাদের কথা',
   `about_content` MEDIUMTEXT NULL,
+  `about_image_url` VARCHAR(500) NOT NULL DEFAULT '',
   `contact_email` VARCHAR(140) NOT NULL,
   `whatsapp_number` VARCHAR(40) NOT NULL DEFAULT '+880 1792-785028',
   `office_location` VARCHAR(120) NOT NULL,
@@ -98,6 +99,35 @@ SET @alter_about_content_sql := IF(
 PREPARE stmt_add_about_content FROM @alter_about_content_sql;
 EXECUTE stmt_add_about_content;
 DEALLOCATE PREPARE stmt_add_about_content;
+
+SET @has_about_image_col := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'site_settings' AND COLUMN_NAME = 'about_image_url'
+);
+SET @alter_about_image_sql := IF(
+  @has_about_image_col = 0,
+  'ALTER TABLE `site_settings` ADD COLUMN `about_image_url` VARCHAR(500) NOT NULL DEFAULT '''' AFTER `about_content`',
+  'SELECT 1'
+);
+PREPARE stmt_add_about_image FROM @alter_about_image_sql;
+EXECUTE stmt_add_about_image;
+DEALLOCATE PREPARE stmt_add_about_image;
+
+-- ----------------------------------------------------------------------------
+-- Table structure: about_team_members
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `about_team_members` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `name` VARCHAR(100) NOT NULL,
+  `role` VARCHAR(100) NOT NULL,
+  `bio` TEXT NULL,
+  `image_url` VARCHAR(500) NOT NULL DEFAULT '',
+  `sort_order` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `is_published` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX `idx_about_team_published_order` (`is_published`, `sort_order`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
 -- Table structure: services

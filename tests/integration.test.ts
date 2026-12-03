@@ -455,8 +455,6 @@ describe('HTTP API Integration Tests', () => {
         tagline: currentSettings.tagline,
         heroHeading: currentSettings.heroHeading,
         heroSummary: currentSettings.heroSummary,
-        aboutHeading: 'আমাদের কথা — হালনাগাদ',
-        aboutContent: 'রেনেশ কম্পিউটার সম্পর্কে হালনাগাদ পরিচিতি।\n\nদ্বিতীয় অনুচ্ছেদটি অ্যাডমিন ড্যাশবোর্ড থেকে সংরক্ষিত হয়েছে।',
         contactEmail: currentSettings.contactEmail,
         whatsappNumber: '+880 1811-223344',
         officeLocation: currentSettings.officeLocation,
@@ -473,9 +471,100 @@ describe('HTTP API Integration Tests', () => {
     assert.equal(updatedSettings.whatsappNumber, '+880 1811-223344');
     assert.equal(updatedSettings.servicesImageUrl, uploadedUrl);
     assert.equal(updatedSettings.trainingImageUrl, 'https://example.com/training-banner.jpg');
-    assert.equal(updatedSettings.aboutHeading, 'আমাদের কথা — হালনাগাদ');
+
+    const updateAboutRes = await apiRequest('/api/admin/about', {
+      method: 'PUT',
+      token,
+      body: {
+        aboutHeading: 'আমাদের কথা — হালনাগাদ',
+        aboutContent: 'রেনেশ কম্পিউটার সম্পর্কে হালনাগাদ পরিচিতি।\n\nদ্বিতীয় অনুচ্ছেদটি অ্যাডমিন ড্যাশবোর্ড থেকে সংরক্ষিত হয়েছে।',
+        aboutImageUrl: uploadedUrl,
+      },
+    });
+    assert.equal(updateAboutRes.status, 200);
+
+    const aboutImageUpload = await apiRequest('/api/admin/upload-image', {
+      method: 'POST',
+      token,
+      body: {
+        target: 'about',
+        mimeType: 'image/png',
+        dataBase64: tinyPngBase64,
+      },
+    });
+    assert.equal(aboutImageUpload.status, 201);
+    const aboutPhotoUrl = (aboutImageUpload.body as { url: string }).url;
+    assert.ok(aboutPhotoUrl.startsWith('/uploads/about-'));
+
+    const createTeamMemberRes = await apiRequest('/api/admin/about/team', {
+      method: 'POST',
+      token,
+      body: {
+        name: 'পরীক্ষা সদস্য',
+        role: 'Founder',
+        bio: 'প্রতিষ্ঠাতা হিসেবে দায়িত্ব পালন করেন।',
+        imageUrl: aboutPhotoUrl,
+        sortOrder: 1,
+        isPublished: true,
+      },
+    });
+    assert.equal(createTeamMemberRes.status, 201);
+    const createdTeamMember = createTeamMemberRes.body as { id: number; name: string };
+
+    const aboutBackupRes = await apiRequest('/api/admin/backups', { method: 'POST', token });
+    assert.equal(aboutBackupRes.status, 201);
+    const aboutBackup = await apiRequest(
+      `/api/admin/backups/${(aboutBackupRes.body as { filename: string }).filename}`,
+      { token }
+    );
     assert.equal(
-      updatedSettings.aboutContent,
+      (aboutBackup.body as { data: { aboutTeamMembers: Array<{ id: number }> } }).data.aboutTeamMembers[0].id,
+      createdTeamMember.id
+    );
+
+    let publicAbout = await apiRequest('/api/public/about');
+    let publicAboutData = publicAbout.body as {
+      aboutHeading: string;
+      aboutContent: string;
+      aboutImageUrl: string;
+      teamMembers: Array<{ id: number; name: string; role: string }>;
+    };
+    assert.equal(publicAboutData.aboutHeading, 'আমাদের কথা — হালনাগাদ');
+    assert.equal(publicAboutData.aboutImageUrl, uploadedUrl);
+    assert.equal(publicAboutData.teamMembers.length, 1);
+    assert.equal(publicAboutData.teamMembers[0].name, createdTeamMember.name);
+
+    const updateTeamMemberRes = await apiRequest(`/api/admin/about/team/${createdTeamMember.id}`, {
+      method: 'PUT',
+      token,
+      body: {
+        name: 'পরীক্ষা সদস্য',
+        role: 'Founder & Director',
+        bio: 'আপডেট করা পরিচিতি।',
+        imageUrl: aboutPhotoUrl,
+        sortOrder: 2,
+        isPublished: false,
+      },
+    });
+    assert.equal(updateTeamMemberRes.status, 200);
+    publicAbout = await apiRequest('/api/public/about');
+    publicAboutData = publicAbout.body as typeof publicAboutData;
+    assert.equal(publicAboutData.teamMembers.length, 0);
+
+    const adminTeamRes = await apiRequest('/api/admin/about/team', { token });
+    assert.equal((adminTeamRes.body as Array<{ isPublished: boolean }>)[0].isPublished, false);
+
+    const deleteTeamMemberRes = await apiRequest(`/api/admin/about/team/${createdTeamMember.id}`, {
+      method: 'DELETE',
+      token,
+    });
+    assert.equal(deleteTeamMemberRes.status, 200);
+
+    publicAbout = await apiRequest('/api/public/about');
+    publicAboutData = publicAbout.body as typeof publicAboutData;
+    assert.equal(publicAboutData.teamMembers.length, 0);
+    assert.equal(
+      publicAboutData.aboutContent,
       'রেনেশ কম্পিউটার সম্পর্কে হালনাগাদ পরিচিতি।\n\nদ্বিতীয় অনুচ্ছেদটি অ্যাডমিন ড্যাশবোর্ড থেকে সংরক্ষিত হয়েছে।'
     );
 

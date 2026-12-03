@@ -17,7 +17,9 @@ final class AppRepository
     private const DEFAULT_TRAINING_IMAGE = '/src/assets/images/classic_seminar_room_1796272463110.jpg';
     private const DEFAULT_ABOUT_HEADING = 'আমাদের কথা';
     private const DEFAULT_ABOUT_CONTENT = 'রেনেশ কম্পিউটার বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ প্রদান করে। আমাদের প্রশিক্ষণ কোর্স শেষে অনলাইনে যাচাইযোগ্য সার্টিফিকেট প্রদান করা হয়।';
+    private const DEFAULT_ABOUT_IMAGE = '';
     private bool $settingsSchemaChecked = false;
+    private bool $aboutTeamSchemaChecked = false;
     private bool $servicesSchemaChecked = false;
     private bool $topicsSchemaChecked = false;
 
@@ -50,6 +52,9 @@ final class AppRepository
         if (!$this->pdo->query("SHOW COLUMNS FROM site_settings LIKE 'about_content'")->fetch()) {
             $this->pdo->exec('ALTER TABLE site_settings ADD COLUMN about_content MEDIUMTEXT NULL AFTER about_heading');
         }
+        if (!$this->pdo->query("SHOW COLUMNS FROM site_settings LIKE 'about_image_url'")->fetch()) {
+            $this->pdo->exec("ALTER TABLE site_settings ADD COLUMN about_image_url VARCHAR(500) NOT NULL DEFAULT '' AFTER about_content");
+        }
     }
 
     /**
@@ -68,6 +73,7 @@ final class AppRepository
                 'heroSummary' => 'আমরা বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ দিয়ে থাকি—যার প্রতিটি কোর্স শেষে থাকে অনলাইনে যাচাইযোগ্য সার্টিফিকেট।',
                 'aboutHeading' => self::DEFAULT_ABOUT_HEADING,
                 'aboutContent' => self::DEFAULT_ABOUT_CONTENT,
+                'aboutImageUrl' => self::DEFAULT_ABOUT_IMAGE,
                 'contactEmail' => 'inquiries@renesacomputer.example',
                 'whatsappNumber' => self::DEFAULT_WHATSAPP_NUMBER,
                 'officeLocation' => 'ঢাকা, বাংলাদেশ ও অনলাইন',
@@ -94,8 +100,6 @@ final class AppRepository
                     tagline = :tagline,
                     hero_heading = :hero_heading,
                     hero_summary = :hero_summary,
-                    about_heading = :about_heading,
-                    about_content = :about_content,
                     contact_email = :contact_email,
                     whatsapp_number = :whatsapp_number,
                     office_location = :office_location,
@@ -111,8 +115,6 @@ final class AppRepository
             ':tagline' => $input['tagline'],
             ':hero_heading' => $input['heroHeading'],
             ':hero_summary' => $input['heroSummary'],
-            ':about_heading' => $input['aboutHeading'],
-            ':about_content' => $input['aboutContent'],
             ':contact_email' => $input['contactEmail'],
             ':whatsapp_number' => $input['whatsappNumber'],
             ':office_location' => $input['officeLocation'],
@@ -120,6 +122,29 @@ final class AppRepository
             ':issuing_authority' => $input['issuingAuthority'],
             ':services_image_url' => $input['servicesImageUrl'],
             ':training_image_url' => $input['trainingImageUrl'],
+        ]);
+        return $this->getSettings();
+    }
+
+    /**
+     * @param array<string, string> $input
+     * @return array<string, mixed>
+     */
+    public function updateAboutPage(array $input): array
+    {
+        $this->ensureSettingsSchema();
+        $stmt = $this->pdo->prepare(
+            'UPDATE site_settings
+                SET about_heading = :about_heading,
+                    about_content = :about_content,
+                    about_image_url = :about_image_url,
+                    updated_at = CURRENT_TIMESTAMP
+              WHERE id = 1'
+        );
+        $stmt->execute([
+            ':about_heading' => $input['aboutHeading'],
+            ':about_content' => $input['aboutContent'],
+            ':about_image_url' => $input['aboutImageUrl'],
         ]);
         return $this->getSettings();
     }
@@ -174,6 +199,134 @@ final class AppRepository
             ],
             'sampleCodes' => $sampleCodes,
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getPublicAboutPage(): array
+    {
+        $settings = $this->getSettings();
+        return [
+            'aboutHeading' => $settings['aboutHeading'],
+            'aboutContent' => $settings['aboutContent'],
+            'aboutImageUrl' => $settings['aboutImageUrl'],
+            'practiceName' => $settings['practiceName'],
+            'officeLocation' => $settings['officeLocation'],
+            'officeHours' => $settings['officeHours'],
+            'teamMembers' => $this->listAboutTeamMembers(false),
+        ];
+    }
+
+    // -------------------------------------------------------------------------
+    // About Page Team
+    // -------------------------------------------------------------------------
+
+    private function ensureAboutTeamSchema(): void
+    {
+        if ($this->aboutTeamSchemaChecked) {
+            return;
+        }
+        $this->pdo->exec(
+            "CREATE TABLE IF NOT EXISTS about_team_members (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                name VARCHAR(100) NOT NULL,
+                role VARCHAR(100) NOT NULL,
+                bio TEXT NULL,
+                image_url VARCHAR(500) NOT NULL DEFAULT '',
+                sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+                is_published TINYINT(1) NOT NULL DEFAULT 1,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_about_team_published_order (is_published, sort_order, id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+        $this->aboutTeamSchemaChecked = true;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listAboutTeamMembers(bool $includeUnpublished): array
+    {
+        $this->ensureAboutTeamSchema();
+        $sql = $includeUnpublished
+            ? 'SELECT * FROM about_team_members ORDER BY sort_order ASC, id ASC'
+            : 'SELECT * FROM about_team_members WHERE is_published = 1 ORDER BY sort_order ASC, id ASC';
+        return array_map([$this, 'mapAboutTeamMemberRow'], $this->pdo->query($sql)->fetchAll());
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getAboutTeamMember(int $id): ?array
+    {
+        $this->ensureAboutTeamSchema();
+        $stmt = $this->pdo->prepare('SELECT * FROM about_team_members WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+        return $row ? $this->mapAboutTeamMemberRow($row) : null;
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    public function createAboutTeamMember(array $input): array
+    {
+        $this->ensureAboutTeamSchema();
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO about_team_members (name, role, bio, image_url, sort_order, is_published)
+             VALUES (:name, :role, :bio, :image_url, :sort_order, :is_published)'
+        );
+        $stmt->execute([
+            ':name' => $input['name'],
+            ':role' => $input['role'],
+            ':bio' => $input['bio'],
+            ':image_url' => $input['imageUrl'],
+            ':sort_order' => $input['sortOrder'],
+            ':is_published' => $input['isPublished'] ? 1 : 0,
+        ]);
+        return $this->getAboutTeamMember((int) $this->pdo->lastInsertId()) ?? [];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>|null
+     */
+    public function updateAboutTeamMember(int $id, array $input): ?array
+    {
+        if ($this->getAboutTeamMember($id) === null) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'UPDATE about_team_members
+                SET name = :name,
+                    role = :role,
+                    bio = :bio,
+                    image_url = :image_url,
+                    sort_order = :sort_order,
+                    is_published = :is_published
+              WHERE id = :id'
+        );
+        $stmt->execute([
+            ':name' => $input['name'],
+            ':role' => $input['role'],
+            ':bio' => $input['bio'],
+            ':image_url' => $input['imageUrl'],
+            ':sort_order' => $input['sortOrder'],
+            ':is_published' => $input['isPublished'] ? 1 : 0,
+            ':id' => $id,
+        ]);
+        return $this->getAboutTeamMember($id);
+    }
+
+    public function deleteAboutTeamMember(int $id): bool
+    {
+        $this->ensureAboutTeamSchema();
+        $stmt = $this->pdo->prepare('DELETE FROM about_team_members WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return $stmt->rowCount() > 0;
     }
 
     // -------------------------------------------------------------------------
@@ -800,6 +953,7 @@ final class AppRepository
         $services = $this->listServices(true);
         $topics = $this->listTopics(true);
         $certificates = $this->listCertificates();
+        $aboutTeamMembers = $this->listAboutTeamMembers(true);
         $settings = $this->getSettings();
         $exportedAt = gmdate('c');
 
@@ -810,12 +964,14 @@ final class AppRepository
                 'services' => count($services),
                 'topics' => count($topics),
                 'certificates' => count($certificates),
+                'aboutTeamMembers' => count($aboutTeamMembers),
             ],
             'data' => [
                 'settings' => $settings,
                 'services' => $services,
                 'trainingTopics' => $topics,
                 'certificates' => $certificates,
+                'aboutTeamMembers' => $aboutTeamMembers,
             ],
         ];
 
@@ -983,6 +1139,7 @@ final class AppRepository
             'heroSummary' => (string) $row['hero_summary'],
             'aboutHeading' => ((string) ($row['about_heading'] ?? '')) ?: self::DEFAULT_ABOUT_HEADING,
             'aboutContent' => ((string) ($row['about_content'] ?? '')) ?: self::DEFAULT_ABOUT_CONTENT,
+            'aboutImageUrl' => (string) ($row['about_image_url'] ?? self::DEFAULT_ABOUT_IMAGE),
             'contactEmail' => (string) $row['contact_email'],
             'whatsappNumber' => (string) ($row['whatsapp_number'] ?? self::DEFAULT_WHATSAPP_NUMBER),
             'officeLocation' => (string) $row['office_location'],
@@ -990,6 +1147,25 @@ final class AppRepository
             'issuingAuthority' => (string) $row['issuing_authority'],
             'servicesImageUrl' => ((string) ($row['services_image_url'] ?? '')) ?: self::DEFAULT_SERVICES_IMAGE,
             'trainingImageUrl' => ((string) ($row['training_image_url'] ?? '')) ?: self::DEFAULT_TRAINING_IMAGE,
+            'updatedAt' => (string) $row['updated_at'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function mapAboutTeamMemberRow(array $row): array
+    {
+        return [
+            'id' => (int) $row['id'],
+            'name' => (string) $row['name'],
+            'role' => (string) $row['role'],
+            'bio' => (string) ($row['bio'] ?? ''),
+            'imageUrl' => (string) ($row['image_url'] ?? ''),
+            'sortOrder' => (int) $row['sort_order'],
+            'isPublished' => ((int) $row['is_published']) === 1,
+            'createdAt' => (string) $row['created_at'],
             'updatedAt' => (string) $row['updated_at'],
         ];
     }

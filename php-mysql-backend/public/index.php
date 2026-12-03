@@ -138,6 +138,10 @@ try {
         jsonResponse($repo->getPublicOverview());
     }
 
+    if ($method === 'GET' && $path === '/api/public/about') {
+        jsonResponse($repo->getPublicAboutPage());
+    }
+
     if ($method === 'GET' && $path === '/api/services') {
         jsonResponse($repo->listServices(false));
     }
@@ -457,7 +461,57 @@ try {
         jsonResponse($repo->updateSettings($validated['data']));
     }
 
-    // Admin Image Upload (Services & Training Hero/Banner images)
+    if ($method === 'PUT' && $path === '/api/admin/about') {
+        $requireAdmin();
+        $validated = Validator::validateAboutPageInput(readJsonBody());
+        if (!$validated['ok']) {
+            jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
+        }
+        jsonResponse($repo->updateAboutPage($validated['data']));
+    }
+
+    if ($method === 'GET' && $path === '/api/admin/about/team') {
+        $requireAdmin();
+        jsonResponse($repo->listAboutTeamMembers(true));
+    }
+
+    if ($method === 'POST' && $path === '/api/admin/about/team') {
+        $requireAdmin();
+        $validated = Validator::validateAboutTeamMemberInput(readJsonBody());
+        if (!$validated['ok']) {
+            jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
+        }
+        jsonResponse($repo->createAboutTeamMember($validated['data']), 201);
+    }
+
+    if (preg_match('#^/api/admin/about/team/([^/]+)$#', $path, $matches)) {
+        $requireAdmin();
+        $id = Validator::parsePositiveIntId($matches[1]);
+        if ($id === null) {
+            jsonResponse(['error' => 'Invalid About team member ID.'], 400);
+        }
+
+        if ($method === 'PUT') {
+            $validated = Validator::validateAboutTeamMemberInput(readJsonBody());
+            if (!$validated['ok']) {
+                jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
+            }
+            $updated = $repo->updateAboutTeamMember($id, $validated['data']);
+            if ($updated === null) {
+                jsonResponse(['error' => 'About team member not found.'], 404);
+            }
+            jsonResponse($updated);
+        }
+
+        if ($method === 'DELETE') {
+            if (!$repo->deleteAboutTeamMember($id)) {
+                jsonResponse(['error' => 'About team member not found.'], 404);
+            }
+            jsonResponse(['deleted' => true, 'id' => $id]);
+        }
+    }
+
+    // Admin image uploads (services, training, About page, and team members)
     if ($method === 'POST' && $path === '/api/admin/upload-image') {
         $requireAdmin();
         $body = readJsonBody();
@@ -465,7 +519,7 @@ try {
         $mimeType = is_string($body['mimeType'] ?? null) ? $body['mimeType'] : '';
         $dataBase64 = is_string($body['dataBase64'] ?? null) ? $body['dataBase64'] : '';
 
-        if (!in_array($target, ['services', 'training', 'service', 'topic'], true)) {
+        if (!in_array($target, ['services', 'training', 'service', 'topic', 'about'], true)) {
             jsonResponse(['error' => 'Invalid upload target.'], 400);
         }
         if (!in_array($mimeType, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {

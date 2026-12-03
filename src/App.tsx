@@ -157,9 +157,7 @@ export default function App() {
           />
         )}
 
-        {route === 'about' && (
-          <AboutPage overview={overview} loading={loading} error={error} />
-        )}
+        {route === 'about' && <AboutPage />}
 
         {(route === 'training' || route === 'verify') && (
           <TrainingAndVerifyPage

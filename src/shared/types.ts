@@ -88,6 +88,7 @@ export interface SiteSettings {
   heroSummary: string;
   aboutHeading: string;
   aboutContent: string;
+  aboutImageUrl: string;
   contactEmail: string;
   whatsappNumber: string;
   officeLocation: string;
@@ -96,6 +97,38 @@ export interface SiteSettings {
   servicesImageUrl: string;
   trainingImageUrl: string;
   updatedAt: string;
+}
+
+export type SiteSettingsInput = Omit<
+  SiteSettings,
+  'aboutHeading' | 'aboutContent' | 'aboutImageUrl' | 'updatedAt'
+>;
+
+export type AboutPageInput = Pick<SiteSettings, 'aboutHeading' | 'aboutContent' | 'aboutImageUrl'>;
+
+export interface AboutTeamMemberInput {
+  name: string;
+  role: string;
+  bio: string;
+  imageUrl: string;
+  sortOrder: number;
+  isPublished: boolean;
+}
+
+export interface AboutTeamMember extends AboutTeamMemberInput {
+  id: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AboutPageData {
+  aboutHeading: string;
+  aboutContent: string;
+  aboutImageUrl: string;
+  practiceName: string;
+  officeLocation: string;
+  officeHours: string;
+  teamMembers: AboutTeamMember[];
 }
 
 export interface BackupRecord {

@@ -24,6 +24,8 @@ import {
   adminLoginSchema,
   adminSetupSchema,
   adminUpdateSchema,
+  aboutPageInputSchema,
+  aboutTeamMemberSchema,
   certificateInputSchema,
   imageUploadSchema,
   isSafeBackupFilename,
@@ -172,6 +174,15 @@ export function createApiApp(options: ApiAppOptions = {}): {
     } catch (err) {
       console.error('Overview query error:', err);
       res.status(500).json({ error: 'Unable to load practice overview.' });
+    }
+  });
+
+  app.get('/api/public/about', (_req, res) => {
+    try {
+      res.json(db.getPublicAboutPage());
+    } catch (err) {
+      console.error('About page query error:', err);
+      res.status(500).json({ error: 'Unable to load About page.' });
     }
   });
 
@@ -543,6 +554,60 @@ export function createApiApp(options: ApiAppOptions = {}): {
       return;
     }
     res.json(db.updateSettings(parsed.data));
+  });
+
+  app.put('/api/admin/about', requireAdmin, (req, res) => {
+    const parsed = aboutPageInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    res.json(db.updateAboutPage(parsed.data));
+  });
+
+  app.get('/api/admin/about/team', requireAdmin, (_req, res) => {
+    res.json(db.listAboutTeamMembers(true));
+  });
+
+  app.post('/api/admin/about/team', requireAdmin, (req, res) => {
+    const parsed = aboutTeamMemberSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    res.status(201).json(db.createAboutTeamMember(parsed.data));
+  });
+
+  app.put('/api/admin/about/team/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id || ''));
+    if (!id) {
+      res.status(400).json({ error: 'Invalid About team member ID.' });
+      return;
+    }
+    const parsed = aboutTeamMemberSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    const updated = db.updateAboutTeamMember(id, parsed.data);
+    if (!updated) {
+      res.status(404).json({ error: 'About team member not found.' });
+      return;
+    }
+    res.json(updated);
+  });
+
+  app.delete('/api/admin/about/team/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id || ''));
+    if (!id) {
+      res.status(400).json({ error: 'Invalid About team member ID.' });
+      return;
+    }
+    if (!db.deleteAboutTeamMember(id)) {
+      res.status(404).json({ error: 'About team member not found.' });
+      return;
+    }
+    res.json({ deleted: true, id });
   });
 
   // Admin Image Upload (Services & Training Hero/Banner images)

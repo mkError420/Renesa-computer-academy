@@ -3,6 +3,10 @@
  * Administrator Bearer tokens are persisted across reloads and cleared on explicit sign-out.
  */
 import type {
+  AboutPageData,
+  AboutPageInput,
+  AboutTeamMember,
+  AboutTeamMemberInput,
   AdminAuthStatus,
   AdminDashboardStats,
   AdminRole,
@@ -13,6 +17,7 @@ import type {
   PublicOverviewResponse,
   ServiceItem,
   SiteSettings,
+  SiteSettingsInput,
   TrainingTopic,
 } from '../shared/types.ts';
 
@@ -72,6 +77,10 @@ async function requestJson<T>(
 // Public API
 export function fetchPublicOverview(): Promise<PublicOverviewResponse> {
   return requestJson('/api/public/overview');
+}
+
+export function fetchPublicAbout(): Promise<AboutPageData> {
+  return requestJson('/api/public/about');
 }
 
 export function fetchPublicServices(): Promise<ServiceItem[]> {
@@ -209,14 +218,44 @@ export function fetchAdminSettings(token: string): Promise<SiteSettings> {
 
 export function updateAdminSettings(
   token: string,
-  payload: Omit<SiteSettings, 'updatedAt'>
+  payload: SiteSettingsInput
 ): Promise<SiteSettings> {
   return requestJson('/api/admin/settings', { method: 'PUT', body: JSON.stringify(payload) }, token);
 }
 
+export function updateAdminAboutPage(token: string, payload: AboutPageInput): Promise<SiteSettings> {
+  return requestJson('/api/admin/about', { method: 'PUT', body: JSON.stringify(payload) }, token);
+}
+
+export function fetchAdminAboutTeam(token: string): Promise<AboutTeamMember[]> {
+  return requestJson('/api/admin/about/team', {}, token);
+}
+
+export function createAdminAboutTeamMember(
+  token: string,
+  payload: AboutTeamMemberInput
+): Promise<AboutTeamMember> {
+  return requestJson('/api/admin/about/team', { method: 'POST', body: JSON.stringify(payload) }, token);
+}
+
+export function updateAdminAboutTeamMember(
+  token: string,
+  id: number,
+  payload: AboutTeamMemberInput
+): Promise<AboutTeamMember> {
+  return requestJson(`/api/admin/about/team/${id}`, { method: 'PUT', body: JSON.stringify(payload) }, token);
+}
+
+export function deleteAdminAboutTeamMember(
+  token: string,
+  id: number
+): Promise<{ deleted: boolean; id: number }> {
+  return requestJson(`/api/admin/about/team/${id}`, { method: 'DELETE' }, token);
+}
+
 export async function uploadAdminImage(
   token: string,
-  target: 'services' | 'training' | 'service' | 'topic',
+  target: 'services' | 'training' | 'service' | 'topic' | 'about',
   file: File
 ): Promise<{ url: string }> {
   const dataBase64 = await new Promise<string>((resolve, reject) => {

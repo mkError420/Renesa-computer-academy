@@ -296,8 +296,6 @@ final class Validator
         $tagline = self::cleanStr($input['tagline'] ?? '');
         $heroHeading = self::cleanStr($input['heroHeading'] ?? '');
         $heroSummary = self::cleanStr($input['heroSummary'] ?? '');
-        $aboutHeading = self::cleanStr($input['aboutHeading'] ?? '');
-        $aboutContent = self::cleanStr($input['aboutContent'] ?? '');
         $contactEmail = self::cleanStr($input['contactEmail'] ?? '');
         $whatsappNumber = array_key_exists('whatsappNumber', $input)
             ? self::cleanStr($input['whatsappNumber'])
@@ -319,12 +317,6 @@ final class Validator
         }
         if (mb_strlen($heroSummary) < 12 || mb_strlen($heroSummary) > 600) {
             $details[] = 'heroSummary: Hero summary must be 12–600 characters';
-        }
-        if (mb_strlen($aboutHeading) < 2 || mb_strlen($aboutHeading) > 180) {
-            $details[] = 'aboutHeading: About page heading must be 2–180 characters';
-        }
-        if (mb_strlen($aboutContent) < 20 || mb_strlen($aboutContent) > 10000) {
-            $details[] = 'aboutContent: About page content must be 20–10000 characters';
         }
         if (!filter_var($contactEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($contactEmail) > 140) {
             $details[] = 'contactEmail: Valid contact email is required';
@@ -359,8 +351,6 @@ final class Validator
                 'tagline' => $tagline,
                 'heroHeading' => $heroHeading,
                 'heroSummary' => $heroSummary,
-                'aboutHeading' => $aboutHeading,
-                'aboutContent' => $aboutContent,
                 'contactEmail' => $contactEmail,
                 'whatsappNumber' => $whatsappNumber,
                 'officeLocation' => $officeLocation,
@@ -368,6 +358,89 @@ final class Validator
                 'issuingAuthority' => $issuingAuthority,
                 'servicesImageUrl' => $servicesImageUrl,
                 'trainingImageUrl' => $trainingImageUrl,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array{aboutHeading: string, aboutContent: string, aboutImageUrl: string}}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateAboutPageInput(array $input): array
+    {
+        $heading = self::cleanStr($input['aboutHeading'] ?? '');
+        $content = self::cleanStr($input['aboutContent'] ?? '');
+        $imageUrl = self::cleanStr($input['aboutImageUrl'] ?? '');
+        $details = [];
+
+        if (mb_strlen($heading) < 2 || mb_strlen($heading) > 180) {
+            $details[] = 'aboutHeading: About page heading must be 2–180 characters';
+        }
+        if (mb_strlen($content) < 20 || mb_strlen($content) > 10000) {
+            $details[] = 'aboutContent: About page content must be 20–10000 characters';
+        }
+        if ($imageUrl !== '' && (mb_strlen($imageUrl) > 500 || !self::isSafeImageUrl($imageUrl))) {
+            $details[] = 'aboutImageUrl: About image must be a valid http(s) or relative path URL';
+        }
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+
+        return [
+            'ok' => true,
+            'data' => [
+                'aboutHeading' => $heading,
+                'aboutContent' => $content,
+                'aboutImageUrl' => $imageUrl,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array{name: string, role: string, bio: string, imageUrl: string, sortOrder: int, isPublished: bool}}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateAboutTeamMemberInput(array $input): array
+    {
+        $name = self::cleanStr($input['name'] ?? '');
+        $role = self::cleanStr($input['role'] ?? '');
+        $bio = self::cleanStr($input['bio'] ?? '');
+        $imageUrl = self::cleanStr($input['imageUrl'] ?? '');
+        $sortOrder = filter_var($input['sortOrder'] ?? 0, FILTER_VALIDATE_INT);
+        $isPublished = $input['isPublished'] ?? true;
+        $details = [];
+
+        if (mb_strlen($name) < 2 || mb_strlen($name) > 100) {
+            $details[] = 'name: Name must be 2–100 characters';
+        }
+        if (mb_strlen($role) < 2 || mb_strlen($role) > 100) {
+            $details[] = 'role: Role must be 2–100 characters';
+        }
+        if (mb_strlen($bio) > 1200) {
+            $details[] = 'bio: Biography cannot exceed 1200 characters';
+        }
+        if ($imageUrl !== '' && (mb_strlen($imageUrl) > 500 || !self::isSafeImageUrl($imageUrl))) {
+            $details[] = 'imageUrl: Member image must be a valid http(s) or relative path URL';
+        }
+        if ($sortOrder === false || $sortOrder < 0 || $sortOrder > 999) {
+            $details[] = 'sortOrder: Sort order must be between 0 and 999';
+        }
+        if (!is_bool($isPublished)) {
+            $details[] = 'isPublished: Published state must be a boolean';
+        }
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+
+        return [
+            'ok' => true,
+            'data' => [
+                'name' => $name,
+                'role' => $role,
+                'bio' => $bio,
+                'imageUrl' => $imageUrl,
+                'sortOrder' => (int) $sortOrder,
+                'isPublished' => $isPublished,
             ],
         ];
     }

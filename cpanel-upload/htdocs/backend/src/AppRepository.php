@@ -15,6 +15,8 @@ final class AppRepository
     private const DEFAULT_WHATSAPP_NUMBER = '+880 1792-785028';
     private const DEFAULT_SERVICES_IMAGE = '/src/assets/images/classic_advisory_hall_1796272461351.jpg';
     private const DEFAULT_TRAINING_IMAGE = '/src/assets/images/classic_seminar_room_1796272463110.jpg';
+    private const DEFAULT_ABOUT_HEADING = 'আমাদের কথা';
+    private const DEFAULT_ABOUT_CONTENT = 'রেনেশ কম্পিউটার বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ প্রদান করে। আমাদের প্রশিক্ষণ কোর্স শেষে অনলাইনে যাচাইযোগ্য সার্টিফিকেট প্রদান করা হয়।';
     private bool $settingsSchemaChecked = false;
     private bool $servicesSchemaChecked = false;
     private bool $topicsSchemaChecked = false;
@@ -42,6 +44,12 @@ final class AppRepository
         if (!$this->pdo->query("SHOW COLUMNS FROM site_settings LIKE 'training_image_url'")->fetch()) {
             $this->pdo->exec("ALTER TABLE site_settings ADD COLUMN training_image_url VARCHAR(500) NOT NULL DEFAULT '/src/assets/images/classic_seminar_room_1796272463110.jpg' AFTER services_image_url");
         }
+        if (!$this->pdo->query("SHOW COLUMNS FROM site_settings LIKE 'about_heading'")->fetch()) {
+            $this->pdo->exec("ALTER TABLE site_settings ADD COLUMN about_heading VARCHAR(180) NOT NULL DEFAULT 'আমাদের কথা' AFTER hero_summary");
+        }
+        if (!$this->pdo->query("SHOW COLUMNS FROM site_settings LIKE 'about_content'")->fetch()) {
+            $this->pdo->exec('ALTER TABLE site_settings ADD COLUMN about_content MEDIUMTEXT NULL AFTER about_heading');
+        }
     }
 
     /**
@@ -58,6 +66,8 @@ final class AppRepository
                 'tagline' => 'সিস্টেম আর্কিটেকচার, সফটওয়্যার নিরাপত্তা ও কারিগরি কম্পিউটার প্রশিক্ষণ',
                 'heroHeading' => 'নির্ভরযোগ্য কারিগরি পরামর্শ এবং মানসম্মত কম্পিউটার প্রশিক্ষণ।',
                 'heroSummary' => 'আমরা বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ দিয়ে থাকি—যার প্রতিটি কোর্স শেষে থাকে অনলাইনে যাচাইযোগ্য সার্টিফিকেট।',
+                'aboutHeading' => self::DEFAULT_ABOUT_HEADING,
+                'aboutContent' => self::DEFAULT_ABOUT_CONTENT,
                 'contactEmail' => 'inquiries@renesacomputer.example',
                 'whatsappNumber' => self::DEFAULT_WHATSAPP_NUMBER,
                 'officeLocation' => 'ঢাকা, বাংলাদেশ ও অনলাইন',
@@ -84,6 +94,8 @@ final class AppRepository
                     tagline = :tagline,
                     hero_heading = :hero_heading,
                     hero_summary = :hero_summary,
+                    about_heading = :about_heading,
+                    about_content = :about_content,
                     contact_email = :contact_email,
                     whatsapp_number = :whatsapp_number,
                     office_location = :office_location,
@@ -99,6 +111,8 @@ final class AppRepository
             ':tagline' => $input['tagline'],
             ':hero_heading' => $input['heroHeading'],
             ':hero_summary' => $input['heroSummary'],
+            ':about_heading' => $input['aboutHeading'],
+            ':about_content' => $input['aboutContent'],
             ':contact_email' => $input['contactEmail'],
             ':whatsapp_number' => $input['whatsappNumber'],
             ':office_location' => $input['officeLocation'],
@@ -967,6 +981,8 @@ final class AppRepository
             'tagline' => (string) $row['tagline'],
             'heroHeading' => (string) $row['hero_heading'],
             'heroSummary' => (string) $row['hero_summary'],
+            'aboutHeading' => ((string) ($row['about_heading'] ?? '')) ?: self::DEFAULT_ABOUT_HEADING,
+            'aboutContent' => ((string) ($row['about_content'] ?? '')) ?: self::DEFAULT_ABOUT_CONTENT,
             'contactEmail' => (string) $row['contact_email'],
             'whatsappNumber' => (string) ($row['whatsapp_number'] ?? self::DEFAULT_WHATSAPP_NUMBER),
             'officeLocation' => (string) $row['office_location'],

@@ -130,6 +130,9 @@ export const certificateInputSchema = z.object({
 export const DEFAULT_SERVICES_IMAGE_URL = '/src/assets/images/classic_advisory_hall_1796272461351.jpg';
 export const DEFAULT_TRAINING_IMAGE_URL = '/src/assets/images/classic_seminar_room_1796272463110.jpg';
 export const DEFAULT_WHATSAPP_NUMBER = '+880 1792-785028';
+export const DEFAULT_ABOUT_HEADING = 'আমাদের কথা';
+export const DEFAULT_ABOUT_CONTENT =
+  'রেনেশ কম্পিউটার বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ প্রদান করে। আমাদের প্রশিক্ষণ কোর্স শেষে অনলাইনে যাচাইযোগ্য সার্টিফিকেট প্রদান করা হয়।';
 
 export function isSafeImageUrl(url: string): boolean {
   const trimmed = url.trim();
@@ -148,6 +151,8 @@ export const settingsInputSchema = z.object({
   tagline: z.string().trim().min(4).max(180),
   heroHeading: z.string().trim().min(6).max(200),
   heroSummary: z.string().trim().min(12).max(600),
+  aboutHeading: z.string().trim().min(2).max(180),
+  aboutContent: z.string().trim().min(20).max(10_000),
   contactEmail: z.string().trim().email().max(140),
   whatsappNumber: z.string().trim().max(40).optional().default(DEFAULT_WHATSAPP_NUMBER),
   officeLocation: z.string().trim().min(2).max(120),

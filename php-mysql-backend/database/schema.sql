@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS site_settings (
   tagline VARCHAR(180) NOT NULL,
   hero_heading VARCHAR(200) NOT NULL,
   hero_summary TEXT NOT NULL,
+  about_heading VARCHAR(180) NOT NULL DEFAULT 'আমাদের কথা',
+  about_content MEDIUMTEXT NULL,
   contact_email VARCHAR(140) NOT NULL,
   whatsapp_number VARCHAR(40) NOT NULL DEFAULT '+880 1792-785028',
   office_location VARCHAR(120) NOT NULL,

@@ -48,6 +48,15 @@ export function Footer({ settings, onNavigate }: FooterProps) {
               <li>
                 <button
                   type="button"
+                  onClick={() => onNavigate('about')}
+                  className="text-[#1A1A19] hover:text-[#1B365D] hover:underline cursor-pointer"
+                >
+                  আমাদের কথা
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => onNavigate('training')}
                   className="text-[#1A1A19] hover:text-[#1B365D] hover:underline cursor-pointer"
                 >

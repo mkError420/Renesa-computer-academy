@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS `site_settings` (
   `tagline` VARCHAR(180) NOT NULL,
   `hero_heading` VARCHAR(200) NOT NULL,
   `hero_summary` TEXT NOT NULL,
+  `about_heading` VARCHAR(180) NOT NULL DEFAULT 'আমাদের কথা',
+  `about_content` MEDIUMTEXT NULL,
   `contact_email` VARCHAR(140) NOT NULL,
   `whatsapp_number` VARCHAR(40) NOT NULL DEFAULT '+880 1792-785028',
   `office_location` VARCHAR(120) NOT NULL,
@@ -70,6 +72,32 @@ SET @alter_trn_img_sql := IF(
 PREPARE stmt_add_trn_img FROM @alter_trn_img_sql;
 EXECUTE stmt_add_trn_img;
 DEALLOCATE PREPARE stmt_add_trn_img;
+
+SET @has_about_heading_col := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'site_settings' AND COLUMN_NAME = 'about_heading'
+);
+SET @alter_about_heading_sql := IF(
+  @has_about_heading_col = 0,
+  'ALTER TABLE `site_settings` ADD COLUMN `about_heading` VARCHAR(180) NOT NULL DEFAULT ''আমাদের কথা'' AFTER `hero_summary`',
+  'SELECT 1'
+);
+PREPARE stmt_add_about_heading FROM @alter_about_heading_sql;
+EXECUTE stmt_add_about_heading;
+DEALLOCATE PREPARE stmt_add_about_heading;
+
+SET @has_about_content_col := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'site_settings' AND COLUMN_NAME = 'about_content'
+);
+SET @alter_about_content_sql := IF(
+  @has_about_content_col = 0,
+  'ALTER TABLE `site_settings` ADD COLUMN `about_content` MEDIUMTEXT NULL AFTER `about_heading`',
+  'SELECT 1'
+);
+PREPARE stmt_add_about_content FROM @alter_about_content_sql;
+EXECUTE stmt_add_about_content;
+DEALLOCATE PREPARE stmt_add_about_content;
 
 -- ----------------------------------------------------------------------------
 -- Table structure: services
@@ -219,6 +247,7 @@ CREATE TABLE IF NOT EXISTS `revoked_tokens` (
 -- ----------------------------------------------------------------------------
 INSERT IGNORE INTO `site_settings` (
   `id`, `practice_name`, `tagline`, `hero_heading`, `hero_summary`,
+  `about_heading`, `about_content`,
   `contact_email`, `whatsapp_number`, `office_location`, `office_hours`,
   `issuing_authority`, `services_image_url`, `training_image_url`
 ) VALUES (
@@ -227,6 +256,8 @@ INSERT IGNORE INTO `site_settings` (
   'সিস্টেম আর্কিটেকচার, সফটওয়্যার নিরাপত্তা ও কারিগরি কম্পিউটার প্রশিক্ষণ',
   'নির্ভরযোগ্য কারিগরি পরামর্শ এবং মানসম্মত কম্পিউটার প্রশিক্ষণ।',
   'আমরা বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ দিয়ে থাকি—যার প্রতিটি কোর্স শেষে থাকে অনলাইনে যাচাইযোগ্য সার্টিফিকেট।',
+  'আমাদের কথা',
+  'রেনেশ কম্পিউটার বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ প্রদান করে। আমাদের প্রশিক্ষণ কোর্স শেষে অনলাইনে যাচাইযোগ্য সার্টিফিকেট প্রদান করা হয়।',
   'inquiries@renesacomputer.example',
   '+880 1792-785028',
   'ঢাকা, বাংলাদেশ ও অনলাইন',

@@ -296,6 +296,8 @@ final class Validator
         $tagline = self::cleanStr($input['tagline'] ?? '');
         $heroHeading = self::cleanStr($input['heroHeading'] ?? '');
         $heroSummary = self::cleanStr($input['heroSummary'] ?? '');
+        $aboutHeading = self::cleanStr($input['aboutHeading'] ?? '');
+        $aboutContent = self::cleanStr($input['aboutContent'] ?? '');
         $contactEmail = self::cleanStr($input['contactEmail'] ?? '');
         $whatsappNumber = array_key_exists('whatsappNumber', $input)
             ? self::cleanStr($input['whatsappNumber'])
@@ -317,6 +319,12 @@ final class Validator
         }
         if (mb_strlen($heroSummary) < 12 || mb_strlen($heroSummary) > 600) {
             $details[] = 'heroSummary: Hero summary must be 12–600 characters';
+        }
+        if (mb_strlen($aboutHeading) < 2 || mb_strlen($aboutHeading) > 180) {
+            $details[] = 'aboutHeading: About page heading must be 2–180 characters';
+        }
+        if (mb_strlen($aboutContent) < 20 || mb_strlen($aboutContent) > 10000) {
+            $details[] = 'aboutContent: About page content must be 20–10000 characters';
         }
         if (!filter_var($contactEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($contactEmail) > 140) {
             $details[] = 'contactEmail: Valid contact email is required';
@@ -351,6 +359,8 @@ final class Validator
                 'tagline' => $tagline,
                 'heroHeading' => $heroHeading,
                 'heroSummary' => $heroSummary,
+                'aboutHeading' => $aboutHeading,
+                'aboutContent' => $aboutContent,
                 'contactEmail' => $contactEmail,
                 'whatsappNumber' => $whatsappNumber,
                 'officeLocation' => $officeLocation,

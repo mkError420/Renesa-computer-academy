@@ -455,6 +455,8 @@ describe('HTTP API Integration Tests', () => {
         tagline: currentSettings.tagline,
         heroHeading: currentSettings.heroHeading,
         heroSummary: currentSettings.heroSummary,
+        aboutHeading: 'আমাদের কথা — হালনাগাদ',
+        aboutContent: 'রেনেশ কম্পিউটার সম্পর্কে হালনাগাদ পরিচিতি।\n\nদ্বিতীয় অনুচ্ছেদটি অ্যাডমিন ড্যাশবোর্ড থেকে সংরক্ষিত হয়েছে।',
         contactEmail: currentSettings.contactEmail,
         whatsappNumber: '+880 1811-223344',
         officeLocation: currentSettings.officeLocation,
@@ -471,6 +473,11 @@ describe('HTTP API Integration Tests', () => {
     assert.equal(updatedSettings.whatsappNumber, '+880 1811-223344');
     assert.equal(updatedSettings.servicesImageUrl, uploadedUrl);
     assert.equal(updatedSettings.trainingImageUrl, 'https://example.com/training-banner.jpg');
+    assert.equal(updatedSettings.aboutHeading, 'আমাদের কথা — হালনাগাদ');
+    assert.equal(
+      updatedSettings.aboutContent,
+      'রেনেশ কম্পিউটার সম্পর্কে হালনাগাদ পরিচিতি।\n\nদ্বিতীয় অনুচ্ছেদটি অ্যাডমিন ড্যাশবোর্ড থেকে সংরক্ষিত হয়েছে।'
+    );
 
     // 10. Logout revokes Bearer token
     const logoutRes = await apiRequest('/api/admin/auth/logout', { method: 'POST', token });

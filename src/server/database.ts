@@ -28,6 +28,8 @@ import type {
   TopicInput,
 } from './validation.ts';
 import {
+  DEFAULT_ABOUT_CONTENT,
+  DEFAULT_ABOUT_HEADING,
   DEFAULT_SERVICES_IMAGE_URL,
   DEFAULT_TRAINING_IMAGE_URL,
   DEFAULT_WHATSAPP_NUMBER,
@@ -90,6 +92,8 @@ interface SettingsRow {
   tagline: string;
   hero_heading: string;
   hero_summary: string;
+  about_heading: string;
+  about_content: string;
   contact_email: string;
   whatsapp_number: string;
   office_location: string;
@@ -185,6 +189,8 @@ function mapSettingsRow(row: SettingsRow): SiteSettings {
     tagline: row.tagline,
     heroHeading: row.hero_heading,
     heroSummary: row.hero_summary,
+    aboutHeading: row.about_heading || DEFAULT_ABOUT_HEADING,
+    aboutContent: row.about_content || DEFAULT_ABOUT_CONTENT,
     contactEmail: row.contact_email,
     whatsappNumber: row.whatsapp_number ?? DEFAULT_WHATSAPP_NUMBER,
     officeLocation: row.office_location,
@@ -236,6 +242,8 @@ export function createDatabase(dbFilePath?: string) {
       tagline TEXT NOT NULL,
       hero_heading TEXT NOT NULL,
       hero_summary TEXT NOT NULL,
+      about_heading TEXT NOT NULL DEFAULT 'আমাদের কথা',
+      about_content TEXT NOT NULL DEFAULT 'রেনেশ কম্পিউটার বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ প্রদান করে। আমাদের প্রশিক্ষণ কোর্স শেষে অনলাইনে যাচাইযোগ্য সার্টিফিকেট প্রদান করা হয়।',
       contact_email TEXT NOT NULL,
       whatsapp_number TEXT NOT NULL DEFAULT '+880 1792-785028',
       office_location TEXT NOT NULL,
@@ -344,6 +352,12 @@ export function createDatabase(dbFilePath?: string) {
   if (!settingsCols.some((c) => c.name === 'services_image_url')) {
     sqlite.exec(`ALTER TABLE site_settings ADD COLUMN services_image_url TEXT NOT NULL DEFAULT '${DEFAULT_SERVICES_IMAGE_URL}'`);
   }
+  if (!settingsCols.some((c) => c.name === 'about_heading')) {
+    sqlite.exec(`ALTER TABLE site_settings ADD COLUMN about_heading TEXT NOT NULL DEFAULT '${DEFAULT_ABOUT_HEADING}'`);
+  }
+  if (!settingsCols.some((c) => c.name === 'about_content')) {
+    sqlite.exec(`ALTER TABLE site_settings ADD COLUMN about_content TEXT NOT NULL DEFAULT '${DEFAULT_ABOUT_CONTENT}'`);
+  }
 
   const serviceCols = sqlite.prepare('PRAGMA table_info(services)').all() as Array<{ name: string }>;
   if (!serviceCols.some((c) => c.name === 'cover_image_url')) {
@@ -368,6 +382,8 @@ export function createDatabase(dbFilePath?: string) {
         tagline = ?,
         hero_heading = ?,
         hero_summary = ?,
+        about_heading = ?,
+        about_content = ?,
         contact_email = ?,
         whatsapp_number = ?,
         office_location = ?,
@@ -521,6 +537,8 @@ export function createDatabase(dbFilePath?: string) {
         input.tagline,
         input.heroHeading,
         input.heroSummary,
+        input.aboutHeading,
+        input.aboutContent,
         input.contactEmail,
         input.whatsappNumber,
         input.officeLocation,
@@ -1015,15 +1033,17 @@ function seedInitialData(sqlite: Database.Database) {
       .prepare(
         `INSERT INTO site_settings (
           id, practice_name, tagline, hero_heading, hero_summary,
-          contact_email, whatsapp_number, office_location, office_hours,
+          about_heading, about_content, contact_email, whatsapp_number, office_location, office_hours,
           issuing_authority, services_image_url, training_image_url
-        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         'রেনেশ কম্পিউটার',
         'সিস্টেম আর্কিটেকচার, সফটওয়্যার নিরাপত্তা ও কারিগরি কম্পিউটার প্রশিক্ষণ',
         'নির্ভরযোগ্য কারিগরি পরামর্শ এবং মানসম্মত কম্পিউটার প্রশিক্ষণ।',
         'আমরা বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ দিয়ে থাকি—যার প্রতিটি কোর্স শেষে থাকে অনলাইনে যাচাইযোগ্য সার্টিফিকেট।',
+        DEFAULT_ABOUT_HEADING,
+        DEFAULT_ABOUT_CONTENT,
         'inquiries@renesacomputer.example',
         DEFAULT_WHATSAPP_NUMBER,
         'ঢাকা, বাংলাদেশ ও অনলাইন',

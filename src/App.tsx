@@ -1,6 +1,6 @@
 /**
  * Root SPA controller for Renesh Computer.
- * Coordinates client-side navigation across Services, Training & Certificate Verification,
+ * Coordinates client-side navigation across Services, About, Training, Certificate Verification,
  * Swagger API Documentation, and the protected Admin Dashboard.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -13,6 +13,7 @@ import { Footer } from './components/Footer.tsx';
 import { Header, type PageRoute } from './components/Header.tsx';
 import { WhatsAppFloatingButton } from './components/WhatsAppButton.tsx';
 import { AdminDashboardPage } from './pages/AdminDashboardPage.tsx';
+import { AboutPage } from './pages/AboutPage.tsx';
 import { ApiDocsPage } from './pages/ApiDocsPage.tsx';
 import { ServicesPage } from './pages/ServicesPage.tsx';
 import { TrainingAndVerifyPage } from './pages/TrainingAndVerifyPage.tsx';
@@ -20,6 +21,7 @@ import type { PublicOverviewResponse, ServiceItem, TrainingTopic } from './share
 
 function resolveRouteFromPath(pathname: string): PageRoute {
   const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/about') return 'about';
   if (clean === '/training') return 'training';
   if (clean === '/verify') return 'verify';
   if (clean === '/docs') return 'docs';
@@ -29,6 +31,8 @@ function resolveRouteFromPath(pathname: string): PageRoute {
 
 function pathForRoute(route: PageRoute): string {
   switch (route) {
+    case 'about':
+      return '/about';
     case 'training':
       return '/training';
     case 'verify':
@@ -151,6 +155,10 @@ export default function App() {
             onNavigate={navigate}
             onQuickVerify={handleQuickVerify}
           />
+        )}
+
+        {route === 'about' && (
+          <AboutPage overview={overview} loading={loading} error={error} />
         )}
 
         {(route === 'training' || route === 'verify') && (

@@ -26,6 +26,8 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
     tagline: '',
     heroHeading: '',
     heroSummary: '',
+    aboutHeading: 'আমাদের কথা',
+    aboutContent: '',
     contactEmail: '',
     whatsappNumber: '',
     officeLocation: '',
@@ -45,6 +47,8 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
         tagline: settings.tagline,
         heroHeading: settings.heroHeading,
         heroSummary: settings.heroSummary,
+        aboutHeading: settings.aboutHeading,
+        aboutContent: settings.aboutContent,
         contactEmail: settings.contactEmail,
         whatsappNumber: settings.whatsappNumber || '',
         officeLocation: settings.officeLocation,
@@ -204,6 +208,40 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
               onChange={(e) => setForm({ ...form, heroSummary: e.target.value })}
               className="mt-1 w-full px-3 py-2 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
             />
+          </div>
+
+          <div className="md:col-span-2 pt-3 border-t border-[#EBE7DF]">
+            <h3 className="font-serif text-lg font-medium text-[#1A1A19]">আমাদের কথা পেজ</h3>
+            <p className="mt-1 text-xs text-[#57534E]">
+              এই শিরোনাম ও লেখাটি পাবলিক “আমাদের কথা” পেজে প্রকাশিত হবে।
+            </p>
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-[#1A1A19]">পেজের শিরোনাম</label>
+            <input
+              type="text"
+              required
+              maxLength={180}
+              value={form.aboutHeading}
+              onChange={(e) => setForm({ ...form, aboutHeading: e.target.value })}
+              className="mt-1 w-full min-h-[40px] px-3 py-1.5 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-[#1A1A19]">পেজের বিস্তারিত লেখা</label>
+            <textarea
+              required
+              rows={8}
+              maxLength={10_000}
+              value={form.aboutContent}
+              onChange={(e) => setForm({ ...form, aboutContent: e.target.value })}
+              className="mt-1 w-full px-3 py-2 text-sm leading-7 bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+            />
+            <p className="mt-1 text-[11px] text-[#57534E]">
+              নতুন অনুচ্ছেদ দিতে একটি ফাঁকা লাইন রাখুন।
+            </p>
           </div>
 
           <div>

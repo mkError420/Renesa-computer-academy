@@ -86,6 +86,8 @@ export interface SiteSettings {
   tagline: string;
   heroHeading: string;
   heroSummary: string;
+  aboutHeading: string;
+  aboutContent: string;
   contactEmail: string;
   whatsappNumber: string;
   officeLocation: string;

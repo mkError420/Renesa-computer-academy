@@ -4,6 +4,7 @@
  */
 import type { SiteSettings } from '../shared/types.ts';
 import type { PageRoute } from './Header.tsx';
+import { WHATSAPP_DISPLAY_NUMBER, WhatsAppIcon } from './WhatsAppButton.tsx';
 
 interface FooterProps {
   settings: SiteSettings | null;
@@ -72,6 +73,17 @@ export function Footer({ settings, onNavigate }: FooterProps) {
                   className="hover:text-[#1B365D] hover:underline break-all"
                 >
                   {settings?.contactEmail || 'inquiries@renesacomputer.example'}
+                </a>
+              </p>
+              <p>
+                <a
+                  href="https://wa.me/8801792785028"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-[#14532D] hover:underline font-mono text-xs tabular-nums"
+                >
+                  <WhatsAppIcon className="w-4 h-4 text-[#25D366] shrink-0" />
+                  <span>{WHATSAPP_DISPLAY_NUMBER}</span>
                 </a>
               </p>
               <p className="text-[#57534E] text-xs">

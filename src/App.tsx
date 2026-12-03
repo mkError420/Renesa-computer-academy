@@ -11,6 +11,7 @@ import {
 } from './client/api.ts';
 import { Footer } from './components/Footer.tsx';
 import { Header, type PageRoute } from './components/Header.tsx';
+import { WhatsAppFloatingButton } from './components/WhatsAppButton.tsx';
 import { AdminDashboardPage } from './pages/AdminDashboardPage.tsx';
 import { ApiDocsPage } from './pages/ApiDocsPage.tsx';
 import { ServicesPage } from './pages/ServicesPage.tsx';
@@ -176,6 +177,8 @@ export default function App() {
       </div>
 
       <Footer settings={overview?.settings || null} onNavigate={navigate} />
+
+      {route !== 'admin' && <WhatsAppFloatingButton />}
     </div>
   );
 }

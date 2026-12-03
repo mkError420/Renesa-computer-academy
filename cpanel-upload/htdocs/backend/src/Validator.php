@@ -453,6 +453,55 @@ final class Validator
 
     /**
      * @param array<string, mixed> $input
+     * @return array{ok: true, data: array{title: string, category: string, description: string, imageUrl: string, sortOrder: int, isPublished: bool}}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateJobCircularInput(array $input): array
+    {
+        $title = self::cleanStr($input['title'] ?? '');
+        $category = self::cleanStr($input['category'] ?? '');
+        $description = self::cleanStr($input['description'] ?? '');
+        $imageUrl = self::cleanStr($input['imageUrl'] ?? '');
+        $sortOrder = filter_var($input['sortOrder'] ?? 0, FILTER_VALIDATE_INT);
+        $isPublished = $input['isPublished'] ?? true;
+        $details = [];
+
+        if (mb_strlen($title) < 2 || mb_strlen($title) > 180) {
+            $details[] = 'title: Title must be 2–180 characters';
+        }
+        if (!in_array($category, ['Govt', 'Non-Govt'], true)) {
+            $details[] = 'category: Category must be Govt or Non-Govt';
+        }
+        if (mb_strlen($description) > 2000) {
+            $details[] = 'description: Description cannot exceed 2000 characters';
+        }
+        if ($imageUrl === '' || mb_strlen($imageUrl) > 500 || !self::isSafeImageUrl($imageUrl)) {
+            $details[] = 'imageUrl: Circular image must be a valid http(s) or relative path URL';
+        }
+        if ($sortOrder === false || $sortOrder < 0 || $sortOrder > 999) {
+            $details[] = 'sortOrder: Sort order must be between 0 and 999';
+        }
+        if (!is_bool($isPublished)) {
+            $details[] = 'isPublished: Published state must be a boolean';
+        }
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+
+        return [
+            'ok' => true,
+            'data' => [
+                'title' => $title,
+                'category' => $category,
+                'description' => $description,
+                'imageUrl' => $imageUrl,
+                'sortOrder' => (int) $sortOrder,
+                'isPublished' => $isPublished,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
      * @return array{ok: true, data: array{email: string, password: string}}|array{ok: false, error: string, details: array<int, string>}
      */
     public static function validateAdminSetup(array $input): array

@@ -21,6 +21,7 @@ final class AppRepository
     private const DEFAULT_LOGO_IMAGE = '';
     private bool $settingsSchemaChecked = false;
     private bool $aboutTeamSchemaChecked = false;
+    private bool $jobCircularsSchemaChecked = false;
     private bool $servicesSchemaChecked = false;
     private bool $topicsSchemaChecked = false;
 
@@ -332,6 +333,126 @@ final class AppRepository
     {
         $this->ensureAboutTeamSchema();
         $stmt = $this->pdo->prepare('DELETE FROM about_team_members WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return $stmt->rowCount() > 0;
+    }
+
+    // -------------------------------------------------------------------------
+    // Job Circulars
+    // -------------------------------------------------------------------------
+
+    private function ensureJobCircularsSchema(): void
+    {
+        if ($this->jobCircularsSchemaChecked) {
+            return;
+        }
+        $this->pdo->exec(
+            "CREATE TABLE IF NOT EXISTS job_circulars (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                title VARCHAR(180) NOT NULL,
+                category ENUM('Govt', 'Non-Govt') NOT NULL DEFAULT 'Govt',
+                description TEXT NULL,
+                image_url VARCHAR(500) NOT NULL,
+                sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+                is_published TINYINT(1) NOT NULL DEFAULT 1,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_job_circulars_published_cat_order (is_published, category, sort_order, id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+        $this->jobCircularsSchemaChecked = true;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listJobCirculars(bool $includeUnpublished, ?string $category = null): array
+    {
+        $this->ensureJobCircularsSchema();
+        if ($includeUnpublished) {
+            $sql = 'SELECT * FROM job_circulars ORDER BY sort_order ASC, id DESC';
+            return array_map([$this, 'mapJobCircularRow'], $this->pdo->query($sql)->fetchAll());
+        }
+        if ($category === 'Govt' || $category === 'Non-Govt') {
+            $stmt = $this->pdo->prepare(
+                'SELECT * FROM job_circulars WHERE is_published = 1 AND category = :category ORDER BY sort_order ASC, id DESC'
+            );
+            $stmt->execute([':category' => $category]);
+            return array_map([$this, 'mapJobCircularRow'], $stmt->fetchAll());
+        }
+        $sql = 'SELECT * FROM job_circulars WHERE is_published = 1 ORDER BY sort_order ASC, id DESC';
+        return array_map([$this, 'mapJobCircularRow'], $this->pdo->query($sql)->fetchAll());
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getJobCircular(int $id): ?array
+    {
+        $this->ensureJobCircularsSchema();
+        $stmt = $this->pdo->prepare('SELECT * FROM job_circulars WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+        return $row ? $this->mapJobCircularRow($row) : null;
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    public function createJobCircular(array $input): array
+    {
+        $this->ensureJobCircularsSchema();
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO job_circulars (title, category, description, image_url, sort_order, is_published)
+             VALUES (:title, :category, :description, :image_url, :sort_order, :is_published)'
+        );
+        $stmt->execute([
+            ':title' => $input['title'],
+            ':category' => $input['category'],
+            ':description' => $input['description'],
+            ':image_url' => $input['imageUrl'],
+            ':sort_order' => $input['sortOrder'],
+            ':is_published' => $input['isPublished'] ? 1 : 0,
+        ]);
+        return $this->getJobCircular((int) $this->pdo->lastInsertId()) ?? [];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>|null
+     */
+    public function updateJobCircular(int $id, array $input): ?array
+    {
+        if ($this->getJobCircular($id) === null) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'UPDATE job_circulars
+                SET title = :title,
+                    category = :category,
+                    description = :description,
+                    image_url = :image_url,
+                    sort_order = :sort_order,
+                    is_published = :is_published
+              WHERE id = :id'
+        );
+        $stmt->execute([
+            ':title' => $input['title'],
+            ':category' => $input['category'],
+            ':description' => $input['description'],
+            ':image_url' => $input['imageUrl'],
+            ':sort_order' => $input['sortOrder'],
+            ':is_published' => $input['isPublished'] ? 1 : 0,
+            ':id' => $id,
+        ]);
+        return $this->getJobCircular($id);
+    }
+
+    public function deleteJobCircular(int $id): bool
+    {
+        $this->ensureJobCircularsSchema();
+        $stmt = $this->pdo->prepare('DELETE FROM job_circulars WHERE id = :id');
         $stmt->execute([':id' => $id]);
         return $stmt->rowCount() > 0;
     }
@@ -961,6 +1082,7 @@ final class AppRepository
         $topics = $this->listTopics(true);
         $certificates = $this->listCertificates();
         $aboutTeamMembers = $this->listAboutTeamMembers(true);
+        $jobCirculars = $this->listJobCirculars(true);
         $settings = $this->getSettings();
         $exportedAt = gmdate('c');
 
@@ -972,6 +1094,7 @@ final class AppRepository
                 'topics' => count($topics),
                 'certificates' => count($certificates),
                 'aboutTeamMembers' => count($aboutTeamMembers),
+                'jobCirculars' => count($jobCirculars),
             ],
             'data' => [
                 'settings' => $settings,
@@ -979,6 +1102,7 @@ final class AppRepository
                 'trainingTopics' => $topics,
                 'certificates' => $certificates,
                 'aboutTeamMembers' => $aboutTeamMembers,
+                'jobCirculars' => $jobCirculars,
             ],
         ];
 
@@ -1170,6 +1294,25 @@ final class AppRepository
             'name' => (string) $row['name'],
             'role' => (string) $row['role'],
             'bio' => (string) ($row['bio'] ?? ''),
+            'imageUrl' => (string) ($row['image_url'] ?? ''),
+            'sortOrder' => (int) $row['sort_order'],
+            'isPublished' => ((int) $row['is_published']) === 1,
+            'createdAt' => (string) $row['created_at'],
+            'updatedAt' => (string) $row['updated_at'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function mapJobCircularRow(array $row): array
+    {
+        return [
+            'id' => (int) $row['id'],
+            'title' => (string) $row['title'],
+            'category' => (string) $row['category'],
+            'description' => (string) ($row['description'] ?? ''),
             'imageUrl' => (string) ($row['image_url'] ?? ''),
             'sortOrder' => (int) $row['sort_order'],
             'isPublished' => ((int) $row['is_published']) === 1,

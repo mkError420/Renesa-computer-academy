@@ -170,7 +170,7 @@ export const settingsInputSchema = z.object({
 export const imageUploadSchema = z.object({
   target: z.enum(['services', 'training', 'service', 'topic']),
   mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
-  dataBase64: z.string().min(8).max(6_000_000),
+  dataBase64: z.string().min(8).max(12_000_000),
 });
 
 export const adminSetupSchema = z.object({

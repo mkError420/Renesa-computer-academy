@@ -474,8 +474,8 @@ try {
 
         $cleanB64 = preg_replace('/^data:image\/[a-zA-Z0-9+.-]+;base64,/', '', $dataBase64) ?? '';
         $bytes = base64_decode($cleanB64, true);
-        if ($bytes === false || strlen($bytes) === 0 || strlen($bytes) > 4 * 1024 * 1024) {
-            jsonResponse(['error' => 'ছবির আকার ৪ মেগাবাইটের কম হতে হবে।'], 400);
+        if ($bytes === false || strlen($bytes) === 0 || strlen($bytes) > 8 * 1024 * 1024) {
+            jsonResponse(['error' => 'ছবির আকার সর্বোচ্চ ৮ মেগাবাইট হতে পারবে।'], 400);
         }
 
         $ext = detectImageExtension($bytes);

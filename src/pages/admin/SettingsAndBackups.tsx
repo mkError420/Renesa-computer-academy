@@ -64,8 +64,8 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
     event.target.value = '';
     if (!file) return;
 
-    if (file.size > 4 * 1024 * 1024) {
-      setFeedback({ type: 'error', text: 'ছবির আকার সর্বোচ্চ ৪ মেগাবাইট হতে পারবে।' });
+    if (file.size > 8 * 1024 * 1024) {
+      setFeedback({ type: 'error', text: 'ছবির আকার সর্বোচ্চ ৮ মেগাবাইট হতে পারবে।' });
       return;
     }
 
@@ -296,7 +296,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
                   className="w-full min-h-[40px] px-3 py-1.5 font-mono text-xs bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
                 />
                 <p className="mt-1.5 text-[11px] text-[#57534E]">
-                  নতুন ছবি আপলোড করুন (JPG/PNG/WebP/GIF, সর্বোচ্চ ৪ MB) অথবা সরাসরি ছবির URL দিন।
+                  নতুন ছবি আপলোড করুন (JPG/PNG/WebP/GIF, সর্বোচ্চ ৮ MB) অথবা সরাসরি ছবির URL দিন।
                 </p>
               </div>
             </div>
@@ -346,7 +346,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
                   className="w-full min-h-[40px] px-3 py-1.5 font-mono text-xs bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
                 />
                 <p className="mt-1.5 text-[11px] text-[#57534E]">
-                  নতুন ছবি আপলোড করুন (JPG/PNG/WebP/GIF, সর্বোচ্চ ৪ MB) অথবা সরাসরি ছবির URL দিন।
+                  নতুন ছবি আপলোড করুন (JPG/PNG/WebP/GIF, সর্বোচ্চ ৮ MB) অথবা সরাসরি ছবির URL দিন।
                 </p>
               </div>
             </div>

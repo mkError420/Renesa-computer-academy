@@ -164,6 +164,36 @@ describe('HTTP API Integration Tests', () => {
     const token = (loginRes.body as { token: string }).token;
     assert.ok(token.length > 20);
 
+    const maxSizeImage = Buffer.alloc(8 * 1024 * 1024);
+    maxSizeImage.set([0xff, 0xd8, 0xff]);
+    const maxSizeUpload = await apiRequest('/api/admin/upload-image', {
+      method: 'POST',
+      token,
+      body: {
+        target: 'service',
+        mimeType: 'image/jpeg',
+        dataBase64: maxSizeImage.toString('base64'),
+      },
+    });
+    assert.equal(maxSizeUpload.status, 201);
+
+    const oversizedImage = Buffer.alloc(8 * 1024 * 1024 + 1);
+    oversizedImage.set([0xff, 0xd8, 0xff]);
+    const oversizedUpload = await apiRequest('/api/admin/upload-image', {
+      method: 'POST',
+      token,
+      body: {
+        target: 'service',
+        mimeType: 'image/jpeg',
+        dataBase64: oversizedImage.toString('base64'),
+      },
+    });
+    assert.equal(oversizedUpload.status, 400);
+    assert.equal(
+      (oversizedUpload.body as { error: string }).error,
+      'ছবির আকার সর্বোচ্চ ৮ মেগাবাইট হতে পারবে।'
+    );
+
     // 5. Issue a new certificate and verify it publicly immediately
     const createdCert = await apiRequest('/api/admin/certificates', {
       method: 'POST',

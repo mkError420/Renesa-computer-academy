@@ -108,7 +108,7 @@ export function createApiApp(options: ApiAppOptions = {}): {
 
   const app = express();
   app.disable('x-powered-by');
-  app.use('/api/admin/upload-image', express.json({ limit: '6mb' }));
+  app.use('/api/admin/upload-image', express.json({ limit: '12mb' }));
   app.use(express.json({ limit: '256kb' }));
   app.use('/uploads', express.static(uploadsDir));
 
@@ -555,8 +555,8 @@ export function createApiApp(options: ApiAppOptions = {}): {
 
     const base64Clean = parsed.data.dataBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
     const buffer = Buffer.from(base64Clean, 'base64');
-    if (buffer.length === 0 || buffer.length > 4 * 1024 * 1024) {
-      res.status(400).json({ error: 'ছবির আকার ৪ মেগাবাইটের কম হতে হবে।' });
+    if (buffer.length === 0 || buffer.length > 8 * 1024 * 1024) {
+      res.status(400).json({ error: 'ছবির আকার সর্বোচ্চ ৮ মেগাবাইট হতে পারবে।' });
       return;
     }
 

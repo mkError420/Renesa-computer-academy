@@ -317,7 +317,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
                     কোর্সের কভার ছবি (Cover Image)
                   </label>
                   <p className="text-[11px] text-[#57534E]">
-                    পাবলিক প্রশিক্ষণ পাতায় এই কোর্সের কার্ডে প্রদর্শিত হবে (JPG, PNG, WebP বা GIF, সর্বোচ্চ ৪MB)।
+                    পাবলিক প্রশিক্ষণ পাতায় এই কোর্সের কার্ডে প্রদর্শিত হবে (JPG, PNG, WebP বা GIF, সর্বোচ্চ ৮MB)।
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

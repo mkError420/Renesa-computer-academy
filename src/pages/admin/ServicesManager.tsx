@@ -282,7 +282,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
                     সেবার কভার ছবি (Cover Image)
                   </label>
                   <p className="text-[11px] text-[#57534E]">
-                    পাবলিক সেবাসমূহ পাতায় এই সেবার কার্ডে প্রদর্শিত হবে (JPG, PNG, WebP বা GIF, সর্বোচ্চ ৪MB)।
+                    পাবলিক সেবাসমূহ পাতায় এই সেবার কার্ডে প্রদর্শিত হবে (JPG, PNG, WebP বা GIF, সর্বোচ্চ ৮MB)।
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

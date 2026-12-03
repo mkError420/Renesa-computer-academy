@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * PHP 8.1+ REST API Front Controller for Alden Advisory (MySQL PDO backend).
+ * PHP 8.1+ REST API Front Controller for Renesa Computer (MySQL PDO backend).
  * Compatible with cPanel / InfinityFree Apache + OpenAPI 3.0.3 contract.
  */
 
@@ -227,7 +227,7 @@ try {
             if (!Auth::verifyEnvPasscode($data['password'], $configuredPasscode)) {
                 jsonResponse(['error' => 'Invalid administrator credentials.'], 401);
             }
-            $adminEmail = $data['email'] ?? 'administrator@aldenadvisory.example';
+            $adminEmail = $data['email'] ?? 'administrator@renesacomputer.example';
             $session = $auth->sign('admin:env', $adminEmail);
             jsonResponse([
                 'token' => $session['token'],

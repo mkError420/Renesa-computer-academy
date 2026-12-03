@@ -1,5 +1,5 @@
 /**
- * Root SPA controller for Alden Advisory.
+ * Root SPA controller for Renesa Computer.
  * Coordinates client-side navigation across Services, Training & Certificate Verification,
  * Swagger API Documentation, and the protected Admin Dashboard.
  */
@@ -108,7 +108,7 @@ export default function App() {
     setAdminEmail(email);
   }, []);
 
-  const practiceName = overview?.settings.practiceName || 'Alden Advisory';
+  const practiceName = overview?.settings.practiceName || 'Renesa Computer';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F7F4] text-[#1A1A19]">

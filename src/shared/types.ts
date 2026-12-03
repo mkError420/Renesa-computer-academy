@@ -1,5 +1,5 @@
 /**
- * Shared domain types for Alden Advisory services, training curriculum,
+ * Shared domain types for Renesa Computer services, training curriculum,
  * certificate verification registry, and administration console.
  */
 

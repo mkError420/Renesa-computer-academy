@@ -1,6 +1,6 @@
 /**
  * Cryptographic authentication, HMAC session token management, and sliding-window
- * rate limiting utilities for Alden Advisory.
+ * rate limiting utilities for Renesa Computer.
  */
 import crypto from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';

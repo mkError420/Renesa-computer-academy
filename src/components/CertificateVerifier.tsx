@@ -88,7 +88,7 @@ export function CertificateVerifier({
           Verify a Training Certificate
         </h2>
         <p className="mt-3 text-sm sm:text-base text-[#57534E] leading-relaxed">
-          Enter the unique identifier printed on an Alden Advisory completion certificate to confirm
+          Enter the unique identifier printed on a Renesa Computer completion certificate to confirm
           its authenticity, training track, and active standing.
         </p>
       </div>

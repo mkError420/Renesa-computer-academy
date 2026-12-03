@@ -1,5 +1,5 @@
 /**
- * Express REST API factory for Alden Advisory.
+ * Express REST API factory for Renesa Computer.
  * Exported as a factory function so integration tests can spin up isolated
  * instances backed by temporary databases without port conflicts.
  */
@@ -264,7 +264,7 @@ export function createApiApp(options: ApiAppOptions = {}): {
         res.status(401).json({ error: 'Invalid administrator credentials.' });
         return;
       }
-      const adminEmail = parsed.data.email || 'administrator@aldenadvisory.example';
+      const adminEmail = parsed.data.email || 'administrator@renesacomputer.example';
       const session = tokens.sign('admin:env', adminEmail);
       res.json({
         token: session.token,

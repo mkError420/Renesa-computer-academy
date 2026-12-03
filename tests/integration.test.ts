@@ -143,7 +143,7 @@ describe('HTTP API Integration Tests', () => {
     // 3. Claim initial admin account
     const setupRes = await apiRequest('/api/admin/auth/setup', {
       method: 'POST',
-      body: { email: 'owner@aldenadvisory.example', password: 'StrongPassword2026!' },
+      body: { email: 'owner@renesacomputer.example', password: 'StrongPassword2026!' },
     });
     assert.equal(setupRes.status, 201);
     const token = (setupRes.body as { token: string }).token;
@@ -170,7 +170,7 @@ describe('HTTP API Integration Tests', () => {
         expiryDate: '2030-10-01',
         status: 'valid',
         instructorName: 'Dr. Arthur Alden',
-        issuingAuthority: 'Alden Advisory Institute',
+        issuingAuthority: 'Renesa Computer',
         notes: 'Integration test certificate',
       },
     });
@@ -195,7 +195,7 @@ describe('HTTP API Integration Tests', () => {
         expiryDate: '2030-10-01',
         status: 'revoked',
         instructorName: 'Dr. Arthur Alden',
-        issuingAuthority: 'Alden Advisory Institute',
+        issuingAuthority: 'Renesa Computer',
         notes: 'Revoked during test',
       },
     });

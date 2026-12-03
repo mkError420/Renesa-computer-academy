@@ -98,7 +98,7 @@ export function AdminAuthGate({ authStatus, onAuthenticated }: AdminAuthGateProp
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@aldenadvisory.example"
+                placeholder="admin@renesacomputer.example"
                 autoComplete="email"
                 className="mt-1.5 w-full min-h-[44px] px-3.5 py-2 text-sm bg-[#F8F7F4] border border-[#C5BFB3] text-[#1A1A19] focus:bg-white focus:border-[#1B365D] focus:outline-none"
               />

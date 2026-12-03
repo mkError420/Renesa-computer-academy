@@ -11,7 +11,7 @@ interface FooterProps {
 }
 
 export function Footer({ settings, onNavigate }: FooterProps) {
-  const practiceName = settings?.practiceName || 'Alden Advisory';
+  const practiceName = settings?.practiceName || 'Renesa Computer';
   const year = new Date().getFullYear();
 
   return (
@@ -77,14 +77,14 @@ export function Footer({ settings, onNavigate }: FooterProps) {
             <div className="space-y-2 text-sm text-[#1A1A19]">
               <p>
                 <a
-                  href={`mailto:${settings?.contactEmail || 'inquiries@aldenadvisory.example'}`}
+                  href={`mailto:${settings?.contactEmail || 'inquiries@renesacomputer.example'}`}
                   className="hover:text-[#1B365D] hover:underline break-all"
                 >
-                  {settings?.contactEmail || 'inquiries@aldenadvisory.example'}
+                  {settings?.contactEmail || 'inquiries@renesacomputer.example'}
                 </a>
               </p>
               <p className="text-[#57534E] text-xs">
-                Issuing Authority: {settings?.issuingAuthority || 'Alden Advisory Institute'}
+                Issuing Authority: {settings?.issuingAuthority || 'Renesa Computer'}
               </p>
               <p className="pt-1">
                 <a

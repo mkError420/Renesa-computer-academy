@@ -35,7 +35,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Alden Advisory server listening on http://0.0.0.0:${PORT}`);
+    console.log(`Renesa Computer server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

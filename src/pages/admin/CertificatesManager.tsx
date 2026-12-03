@@ -45,7 +45,7 @@ export function CertificatesManager({
     expiryDate: '',
     status: 'valid' as CertificateStatus,
     instructorName: 'Dr. Arthur Alden',
-    issuingAuthority: defaultAuthority || 'Alden Advisory Institute',
+    issuingAuthority: defaultAuthority || 'Renesa Computer',
     notes: '',
   });
 
@@ -76,7 +76,7 @@ export function CertificatesManager({
       expiryDate: '',
       status: 'valid',
       instructorName: 'Dr. Arthur Alden',
-      issuingAuthority: defaultAuthority || 'Alden Advisory Institute',
+      issuingAuthority: defaultAuthority || 'Renesa Computer',
       notes: '',
     });
     setFeedback(null);

@@ -1,4 +1,4 @@
--- Alden Advisory MySQL / MariaDB Schema
+-- Renesa Computer MySQL / MariaDB Schema
 -- Uses InnoDB, utf8mb4, foreign-key constraints, and explicit B-tree indexes
 -- optimized for certificate lookup, curriculum filtering, and audit queries.
 

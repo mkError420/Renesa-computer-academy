@@ -896,14 +896,14 @@ function seedInitialData(sqlite: Database.Database) {
         ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
-        'Alden Advisory',
+        'Renesa Computer',
         'Systems Architecture, Security Engineering & Technical Education',
         'Disciplined engineering advisory and accredited technical training.',
         'We partner with engineering leadership to strengthen software architecture, harden relational data systems, and deliver rigorous practitioner training backed by verifiable credentials.',
-        'inquiries@aldenadvisory.example',
+        'inquiries@renesacomputer.example',
         'Boston & Remote Worldwide',
         'Monday – Friday, 09:00 – 17:30 EST',
-        'Alden Advisory Institute'
+        'Renesa Computer'
       );
   }
 
@@ -1130,7 +1130,7 @@ function seedInitialData(sqlite: Database.Database) {
         expiryDate: '2029-03-14',
         status: 'valid',
         instructorName: 'Dr. Arthur Alden',
-        issuingAuthority: 'Alden Advisory Institute',
+        issuingAuthority: 'Renesa Computer',
         notes: 'Completed all practical security assessment labs with distinction.',
       },
       {
@@ -1142,7 +1142,7 @@ function seedInitialData(sqlite: Database.Database) {
         expiryDate: '2029-05-22',
         status: 'valid',
         instructorName: 'Dr. Arthur Alden',
-        issuingAuthority: 'Alden Advisory Institute',
+        issuingAuthority: 'Renesa Computer',
         notes: 'Passed MySQL indexing and recovery capstone evaluation.',
       },
       {
@@ -1154,7 +1154,7 @@ function seedInitialData(sqlite: Database.Database) {
         expiryDate: null,
         status: 'valid',
         instructorName: 'Claire Thornton, Principal Engineer',
-        issuingAuthority: 'Alden Advisory Institute',
+        issuingAuthority: 'Renesa Computer',
         notes: 'Completed Terraform HCL and CI/CD pipeline track.',
       },
       {
@@ -1166,7 +1166,7 @@ function seedInitialData(sqlite: Database.Database) {
         expiryDate: '2025-02-18',
         status: 'valid',
         instructorName: 'Dr. Arthur Alden',
-        issuingAuthority: 'Alden Advisory Institute',
+        issuingAuthority: 'Renesa Computer',
         notes: 'Validity period elapsed; eligible for renewal cohort.',
       },
       {
@@ -1178,7 +1178,7 @@ function seedInitialData(sqlite: Database.Database) {
         expiryDate: '2028-06-05',
         status: 'revoked',
         instructorName: 'Dr. Arthur Alden',
-        issuingAuthority: 'Alden Advisory Institute',
+        issuingAuthority: 'Renesa Computer',
         notes: 'Revoked following administrative credential re-issuance.',
       },
     ];

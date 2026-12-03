@@ -135,14 +135,14 @@ INSERT IGNORE INTO `site_settings` (
   `contact_email`, `office_location`, `office_hours`, `issuing_authority`
 ) VALUES (
   1,
-  'Alden Advisory',
+  'Renesa Computer',
   'Systems Architecture, Security Engineering & Technical Education',
   'Disciplined engineering advisory and accredited technical training.',
   'We partner with engineering leadership to strengthen software architecture, harden relational data systems, and deliver rigorous practitioner training backed by verifiable credentials.',
-  'inquiries@aldenadvisory.example',
+  'inquiries@renesacomputer.example',
   'Boston & Remote Worldwide',
   'Monday – Friday, 09:00 – 17:30 EST',
-  'Alden Advisory Institute'
+  'Renesa Computer'
 );
 
 -- ----------------------------------------------------------------------------
@@ -287,7 +287,7 @@ INSERT IGNORE INTO `certificates` (
   '2029-03-14',
   'valid',
   'Dr. Arthur Alden',
-  'Alden Advisory Institute',
+  'Renesa Computer',
   'Completed all practical security assessment labs with distinction.'
 ),
 (
@@ -300,7 +300,7 @@ INSERT IGNORE INTO `certificates` (
   '2029-05-22',
   'valid',
   'Dr. Arthur Alden',
-  'Alden Advisory Institute',
+  'Renesa Computer',
   'Passed MySQL indexing and recovery capstone evaluation.'
 ),
 (
@@ -313,7 +313,7 @@ INSERT IGNORE INTO `certificates` (
   NULL,
   'valid',
   'Claire Thornton, Principal Engineer',
-  'Alden Advisory Institute',
+  'Renesa Computer',
   'Completed Terraform HCL and CI/CD pipeline track.'
 ),
 (
@@ -326,7 +326,7 @@ INSERT IGNORE INTO `certificates` (
   '2025-02-18',
   'valid',
   'Dr. Arthur Alden',
-  'Alden Advisory Institute',
+  'Renesa Computer',
   'Validity period elapsed; eligible for renewal cohort.'
 ),
 (
@@ -339,6 +339,6 @@ INSERT IGNORE INTO `certificates` (
   '2028-06-05',
   'revoked',
   'Dr. Arthur Alden',
-  'Alden Advisory Institute',
+  'Renesa Computer',
   'Revoked following administrative credential re-issuance.'
 );

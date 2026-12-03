@@ -351,7 +351,7 @@ export function AdminDashboardPage({
               token={token}
               certificates={certificates}
               topics={topics}
-              defaultAuthority={settings?.issuingAuthority || 'Alden Advisory Institute'}
+              defaultAuthority={settings?.issuingAuthority || 'Renesa Computer'}
               onRefresh={handleRefreshAfterMutation}
             />
           ) : activeTab === 'settings' ? (

@@ -76,7 +76,7 @@ describe('Validation & Input Sanitization Unit Tests', () => {
       programTitle: 'Security Seminar',
       issueDate: '2026-01-10',
       instructorName: 'Dr. Alden',
-      issuingAuthority: 'Alden Advisory',
+      issuingAuthority: 'Renesa Computer',
     });
     assert.equal(badCert.success, false);
   });
@@ -99,11 +99,11 @@ describe('Security Primitives Unit Tests', () => {
 
   it('signs, verifies, rejects tampered tokens, and supports logout revocation', () => {
     const mgr = createTokenManager('unit-test-signing-key-at-least-32-chars');
-    const { token } = mgr.sign('admin:1', 'admin@aldenadvisory.example');
+    const { token } = mgr.sign('admin:1', 'admin@renesacomputer.example');
 
     const claims = mgr.verify(token);
     assert.ok(claims);
-    assert.equal(claims.email, 'admin@aldenadvisory.example');
+    assert.equal(claims.email, 'admin@renesacomputer.example');
 
     // Tampered token must fail verification
     const tampered = `${token.slice(0, -2)}xx`;

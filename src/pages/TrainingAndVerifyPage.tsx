@@ -117,7 +117,7 @@ export function TrainingAndVerifyPage({
             ) : (
               <div className="w-full h-full flex items-center justify-center p-8 text-center">
                 <p className="font-serif italic text-[#57534E]">
-                  Alden Advisory — Technical Seminar Room
+                  Renesa Computer — Technical Seminar Room
                 </p>
               </div>
             )}

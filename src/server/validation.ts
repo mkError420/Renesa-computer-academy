@@ -56,6 +56,15 @@ export const serviceInputSchema = z.object({
     .array(z.string().trim().min(2).max(160))
     .min(1, 'At least one deliverable is required')
     .max(12),
+  coverImageUrl: z
+    .string()
+    .trim()
+    .max(500, 'Cover image URL is too long')
+    .optional()
+    .default('')
+    .refine((v) => v === '' || isSafeImageUrl(v), {
+      message: 'Cover image must be a valid http(s) or relative path URL',
+    }),
   sortOrder: z.number().int().min(0).max(999).default(0),
   isPublished: z.boolean().default(true),
 });
@@ -79,6 +88,15 @@ export const topicInputSchema = z.object({
     .array(z.string().trim().min(1).max(500))
     .optional()
     .default([]),
+  coverImageUrl: z
+    .string()
+    .trim()
+    .max(500, 'Cover image URL is too long')
+    .optional()
+    .default('')
+    .refine((v) => v === '' || isSafeImageUrl(v), {
+      message: 'Cover image must be a valid http(s) or relative path URL',
+    }),
   isPublished: z.boolean().default(true),
 });
 
@@ -150,7 +168,7 @@ export const settingsInputSchema = z.object({
 });
 
 export const imageUploadSchema = z.object({
-  target: z.enum(['services', 'training']),
+  target: z.enum(['services', 'training', 'service', 'topic']),
   mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
   dataBase64: z.string().min(8).max(6_000_000),
 });

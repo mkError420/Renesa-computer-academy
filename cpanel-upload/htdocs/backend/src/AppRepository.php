@@ -16,6 +16,8 @@ final class AppRepository
     private const DEFAULT_SERVICES_IMAGE = '/src/assets/images/classic_advisory_hall_1796272461351.jpg';
     private const DEFAULT_TRAINING_IMAGE = '/src/assets/images/classic_seminar_room_1796272463110.jpg';
     private bool $settingsSchemaChecked = false;
+    private bool $servicesSchemaChecked = false;
+    private bool $topicsSchemaChecked = false;
 
     public function __construct(private readonly PDO $pdo)
     {
@@ -164,11 +166,23 @@ final class AppRepository
     // Services
     // -------------------------------------------------------------------------
 
+    private function ensureServicesSchema(): void
+    {
+        if ($this->servicesSchemaChecked) {
+            return;
+        }
+        $this->servicesSchemaChecked = true;
+        if (!$this->pdo->query("SHOW COLUMNS FROM services LIKE 'cover_image_url'")->fetch()) {
+            $this->pdo->exec("ALTER TABLE services ADD COLUMN cover_image_url VARCHAR(500) NOT NULL DEFAULT '' AFTER deliverables_json");
+        }
+    }
+
     /**
      * @return array<int, array<string, mixed>>
      */
     public function listServices(bool $includeUnpublished): array
     {
+        $this->ensureServicesSchema();
         $sql = $includeUnpublished
             ? 'SELECT * FROM services ORDER BY sort_order ASC, id ASC'
             : 'SELECT * FROM services WHERE is_published = 1 ORDER BY sort_order ASC, id ASC';
@@ -181,6 +195,7 @@ final class AppRepository
      */
     public function getServiceById(int $id): ?array
     {
+        $this->ensureServicesSchema();
         $stmt = $this->pdo->prepare('SELECT * FROM services WHERE id = :id LIMIT 1');
         $stmt->execute([':id' => $id]);
         $row = $stmt->fetch();
@@ -193,13 +208,14 @@ final class AppRepository
      */
     public function createService(array $input): array
     {
+        $this->ensureServicesSchema();
         $stmt = $this->pdo->prepare(
             'INSERT INTO services (
                 title, category, engagement_model, typical_duration, summary,
-                deliverables_json, sort_order, is_published
+                deliverables_json, cover_image_url, sort_order, is_published
              ) VALUES (
                 :title, :category, :engagement_model, :typical_duration, :summary,
-                :deliverables_json, :sort_order, :is_published
+                :deliverables_json, :cover_image_url, :sort_order, :is_published
              )'
         );
         $stmt->execute([
@@ -209,6 +225,7 @@ final class AppRepository
             ':typical_duration' => $input['typicalDuration'],
             ':summary' => $input['summary'],
             ':deliverables_json' => json_encode($input['deliverables'], JSON_UNESCAPED_UNICODE),
+            ':cover_image_url' => (string) ($input['coverImageUrl'] ?? ''),
             ':sort_order' => (int) $input['sortOrder'],
             ':is_published' => $input['isPublished'] ? 1 : 0,
         ]);
@@ -233,6 +250,7 @@ final class AppRepository
                     typical_duration = :typical_duration,
                     summary = :summary,
                     deliverables_json = :deliverables_json,
+                    cover_image_url = :cover_image_url,
                     sort_order = :sort_order,
                     is_published = :is_published,
                     updated_at = CURRENT_TIMESTAMP
@@ -245,6 +263,7 @@ final class AppRepository
             ':typical_duration' => $input['typicalDuration'],
             ':summary' => $input['summary'],
             ':deliverables_json' => json_encode($input['deliverables'], JSON_UNESCAPED_UNICODE),
+            ':cover_image_url' => (string) ($input['coverImageUrl'] ?? ''),
             ':sort_order' => (int) $input['sortOrder'],
             ':is_published' => $input['isPublished'] ? 1 : 0,
             ':id' => $id,
@@ -264,11 +283,23 @@ final class AppRepository
     // Training Topics
     // -------------------------------------------------------------------------
 
+    private function ensureTopicsSchema(): void
+    {
+        if ($this->topicsSchemaChecked) {
+            return;
+        }
+        $this->topicsSchemaChecked = true;
+        if (!$this->pdo->query("SHOW COLUMNS FROM training_topics LIKE 'cover_image_url'")->fetch()) {
+            $this->pdo->exec("ALTER TABLE training_topics ADD COLUMN cover_image_url VARCHAR(500) NOT NULL DEFAULT '' AFTER syllabus_json");
+        }
+    }
+
     /**
      * @return array<int, array<string, mixed>>
      */
     public function listTopics(bool $includeUnpublished): array
     {
+        $this->ensureTopicsSchema();
         $sql = $includeUnpublished
             ? 'SELECT * FROM training_topics ORDER BY course_code ASC, id ASC'
             : 'SELECT * FROM training_topics WHERE is_published = 1 ORDER BY course_code ASC, id ASC';
@@ -281,6 +312,7 @@ final class AppRepository
      */
     public function getTopicById(int $id): ?array
     {
+        $this->ensureTopicsSchema();
         $stmt = $this->pdo->prepare('SELECT * FROM training_topics WHERE id = :id LIMIT 1');
         $stmt->execute([':id' => $id]);
         $row = $stmt->fetch();
@@ -293,13 +325,14 @@ final class AppRepository
      */
     public function createTopic(array $input): array
     {
+        $this->ensureTopicsSchema();
         $stmt = $this->pdo->prepare(
             'INSERT INTO training_topics (
                 course_code, title, category, level, duration, format, audience,
-                summary, syllabus_json, is_published
+                summary, syllabus_json, cover_image_url, is_published
              ) VALUES (
                 :course_code, :title, :category, :level, :duration, :format, :audience,
-                :summary, :syllabus_json, :is_published
+                :summary, :syllabus_json, :cover_image_url, :is_published
              )'
         );
         $stmt->execute([
@@ -312,6 +345,7 @@ final class AppRepository
             ':audience' => $input['audience'],
             ':summary' => $input['summary'],
             ':syllabus_json' => json_encode($input['syllabus'], JSON_UNESCAPED_UNICODE),
+            ':cover_image_url' => (string) ($input['coverImageUrl'] ?? ''),
             ':is_published' => $input['isPublished'] ? 1 : 0,
         ]);
 
@@ -338,6 +372,7 @@ final class AppRepository
                     audience = :audience,
                     summary = :summary,
                     syllabus_json = :syllabus_json,
+                    cover_image_url = :cover_image_url,
                     is_published = :is_published,
                     updated_at = CURRENT_TIMESTAMP
               WHERE id = :id'
@@ -352,6 +387,7 @@ final class AppRepository
             ':audience' => $input['audience'],
             ':summary' => $input['summary'],
             ':syllabus_json' => json_encode($input['syllabus'], JSON_UNESCAPED_UNICODE),
+            ':cover_image_url' => (string) ($input['coverImageUrl'] ?? ''),
             ':is_published' => $input['isPublished'] ? 1 : 0,
             ':id' => $id,
         ]);
@@ -864,6 +900,7 @@ final class AppRepository
             'typicalDuration' => (string) $row['typical_duration'],
             'summary' => (string) $row['summary'],
             'deliverables' => $this->decodeJsonArray((string) $row['deliverables_json']),
+            'coverImageUrl' => (string) ($row['cover_image_url'] ?? ''),
             'sortOrder' => (int) $row['sort_order'],
             'isPublished' => ((int) $row['is_published']) === 1,
             'createdAt' => (string) $row['created_at'],
@@ -888,6 +925,7 @@ final class AppRepository
             'audience' => (string) $row['audience'],
             'summary' => (string) $row['summary'],
             'syllabus' => $this->decodeJsonArray((string) $row['syllabus_json']),
+            'coverImageUrl' => (string) ($row['cover_image_url'] ?? ''),
             'isPublished' => ((int) $row['is_published']) === 1,
             'createdAt' => (string) $row['created_at'],
             'updatedAt' => (string) $row['updated_at'],

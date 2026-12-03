@@ -82,12 +82,26 @@ CREATE TABLE IF NOT EXISTS `services` (
   `typical_duration` VARCHAR(60) NOT NULL,
   `summary` TEXT NOT NULL,
   `deliverables_json` LONGTEXT NOT NULL,
+  `cover_image_url` VARCHAR(500) NOT NULL DEFAULT '',
   `sort_order` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   `is_published` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX `idx_services_published_order` (`is_published`, `sort_order`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @has_svc_cover_col := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'services' AND COLUMN_NAME = 'cover_image_url'
+);
+SET @alter_svc_cover_sql := IF(
+  @has_svc_cover_col = 0,
+  'ALTER TABLE `services` ADD COLUMN `cover_image_url` VARCHAR(500) NOT NULL DEFAULT '''' AFTER `deliverables_json`',
+  'SELECT 1'
+);
+PREPARE stmt_add_svc_cover FROM @alter_svc_cover_sql;
+EXECUTE stmt_add_svc_cover;
+DEALLOCATE PREPARE stmt_add_svc_cover;
 
 -- ----------------------------------------------------------------------------
 -- Table structure: training_topics
@@ -103,12 +117,26 @@ CREATE TABLE IF NOT EXISTS `training_topics` (
   `audience` VARCHAR(160) NOT NULL,
   `summary` TEXT NOT NULL,
   `syllabus_json` LONGTEXT NOT NULL,
+  `cover_image_url` VARCHAR(500) NOT NULL DEFAULT '',
   `is_published` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY `uq_topics_course_code` (`course_code`),
   INDEX `idx_topics_published_cat_level` (`is_published`, `category`, `level`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @has_topic_cover_col := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'training_topics' AND COLUMN_NAME = 'cover_image_url'
+);
+SET @alter_topic_cover_sql := IF(
+  @has_topic_cover_col = 0,
+  'ALTER TABLE `training_topics` ADD COLUMN `cover_image_url` VARCHAR(500) NOT NULL DEFAULT '''' AFTER `syllabus_json`',
+  'SELECT 1'
+);
+PREPARE stmt_add_topic_cover FROM @alter_topic_cover_sql;
+EXECUTE stmt_add_topic_cover;
+DEALLOCATE PREPARE stmt_add_topic_cover;
 
 -- ----------------------------------------------------------------------------
 -- Table structure: certificates
@@ -224,7 +252,7 @@ UPDATE `site_settings`
 -- ----------------------------------------------------------------------------
 INSERT IGNORE INTO `services` (
   `id`, `title`, `category`, `engagement_model`, `typical_duration`, `summary`,
-  `deliverables_json`, `sort_order`, `is_published`
+  `deliverables_json`, `cover_image_url`, `sort_order`, `is_published`
 ) VALUES
 (
   1,
@@ -234,6 +262,7 @@ INSERT IGNORE INTO `services` (
   '৩ – ৫ সপ্তাহ',
   'উচ্চ-গতির MySQL ও PostgreSQL সিস্টেমের জন্য রিলেশনাল স্কিমা, ইনডেক্সিং কৌশল, কুয়েরি এক্সিকিউশন প্ল্যান এবং ট্রানজ্যাকশনাল সুরক্ষার পূর্ণাঙ্গ পর্যালোচনা।',
   '["নরমালাইজড স্কিমা ও কম্পোজিট ইনডেক্সিং নির্দেশিকা","স্লো-কুয়েরি চিহ্নিতকরণ ও পারফরম্যান্স রিপোর্ট","স্বয়ংক্রিয় ব্যাকআপ, পয়েন্ট-ইন-টাইম রিকভারি ও ফেইলওভার রানবুক","প্রোডাকশন চালুর আগে লোড-টেস্ট ভিত্তিক যাচাইকরণ"]',
+  '/src/assets/images/classic_advisory_hall_1796272461351.jpg',
   1,
   1
 ),
@@ -245,6 +274,7 @@ INSERT IGNORE INTO `services` (
   '৪ – ৬ সপ্তাহ',
   'ওয়েব অ্যাপ্লিকেশন এবং API নিরাপত্তার জন্য থ্রেট মডেলিং, কোড-লেভেল অডিট, প্যারামিটারাইজড ডেটাবেস অ্যাক্সেস যাচাই এবং অথেনটিকেশন সুরক্ষা।',
   '["থ্রেট মডেল এবং ট্রাস্ট-বাউন্ডারি আর্কিটেকচার ডকুমেন্টেশন","SQL ইনজেকশন, অ্যাক্সেস কন্ট্রোল ও সেশন নিরাপত্তা যাচাই","OpenAPI কন্ট্র্যাক্ট সুরক্ষা এবং ইনপুট ভ্যালিডেশন টেস্ট স্যুইট","ঝুঁকি অনুযায়ী অগ্রাধিকারভিত্তিক সমাধান নির্দেশিকা"]',
+  '/src/assets/images/classic_seminar_room_1796272463110.jpg',
   2,
   1
 ),
@@ -256,6 +286,7 @@ INSERT IGNORE INTO `services` (
   '৬ – ৮ সপ্তাহ',
   'Terraform HCL মডিউল ব্যবহার করে পুনরুৎপাদনযোগ্য ক্লাউড পরিবেশ তৈরি এবং CI/CD অটোমেটেড টেস্টিং ও ডিপ্লয়মেন্ট পাইপলাইন সেটআপ।',
   '["রিমোট স্টেট লকিংসহ মডুলার Terraform HCL কনফিগারেশন","লিন্টিং, ইউনিট ও ইন্টিগ্রেশন টেস্টসহ CI/CD পাইপলাইন","স্বয়ংক্রিয় অফ-সাইট ডেটাবেস ব্যাকআপ ও পুনরুদ্ধার অনুশীলন","অপারেশনাল হ্যান্ডওভার ডকুমেন্টেশন ও টিম ওয়ার্কশপ"]',
+  '/src/assets/images/classic_advisory_hall_1796272461351.jpg',
   3,
   1
 ),
@@ -267,6 +298,7 @@ INSERT IGNORE INTO `services` (
   'প্রতি ট্র্যাকে ২ – ৪ দিন',
   'আপনার প্রতিষ্ঠানের প্রযুক্তির ওপর ভিত্তি করে হাতে-কলমে প্রশিক্ষণ কর্মশালা, বাস্তব প্রজেক্ট মূল্যায়ন এবং যাচাইযোগ্য সমাপনী সার্টিফিকেট।',
   '["কাজের ধরন অনুযায়ী সিলেবাস ও প্র্যাকটিক্যাল ল্যাব রিপোজিটরি","বাস্তব প্রজেক্টের কোড রিভিউ ক্লিনিক সেশন","লিখিত মূল্যায়ন রুব্রিক ও ব্যবহারিক দক্ষতা যাচাই","উত্তীর্ণ প্রত্যেক শিক্ষার্থীর জন্য রেজিস্ট্রি-ভুক্ত সার্টিফিকেট"]',
+  '/src/assets/images/classic_seminar_room_1796272463110.jpg',
   4,
   1
 );
@@ -276,7 +308,7 @@ INSERT IGNORE INTO `services` (
 -- ----------------------------------------------------------------------------
 INSERT IGNORE INTO `training_topics` (
   `id`, `course_code`, `title`, `category`, `level`, `duration`, `format`,
-  `audience`, `summary`, `syllabus_json`, `is_published`
+  `audience`, `summary`, `syllabus_json`, `cover_image_url`, `is_published`
 ) VALUES
 (
   1,
@@ -289,6 +321,7 @@ INSERT IGNORE INTO `training_topics` (
   'ব্যাকএন্ড ও ফুল-স্ট্যাক ডেভেলপার',
   'প্রোডাকশন ওয়েব অ্যাপ্লিকেশনের জন্য প্রিপেয়ার্ড স্টেটমেন্ট, ইনপুট ভ্যালিডেশন, সুরক্ষিত সেশন ডিজাইন এবং নিরাপদ API তৈরি শিখুন।',
   '["মডিউল ১: ওয়েব এন্ট্রি পয়েন্ট ও ট্রাস্ট বাউন্ডারির থ্রেট মডেলিং","মডিউল ২: নেটিভ প্রিপেয়ার্ড স্টেটমেন্ট ও প্যারামিটারাইজড SQL কৌশল","মডিউল ৩: অথেনটিকেশন, পাসওয়ার্ড হ্যাশিং ও সেশন ব্যবস্থাপনা","মডিউল ৪: স্বয়ংক্রিয় নিরাপত্তা ও ইন্টিগ্রেশন টেস্টিং"]',
+  '/src/assets/images/classic_seminar_room_1796272463110.jpg',
   1
 ),
 (
@@ -302,6 +335,7 @@ INSERT IGNORE INTO `training_topics` (
   'সিনিয়র ইঞ্জিনিয়ার ও ডেটাবেস অ্যাডমিনিস্ট্রেটর',
   'B-tree ইনডেক্স সিলেক্টিভিটি, কম্পোজিট ইনডেক্সের ক্রম, InnoDB ট্রানজ্যাকশন, কুয়েরি ডায়াগনস্টিকস এবং জিরো-লস ব্যাকআপ আর্কিটেকচার নিয়ে গভীর আলোচনা।',
   '["মডিউল ১: B-Tree ইনডেক্স, সিলেক্টিভিটি ও কাভারিং ইনডেক্স","মডিউল ২: এক্সিকিউশন প্ল্যান বিশ্লেষণ ও লক সমাধান","মডিউল ৩: ডাউনটাইম ছাড়াই স্কিমা পরিবর্তন কৌশল","মডিউল ৪: স্বয়ংক্রিয় ব্যাকআপ, পয়েন্ট-ইন-টাইম রিকভারি ও অনুশীলন"]',
+  '/src/assets/images/classic_advisory_hall_1796272461351.jpg',
   1
 ),
 (
@@ -315,6 +349,7 @@ INSERT IGNORE INTO `training_topics` (
   'সফটওয়্যার ইঞ্জিনিয়ার ও টেকনিক্যাল লিড',
   'OpenAPI 3.0 স্পেসিফিকেশনসহ মানসম্মত REST API ডিজাইন করুন এবং ইউনিট টেস্ট ও HTTP ইন্টিগ্রেশন টেস্টের মাধ্যমে যাচাই করা শিখুন।',
   '["মডিউল ১: রিসোর্স মডেলিং, পেজিনেশন ও এরর হ্যান্ডলিং","মডিউল ২: OpenAPI / Swagger দিয়ে কন্ট্র্যাক্ট-ফার্স্ট ডকুমেন্টেশন","মডিউল ৩: ডোমেইন লজিকের আলাদা ইউনিট টেস্টিং","মডিউল ৪: বিচ্ছিন্ন ডেটাবেসে এন্ড-টু-এন্ড ইন্টিগ্রেশন টেস্টিং"]',
+  '/src/assets/images/classic_seminar_room_1796272463110.jpg',
   1
 ),
 (
@@ -328,6 +363,7 @@ INSERT IGNORE INTO `training_topics` (
   'প্ল্যাটফর্ম, DevOps ও ব্যাকএন্ড ইঞ্জিনিয়ার',
   'Terraform HCL মডিউল, অটোমেটেড ডিপ্লয়মেন্ট গেট এবং নিরাপদ সিক্রেট ম্যানেজমেন্ট ব্যবহার করে অডিটযোগ্য ক্লাউড পরিবেশ তৈরি করুন।',
   '["মডিউল ১: ডিক্লারেটিভ আর্কিটেকচার ও HCL মডিউল গঠন","মডিউল ২: রিমোট স্টেট ম্যানেজমেন্ট, লকিং ও ড্রিফট শনাক্তকরণ","মডিউল ৩: ম্যানেজড SQL ইনস্ট্যান্স ও স্বয়ংক্রিয় ব্যাকআপ সেটআপ","মডিউল ৪: কন্টিনিউয়াস ইন্টিগ্রেশন ও ধাপে ধাপে প্রোডাকশন ডিপ্লয়মেন্ট"]',
+  '/src/assets/images/classic_advisory_hall_1796272461351.jpg',
   1
 ),
 (
@@ -341,6 +377,7 @@ INSERT IGNORE INTO `training_topics` (
   'ফ্রন্টএন্ড ও ফুল-স্ট্যাক ডেভেলপার',
   'মডুলার কম্পোনেন্ট, সিমান্টিক HTML এবং পরিচ্ছন্ন CSS আর্কিটেকচার ব্যবহার করে রেসপন্সিভ ও সহজবোধ্য React ইন্টারফেস তৈরি করুন।',
   '["মডিউল ১: সিমান্টিক গঠন, অ্যাক্সেসিবিলিটি ও কনট্রাস্ট","মডিউল ২: মোবাইল, ট্যাবলেট ও ডেস্কটপের জন্য রেসপন্সিভ লেআউট","মডিউল ৩: স্টেট ম্যানেজমেন্ট, ডেটা ফেচিং ও এরর হ্যান্ডলিং","মডিউল ৪: কম্পোনেন্ট যাচাই ও বিল্ড পারফরম্যান্স অপটিমাইজেশন"]',
+  '/src/assets/images/classic_seminar_room_1796272463110.jpg',
   1
 );
 

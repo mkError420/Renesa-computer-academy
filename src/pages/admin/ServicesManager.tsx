@@ -1,12 +1,13 @@
 /**
  * Admin Services CRUD Manager — create, edit, publish/draft, and delete services.
  */
-import { useState, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   ApiError,
   createAdminService,
   deleteAdminService,
   updateAdminService,
+  uploadAdminImage,
 } from '../../client/api.ts';
 import type { ServiceItem } from '../../shared/types.ts';
 
@@ -23,6 +24,7 @@ const EMPTY_FORM = {
   typicalDuration: '৩ – ৫ সপ্তাহ',
   summary: '',
   deliverablesText: '',
+  coverImageUrl: '',
   sortOrder: 0,
   isPublished: true,
 };
@@ -32,6 +34,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
@@ -51,11 +54,33 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
       typicalDuration: service.typicalDuration,
       summary: service.summary,
       deliverablesText: service.deliverables.join('\n'),
+      coverImageUrl: service.coverImageUrl || '',
       sortOrder: service.sortOrder,
       isPublished: service.isPublished,
     });
     setFeedback(null);
     setShowForm(true);
+  }
+
+  async function handleCoverUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setUploadingCover(true);
+    setFeedback(null);
+    try {
+      const { url } = await uploadAdminImage(token, 'service', file);
+      setForm((prev) => ({ ...prev, coverImageUrl: url }));
+      setFeedback({ type: 'success', text: 'সেবার কভার ছবি আপলোড হয়েছে। সংরক্ষণ করতে ফর্মটি সাবমিট করুন।' });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'ছবি আপলোড করা যায়নি।',
+      });
+    } finally {
+      setUploadingCover(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -81,6 +106,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
         typicalDuration: form.typicalDuration.trim(),
         summary: form.summary.trim(),
         deliverables,
+        coverImageUrl: form.coverImageUrl.trim(),
         sortOrder: Number(form.sortOrder) || 0,
         isPublished: form.isPublished,
       };
@@ -249,6 +275,65 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
               />
             </div>
 
+            <div className="md:col-span-2 border border-[#DDD9D0] bg-[#FAF9F6] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1A1A19]">
+                    সেবার কভার ছবি (Cover Image)
+                  </label>
+                  <p className="text-[11px] text-[#57534E]">
+                    পাবলিক সেবাসমূহ পাতায় এই সেবার কার্ডে প্রদর্শিত হবে (JPG, PNG, WebP বা GIF, সর্বোচ্চ ৪MB)।
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="inline-flex items-center min-h-[34px] px-3 py-1.5 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] cursor-pointer">
+                    {uploadingCover ? 'আপলোড হচ্ছে...' : 'ছবি আপলোড করুন'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      disabled={uploadingCover}
+                      onChange={(e) => void handleCoverUpload(e)}
+                      className="sr-only"
+                    />
+                  </label>
+                  {form.coverImageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, coverImageUrl: '' })}
+                      className="min-h-[34px] px-3 py-1.5 text-xs border border-[#C5BFB3] bg-white text-[#881337] hover:bg-[#FDF2F4] cursor-pointer"
+                    >
+                      মুছুন
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                <div className="sm:col-span-8">
+                  <input
+                    type="text"
+                    value={form.coverImageUrl}
+                    onChange={(e) => setForm({ ...form, coverImageUrl: e.target.value })}
+                    placeholder="/uploads/service-... অথবা https://example.com/cover.jpg"
+                    className="w-full min-h-[40px] px-3 py-1.5 font-mono text-xs bg-white border border-[#C5BFB3] focus:border-[#1B365D] focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-4">
+                  <div className="aspect-[16/10] w-full bg-[#EAE6DD] border border-[#DDD9D0] overflow-hidden flex items-center justify-center">
+                    {form.coverImageUrl ? (
+                      <img
+                        src={form.coverImageUrl}
+                        alt="সেবার কভার প্রিভিউ"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-[11px] text-[#57534E]">কোনো ছবি নেই</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="md:col-span-2 flex items-center gap-2.5 pt-1">
               <input
                 id="service-published"
@@ -308,8 +393,23 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
                     {svc.sortOrder}
                   </td>
                   <td className="py-3.5 px-4">
-                    <p className="font-medium text-[#1A1A19]">{svc.title}</p>
-                    <p className="text-xs text-[#57534E]">{svc.engagementModel}</p>
+                    <div className="flex items-center gap-3">
+                      <div className="w-14 h-10 shrink-0 bg-[#EAE6DD] border border-[#DDD9D0] overflow-hidden flex items-center justify-center">
+                        {svc.coverImageUrl ? (
+                          <img
+                            src={svc.coverImageUrl}
+                            alt={svc.title}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-[10px] text-[#57534E]">—</span>
+                        )}
+                      </div>
+                      <div>
+                        <p className="font-medium text-[#1A1A19]">{svc.title}</p>
+                        <p className="text-xs text-[#57534E]">{svc.engagementModel}</p>
+                      </div>
+                    </div>
                   </td>
                   <td className="py-3.5 px-4 text-xs text-[#57534E] whitespace-nowrap">
                     {svc.category}

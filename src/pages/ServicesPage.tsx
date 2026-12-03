@@ -182,52 +182,72 @@ export function ServicesPage({
             এখনো কোনো সেবা প্রকাশিত হয়নি। সেবা যোগ করতে অ্যাডমিন ড্যাশবোর্ডে সাইন ইন করুন।
           </div>
         ) : (
-          <div className="divide-y divide-[#DDD9D0]">
-            {services.map((service, index) => (
-              <article
-                key={service.id}
-                className="py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10"
-              >
-                <div className="lg:col-span-5">
-                  <p className="text-xs text-[#57534E]">
-                    <span>{service.category}</span>
-                    <span aria-hidden="true" className="mx-2">·</span>
-                    <span>{service.engagementModel}</span>
-                    <span aria-hidden="true" className="mx-2">·</span>
-                    <span className="tabular-nums">{service.typicalDuration}</span>
-                  </p>
-                  <h3 className="mt-3 font-serif text-2xl font-medium text-[#1A1A19] leading-snug">
-                    <span className="font-mono text-base text-[#57534E] mr-2.5 tabular-nums">
-                      {String(index + 1).padStart(2, '0')}.
-                    </span>
-                    {service.title}
-                  </h3>
-                </div>
-
-                <div className="lg:col-span-7 space-y-5">
-                  <p className="text-sm sm:text-base text-[#1A1A19]/90 leading-relaxed max-w-prose">
-                    {service.summary}
-                  </p>
-                  {service.deliverables.length > 0 && (
-                    <div>
-                      <p className="text-xs font-semibold text-[#57534E] mb-2.5">
-                        প্রধান ডেলিভারেবলসমূহ
-                      </p>
-                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm text-[#57534E]">
-                        {service.deliverables.map((item, idx) => (
-                          <li key={idx} className="leading-relaxed">
-                            <span className="text-[#1A1A19] font-mono text-xs mr-2 tabular-nums">
-                              {index + 1}.{idx + 1}
-                            </span>
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
+          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-8">
+            {services.map((service, index) => {
+              const coverSrc = service.coverImageUrl || settings?.servicesImageUrl;
+              return (
+                <article
+                  key={service.id}
+                  className="bg-white border border-[#DDD9D0] flex flex-col overflow-hidden"
+                >
+                  <div className="aspect-[16/10] w-full bg-[#EAE6DD] border-b border-[#DDD9D0] relative overflow-hidden">
+                    {coverSrc ? (
+                      <img
+                        src={coverSrc}
+                        alt={service.title}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-[#57534E]">
+                        রেনেশ কম্পিউটার
+                      </div>
+                    )}
+                    <div className="absolute top-3 left-3 flex items-center gap-2">
+                      <span className="px-2.5 py-1 text-[11px] font-mono font-medium bg-[#1A1A19]/85 text-white tabular-nums">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <span className="px-2.5 py-1 text-[11px] font-medium bg-[#F8F7F4]/95 text-[#1A1A19] border border-[#DDD9D0]">
+                        {service.category}
+                      </span>
                     </div>
-                  )}
-                </div>
-              </article>
-            ))}
+                  </div>
+
+                  <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-5">
+                    <div>
+                      <p className="text-xs text-[#57534E]">
+                        <span>{service.engagementModel}</span>
+                        <span aria-hidden="true" className="mx-2">·</span>
+                        <span className="tabular-nums">{service.typicalDuration}</span>
+                      </p>
+                      <h3 className="mt-2 font-serif text-xl sm:text-2xl font-medium text-[#1A1A19] leading-snug">
+                        {service.title}
+                      </h3>
+                      <p className="mt-3 text-sm sm:text-base text-[#1A1A19]/90 leading-relaxed">
+                        {service.summary}
+                      </p>
+                    </div>
+
+                    {service.deliverables.length > 0 && (
+                      <div className="pt-4 border-t border-[#EBE7DF]">
+                        <p className="text-xs font-semibold text-[#57534E] mb-2.5">
+                          প্রধান ডেলিভারেবলসমূহ
+                        </p>
+                        <ul className="space-y-1.5 text-sm text-[#57534E]">
+                          {service.deliverables.map((item, idx) => (
+                            <li key={idx} className="leading-relaxed flex items-baseline gap-2">
+                              <span className="text-[#1A1A19] font-mono text-xs shrink-0 tabular-nums">
+                                {index + 1}.{idx + 1}
+                              </span>
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </section>

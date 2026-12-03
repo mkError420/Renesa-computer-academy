@@ -59,6 +59,7 @@ final class Validator
         $typicalDuration = self::cleanStr($input['typicalDuration'] ?? '');
         $summary = self::cleanStr($input['summary'] ?? '');
         $deliverablesRaw = $input['deliverables'] ?? [];
+        $coverImageUrl = self::cleanStr($input['coverImageUrl'] ?? '');
         $sortOrder = isset($input['sortOrder']) ? (int) $input['sortOrder'] : 0;
         $isPublished = array_key_exists('isPublished', $input) ? (bool) $input['isPublished'] : true;
 
@@ -83,6 +84,10 @@ final class Validator
             $details[] = 'deliverables: At least one valid deliverable (max 12) is required';
         }
 
+        if ($coverImageUrl !== '' && (mb_strlen($coverImageUrl) > 500 || !self::isSafeImageUrl($coverImageUrl))) {
+            $details[] = 'coverImageUrl: Cover image must be a valid http(s) or relative path URL';
+        }
+
         if ($sortOrder < 0 || $sortOrder > 999) {
             $details[] = 'sortOrder: Sort order must be between 0 and 999';
         }
@@ -100,6 +105,7 @@ final class Validator
                 'typicalDuration' => $typicalDuration,
                 'summary' => $summary,
                 'deliverables' => $deliverables,
+                'coverImageUrl' => $coverImageUrl,
                 'sortOrder' => $sortOrder,
                 'isPublished' => $isPublished,
             ],
@@ -122,6 +128,7 @@ final class Validator
         $audience = self::cleanStr($input['audience'] ?? '');
         $summary = self::cleanStr($input['summary'] ?? '');
         $syllabusRaw = $input['syllabus'] ?? [];
+        $coverImageUrl = self::cleanStr($input['coverImageUrl'] ?? '');
         $isPublished = array_key_exists('isPublished', $input) ? (bool) $input['isPublished'] : true;
 
         if (preg_match(self::COURSE_CODE_PATTERN, $courseCode) !== 1) {
@@ -158,6 +165,10 @@ final class Validator
             }
         }
 
+        if ($coverImageUrl !== '' && (mb_strlen($coverImageUrl) > 500 || !self::isSafeImageUrl($coverImageUrl))) {
+            $details[] = 'coverImageUrl: Cover image must be a valid http(s) or relative path URL';
+        }
+
         if ($details !== []) {
             return ['ok' => false, 'error' => $details[0], 'details' => $details];
         }
@@ -174,6 +185,7 @@ final class Validator
                 'audience' => $audience,
                 'summary' => $summary,
                 'syllabus' => $syllabus,
+                'coverImageUrl' => $coverImageUrl,
                 'isPublished' => $isPublished,
             ],
         ];

@@ -213,7 +213,20 @@ describe('HTTP API Integration Tests', () => {
     assert.equal((verifyRevoked.body as { isValid: boolean }).isValid, false);
     assert.equal((verifyRevoked.body as { statusLabel: string }).statusLabel, 'Revoked Certificate');
 
-    // 7. Create a service, update site settings, create & download a backup snapshot
+    // 7. Upload a service cover image, create/update a service, create & download a backup snapshot
+    const uploadSvcCover = await apiRequest('/api/admin/upload-image', {
+      method: 'POST',
+      token,
+      body: {
+        target: 'service',
+        mimeType: 'image/png',
+        dataBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      },
+    });
+    assert.equal(uploadSvcCover.status, 201);
+    const svcCoverUrl = (uploadSvcCover.body as { url: string }).url;
+    assert.ok(svcCoverUrl.startsWith('/uploads/service-'));
+
     const newSvc = await apiRequest('/api/admin/services', {
       method: 'POST',
       token,
@@ -224,11 +237,62 @@ describe('HTTP API Integration Tests', () => {
         typicalDuration: '2 Weeks',
         summary: 'Targeted review of REST API stability, timeouts, and observability.',
         deliverables: ['Reliability audit report'],
+        coverImageUrl: svcCoverUrl,
         sortOrder: 10,
         isPublished: true,
       },
     });
     assert.equal(newSvc.status, 201);
+    const createdSvc = newSvc.body as { id: number; coverImageUrl: string };
+    assert.equal(createdSvc.coverImageUrl, svcCoverUrl);
+
+    const publicServicesAfter = await apiRequest('/api/services');
+    assert.equal(publicServicesAfter.status, 200);
+    const foundSvc = (publicServicesAfter.body as Array<{ id: number; coverImageUrl: string }>).find(
+      (s) => s.id === createdSvc.id
+    );
+    assert.equal(foundSvc?.coverImageUrl, svcCoverUrl);
+
+    const uploadTopicCover = await apiRequest('/api/admin/upload-image', {
+      method: 'POST',
+      token,
+      body: {
+        target: 'topic',
+        mimeType: 'image/png',
+        dataBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      },
+    });
+    assert.equal(uploadTopicCover.status, 201);
+    const topicCoverUrl = (uploadTopicCover.body as { url: string }).url;
+    assert.ok(topicCoverUrl.startsWith('/uploads/topic-'));
+
+    const newTopic = await apiRequest('/api/admin/topics', {
+      method: 'POST',
+      token,
+      body: {
+        courseCode: 'TRN-909',
+        title: 'Production Systems Engineering',
+        category: 'Architecture',
+        level: 'Intermediate',
+        duration: '2 Days',
+        format: 'Live Lab',
+        audience: 'Engineers',
+        summary: 'Hands-on systems reliability and observability workshop.',
+        syllabus: ['Module 1: Telemetry & SLOs'],
+        coverImageUrl: topicCoverUrl,
+        isPublished: true,
+      },
+    });
+    assert.equal(newTopic.status, 201);
+    const createdTopic = newTopic.body as { id: number; coverImageUrl: string };
+    assert.equal(createdTopic.coverImageUrl, topicCoverUrl);
+
+    const publicTopicsAfter = await apiRequest('/api/topics');
+    assert.equal(publicTopicsAfter.status, 200);
+    const foundTopic = (publicTopicsAfter.body as Array<{ id: number; coverImageUrl: string }>).find(
+      (t) => t.id === createdTopic.id
+    );
+    assert.equal(foundTopic?.coverImageUrl, topicCoverUrl);
 
     const backupRes = await apiRequest('/api/admin/backups', { method: 'POST', token });
     assert.equal(backupRes.status, 201);

@@ -216,7 +216,7 @@ export function updateAdminSettings(
 
 export async function uploadAdminImage(
   token: string,
-  target: 'services' | 'training',
+  target: 'services' | 'training' | 'service' | 'topic',
   file: File
 ): Promise<{ url: string }> {
   const dataBase64 = await new Promise<string>((resolve, reject) => {

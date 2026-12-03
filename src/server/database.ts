@@ -44,6 +44,7 @@ interface ServiceRow {
   typical_duration: string;
   summary: string;
   deliverables_json: string;
+  cover_image_url: string;
   sort_order: number;
   is_published: number;
   created_at: string;
@@ -61,6 +62,7 @@ interface TopicRow {
   audience: string;
   summary: string;
   syllabus_json: string;
+  cover_image_url: string;
   is_published: number;
   created_at: string;
   updated_at: string;
@@ -131,6 +133,7 @@ function mapServiceRow(row: ServiceRow): ServiceItem {
     typicalDuration: row.typical_duration,
     summary: row.summary,
     deliverables: parseJsonArray(row.deliverables_json),
+    coverImageUrl: row.cover_image_url || '',
     sortOrder: row.sort_order,
     isPublished: row.is_published === 1,
     createdAt: row.created_at,
@@ -150,6 +153,7 @@ function mapTopicRow(row: TopicRow): TrainingTopic {
     audience: row.audience,
     summary: row.summary,
     syllabus: parseJsonArray(row.syllabus_json),
+    coverImageUrl: row.cover_image_url || '',
     isPublished: row.is_published === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -250,6 +254,7 @@ export function createDatabase(dbFilePath?: string) {
       typical_duration TEXT NOT NULL,
       summary TEXT NOT NULL,
       deliverables_json TEXT NOT NULL,
+      cover_image_url TEXT NOT NULL DEFAULT '',
       sort_order INTEGER NOT NULL DEFAULT 0,
       is_published INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -267,6 +272,7 @@ export function createDatabase(dbFilePath?: string) {
       audience TEXT NOT NULL,
       summary TEXT NOT NULL,
       syllabus_json TEXT NOT NULL,
+      cover_image_url TEXT NOT NULL DEFAULT '',
       is_published INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -338,6 +344,16 @@ export function createDatabase(dbFilePath?: string) {
   if (!settingsCols.some((c) => c.name === 'services_image_url')) {
     sqlite.exec(`ALTER TABLE site_settings ADD COLUMN services_image_url TEXT NOT NULL DEFAULT '${DEFAULT_SERVICES_IMAGE_URL}'`);
   }
+
+  const serviceCols = sqlite.prepare('PRAGMA table_info(services)').all() as Array<{ name: string }>;
+  if (!serviceCols.some((c) => c.name === 'cover_image_url')) {
+    sqlite.exec("ALTER TABLE services ADD COLUMN cover_image_url TEXT NOT NULL DEFAULT ''");
+  }
+
+  const topicCols = sqlite.prepare('PRAGMA table_info(training_topics)').all() as Array<{ name: string }>;
+  if (!topicCols.some((c) => c.name === 'cover_image_url')) {
+    sqlite.exec("ALTER TABLE training_topics ADD COLUMN cover_image_url TEXT NOT NULL DEFAULT ''");
+  }
   if (!settingsCols.some((c) => c.name === 'training_image_url')) {
     sqlite.exec(`ALTER TABLE site_settings ADD COLUMN training_image_url TEXT NOT NULL DEFAULT '${DEFAULT_TRAINING_IMAGE_URL}'`);
   }
@@ -373,8 +389,8 @@ export function createDatabase(dbFilePath?: string) {
   const stmtInsertService = sqlite.prepare(`
     INSERT INTO services (
       title, category, engagement_model, typical_duration, summary,
-      deliverables_json, sort_order, is_published, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+      deliverables_json, cover_image_url, sort_order, is_published, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
   `);
   const stmtUpdateService = sqlite.prepare(`
     UPDATE services
@@ -384,6 +400,7 @@ export function createDatabase(dbFilePath?: string) {
         typical_duration = ?,
         summary = ?,
         deliverables_json = ?,
+        cover_image_url = ?,
         sort_order = ?,
         is_published = ?,
         updated_at = datetime('now')
@@ -401,8 +418,8 @@ export function createDatabase(dbFilePath?: string) {
   const stmtInsertTopic = sqlite.prepare(`
     INSERT INTO training_topics (
       course_code, title, category, level, duration, format, audience,
-      summary, syllabus_json, is_published, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+      summary, syllabus_json, cover_image_url, is_published, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
   `);
   const stmtUpdateTopic = sqlite.prepare(`
     UPDATE training_topics
@@ -415,6 +432,7 @@ export function createDatabase(dbFilePath?: string) {
         audience = ?,
         summary = ?,
         syllabus_json = ?,
+        cover_image_url = ?,
         is_published = ?,
         updated_at = datetime('now')
     WHERE id = ?
@@ -569,6 +587,7 @@ export function createDatabase(dbFilePath?: string) {
         input.typicalDuration,
         input.summary,
         JSON.stringify(input.deliverables),
+        input.coverImageUrl ?? '',
         input.sortOrder,
         input.isPublished ? 1 : 0
       );
@@ -585,6 +604,7 @@ export function createDatabase(dbFilePath?: string) {
         input.typicalDuration,
         input.summary,
         JSON.stringify(input.deliverables),
+        input.coverImageUrl ?? '',
         input.sortOrder,
         input.isPublished ? 1 : 0,
         id
@@ -621,6 +641,7 @@ export function createDatabase(dbFilePath?: string) {
         input.audience,
         input.summary,
         JSON.stringify(input.syllabus),
+        input.coverImageUrl ?? '',
         input.isPublished ? 1 : 0
       );
       return this.getTopicById(Number(result.lastInsertRowid))!;
@@ -639,6 +660,7 @@ export function createDatabase(dbFilePath?: string) {
         input.audience,
         input.summary,
         JSON.stringify(input.syllabus),
+        input.coverImageUrl ?? '',
         input.isPublished ? 1 : 0,
         id
       );
@@ -1017,8 +1039,8 @@ function seedInitialData(sqlite: Database.Database) {
     const insertService = sqlite.prepare(`
       INSERT INTO services (
         title, category, engagement_model, typical_duration, summary,
-        deliverables_json, sort_order, is_published
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+        deliverables_json, cover_image_url, sort_order, is_published
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
     `);
 
     const seedServices = [
@@ -1035,6 +1057,7 @@ function seedInitialData(sqlite: Database.Database) {
           'স্বয়ংক্রিয় ব্যাকআপ, পয়েন্ট-ইন-টাইম রিকভারি ও ফেইলওভার রানবুক',
           'প্রোডাকশন চালুর আগে লোড-টেস্ট ভিত্তিক যাচাইকরণ',
         ],
+        coverImageUrl: DEFAULT_SERVICES_IMAGE_URL,
         sortOrder: 1,
       },
       {
@@ -1050,6 +1073,7 @@ function seedInitialData(sqlite: Database.Database) {
           'OpenAPI কন্ট্র্যাক্ট সুরক্ষা এবং ইনপুট ভ্যালিডেশন টেস্ট স্যুইট',
           'ঝুঁকি অনুযায়ী অগ্রাধিকারভিত্তিক সমাধান নির্দেশিকা',
         ],
+        coverImageUrl: DEFAULT_TRAINING_IMAGE_URL,
         sortOrder: 2,
       },
       {
@@ -1065,6 +1089,7 @@ function seedInitialData(sqlite: Database.Database) {
           'স্বয়ংক্রিয় অফ-সাইট ডেটাবেস ব্যাকআপ ও পুনরুদ্ধার অনুশীলন',
           'অপারেশনাল হ্যান্ডওভার ডকুমেন্টেশন ও টিম ওয়ার্কশপ',
         ],
+        coverImageUrl: DEFAULT_SERVICES_IMAGE_URL,
         sortOrder: 3,
       },
       {
@@ -1080,6 +1105,7 @@ function seedInitialData(sqlite: Database.Database) {
           'লিখিত মূল্যায়ন রুব্রিক ও ব্যবহারিক দক্ষতা যাচাই',
           'উত্তীর্ণ প্রত্যেক শিক্ষার্থীর জন্য রেজিস্ট্রি-ভুক্ত সার্টিফিকেট',
         ],
+        coverImageUrl: DEFAULT_TRAINING_IMAGE_URL,
         sortOrder: 4,
       },
     ];
@@ -1092,6 +1118,7 @@ function seedInitialData(sqlite: Database.Database) {
         svc.typicalDuration,
         svc.summary,
         JSON.stringify(svc.deliverables),
+        svc.coverImageUrl,
         svc.sortOrder
       );
     }
@@ -1102,8 +1129,8 @@ function seedInitialData(sqlite: Database.Database) {
     const insertTopic = sqlite.prepare(`
       INSERT INTO training_topics (
         course_code, title, category, level, duration, format, audience,
-        summary, syllabus_json, is_published
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+        summary, syllabus_json, cover_image_url, is_published
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
     `);
 
     const seedTopics = [
@@ -1123,6 +1150,7 @@ function seedInitialData(sqlite: Database.Database) {
           'মডিউল ৩: অথেনটিকেশন, পাসওয়ার্ড হ্যাশিং ও সেশন ব্যবস্থাপনা',
           'মডিউল ৪: স্বয়ংক্রিয় নিরাপত্তা ও ইন্টিগ্রেশন টেস্টিং',
         ],
+        coverImageUrl: DEFAULT_TRAINING_IMAGE_URL,
       },
       {
         courseCode: 'TRN-204',
@@ -1140,6 +1168,7 @@ function seedInitialData(sqlite: Database.Database) {
           'মডিউল ৩: ডাউনটাইম ছাড়াই স্কিমা পরিবর্তন কৌশল',
           'মডিউল ৪: স্বয়ংক্রিয় ব্যাকআপ, পয়েন্ট-ইন-টাইম রিকভারি ও অনুশীলন',
         ],
+        coverImageUrl: DEFAULT_SERVICES_IMAGE_URL,
       },
       {
         courseCode: 'TRN-302',
@@ -1157,6 +1186,7 @@ function seedInitialData(sqlite: Database.Database) {
           'মডিউল ৩: ডোমেইন লজিকের আলাদা ইউনিট টেস্টিং',
           'মডিউল ৪: বিচ্ছিন্ন ডেটাবেসে এন্ড-টু-এন্ড ইন্টিগ্রেশন টেস্টিং',
         ],
+        coverImageUrl: DEFAULT_TRAINING_IMAGE_URL,
       },
       {
         courseCode: 'TRN-401',
@@ -1174,6 +1204,7 @@ function seedInitialData(sqlite: Database.Database) {
           'মডিউল ৩: ম্যানেজড SQL ইনস্ট্যান্স ও স্বয়ংক্রিয় ব্যাকআপ সেটআপ',
           'মডিউল ৪: কন্টিনিউয়াস ইন্টিগ্রেশন ও ধাপে ধাপে প্রোডাকশন ডিপ্লয়মেন্ট',
         ],
+        coverImageUrl: DEFAULT_SERVICES_IMAGE_URL,
       },
       {
         courseCode: 'TRN-105',
@@ -1191,6 +1222,7 @@ function seedInitialData(sqlite: Database.Database) {
           'মডিউল ৩: স্টেট ম্যানেজমেন্ট, ডেটা ফেচিং ও এরর হ্যান্ডলিং',
           'মডিউল ৪: কম্পোনেন্ট যাচাই ও বিল্ড পারফরম্যান্স অপটিমাইজেশন',
         ],
+        coverImageUrl: DEFAULT_TRAINING_IMAGE_URL,
       },
     ];
 
@@ -1204,7 +1236,8 @@ function seedInitialData(sqlite: Database.Database) {
         topic.format,
         topic.audience,
         topic.summary,
-        JSON.stringify(topic.syllabus)
+        JSON.stringify(topic.syllabus),
+        topic.coverImageUrl
       );
     }
   }

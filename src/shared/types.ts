@@ -11,6 +11,7 @@ export interface ServiceItem {
   typicalDuration: string;
   summary: string;
   deliverables: string[];
+  coverImageUrl: string;
   sortOrder: number;
   isPublished: boolean;
   createdAt: string;
@@ -30,6 +31,7 @@ export interface TrainingTopic {
   audience: string;
   summary: string;
   syllabus: string[];
+  coverImageUrl: string;
   isPublished: boolean;
   createdAt: string;
   updatedAt: string;

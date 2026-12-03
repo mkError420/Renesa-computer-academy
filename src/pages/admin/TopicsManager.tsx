@@ -1,12 +1,13 @@
 /**
  * Admin Training Topics CRUD Manager — maintain course codes, levels, formats, and syllabi.
  */
-import { useState, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   ApiError,
   createAdminTopic,
   deleteAdminTopic,
   updateAdminTopic,
+  uploadAdminImage,
 } from '../../client/api.ts';
 import type { TopicLevel, TrainingTopic } from '../../shared/types.ts';
 
@@ -35,6 +36,7 @@ const EMPTY_FORM = {
   audience: 'ব্যাকএন্ড ও ফুল-স্ট্যাক ডেভেলপার',
   summary: '',
   syllabusText: '',
+  coverImageUrl: '',
   isPublished: true,
 };
 
@@ -43,6 +45,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
@@ -65,10 +68,32 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
       audience: topic.audience,
       summary: topic.summary,
       syllabusText: topic.syllabus.join('\n'),
+      coverImageUrl: topic.coverImageUrl || '',
       isPublished: topic.isPublished,
     });
     setFeedback(null);
     setShowForm(true);
+  }
+
+  async function handleCoverUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setUploadingCover(true);
+    setFeedback(null);
+    try {
+      const { url } = await uploadAdminImage(token, 'topic', file);
+      setForm((prev) => ({ ...prev, coverImageUrl: url }));
+      setFeedback({ type: 'success', text: 'কোর্সের কভার ছবি আপলোড হয়েছে। সংরক্ষণ করতে ফর্মটি সাবমিট করুন।' });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'ছবি আপলোড করা যায়নি।',
+      });
+    } finally {
+      setUploadingCover(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -92,6 +117,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
         audience: form.audience.trim(),
         summary: form.summary.trim(),
         syllabus,
+        coverImageUrl: form.coverImageUrl.trim(),
         isPublished: form.isPublished,
       };
 
@@ -284,6 +310,65 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
               />
             </div>
 
+            <div className="md:col-span-2 border border-[#DDD9D0] bg-[#FAF9F6] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1A1A19]">
+                    কোর্সের কভার ছবি (Cover Image)
+                  </label>
+                  <p className="text-[11px] text-[#57534E]">
+                    পাবলিক প্রশিক্ষণ পাতায় এই কোর্সের কার্ডে প্রদর্শিত হবে (JPG, PNG, WebP বা GIF, সর্বোচ্চ ৪MB)।
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="inline-flex items-center min-h-[34px] px-3 py-1.5 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] cursor-pointer">
+                    {uploadingCover ? 'আপলোড হচ্ছে...' : 'ছবি আপলোড করুন'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      disabled={uploadingCover}
+                      onChange={(e) => void handleCoverUpload(e)}
+                      className="sr-only"
+                    />
+                  </label>
+                  {form.coverImageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, coverImageUrl: '' })}
+                      className="min-h-[34px] px-3 py-1.5 text-xs border border-[#C5BFB3] bg-white text-[#881337] hover:bg-[#FDF2F4] cursor-pointer"
+                    >
+                      মুছুন
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                <div className="sm:col-span-8">
+                  <input
+                    type="text"
+                    value={form.coverImageUrl}
+                    onChange={(e) => setForm({ ...form, coverImageUrl: e.target.value })}
+                    placeholder="/uploads/topic-... অথবা https://example.com/course-cover.jpg"
+                    className="w-full min-h-[40px] px-3 py-1.5 font-mono text-xs bg-white border border-[#C5BFB3] focus:border-[#1B365D] focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-4">
+                  <div className="aspect-[16/10] w-full bg-[#EAE6DD] border border-[#DDD9D0] overflow-hidden flex items-center justify-center">
+                    {form.coverImageUrl ? (
+                      <img
+                        src={form.coverImageUrl}
+                        alt="কোর্সের কভার প্রিভিউ"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-[11px] text-[#57534E]">কোনো ছবি নেই</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="md:col-span-2 flex items-center gap-2.5 pt-1">
               <input
                 id="topic-published"
@@ -343,10 +428,25 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
                     {topic.courseCode}
                   </td>
                   <td className="py-3.5 px-4">
-                    <p className="font-medium text-[#1A1A19]">{topic.title}</p>
-                    <p className="text-xs text-[#57534E]">
-                      {topic.category} · {topic.syllabus.length}টি মডিউল
-                    </p>
+                    <div className="flex items-center gap-3">
+                      <div className="w-14 h-10 shrink-0 bg-[#EAE6DD] border border-[#DDD9D0] overflow-hidden flex items-center justify-center">
+                        {topic.coverImageUrl ? (
+                          <img
+                            src={topic.coverImageUrl}
+                            alt={topic.title}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-[10px] text-[#57534E]">—</span>
+                        )}
+                      </div>
+                      <div>
+                        <p className="font-medium text-[#1A1A19]">{topic.title}</p>
+                        <p className="text-xs text-[#57534E]">
+                          {topic.category} · {topic.syllabus.length}টি মডিউল
+                        </p>
+                      </div>
+                    </div>
                   </td>
                   <td className="py-3.5 px-4 text-xs text-[#57534E] whitespace-nowrap">
                     {LEVEL_LABELS[topic.level] || topic.level}

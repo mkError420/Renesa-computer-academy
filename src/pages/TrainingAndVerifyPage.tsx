@@ -236,33 +236,52 @@ export function TrainingAndVerifyPage({
             </button>
           </div>
         ) : (
-          <div className="divide-y divide-[#DDD9D0]">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {filteredTopics.map((topic) => {
               const isExpanded = Boolean(expandedIds[topic.id]);
+              const coverSrc = topic.coverImageUrl || overview?.settings.trainingImageUrl;
               return (
-                <article key={topic.id} className="py-8">
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    <div className="lg:col-span-3 space-y-1.5">
-                      <p className="font-mono text-sm font-medium text-[#1B365D] tabular-nums">
+                <article
+                  key={topic.id}
+                  className="bg-white border border-[#DDD9D0] flex flex-col overflow-hidden"
+                >
+                  <div className="aspect-[16/10] w-full bg-[#EAE6DD] border-b border-[#DDD9D0] relative overflow-hidden">
+                    {coverSrc ? (
+                      <img
+                        src={coverSrc}
+                        alt={topic.title}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-[#57534E]">
+                        রেনেশ কম্পিউটার
+                      </div>
+                    )}
+                    <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
+                      <span className="px-2.5 py-1 text-[11px] font-mono font-medium bg-[#1B365D] text-white tabular-nums">
                         {topic.courseCode}
-                      </p>
-                      <p className="text-xs text-[#57534E]">
+                      </span>
+                      <span className="px-2.5 py-1 text-[11px] font-medium bg-[#F8F7F4]/95 text-[#1A1A19] border border-[#DDD9D0]">
                         {topic.category} · {LEVEL_LABELS[topic.level] || topic.level}
-                      </p>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-5">
+                    <div>
                       <p className="text-xs text-[#57534E] tabular-nums">
                         {topic.duration} · {topic.format}
                       </p>
-                    </div>
-
-                    <div className="lg:col-span-9">
-                      <h2 className="font-serif text-2xl font-medium text-[#1A1A19] leading-snug">
+                      <h2 className="mt-2 font-serif text-xl sm:text-2xl font-medium text-[#1A1A19] leading-snug">
                         {topic.title}
                       </h2>
-                      <p className="mt-3 text-sm sm:text-base text-[#57534E] leading-relaxed max-w-prose">
+                      <p className="mt-3 text-sm sm:text-base text-[#57534E] leading-relaxed">
                         {topic.summary}
                       </p>
+                    </div>
 
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+                    <div className="pt-4 border-t border-[#EBE7DF] space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
                         <p className="text-xs text-[#57534E]">
                           কাদের জন্য: <span className="text-[#1A1A19] font-medium">{topic.audience}</span>
                         </p>
@@ -271,7 +290,7 @@ export function TrainingAndVerifyPage({
                             type="button"
                             onClick={() => toggleSyllabus(topic.id)}
                             aria-expanded={isExpanded}
-                            className="min-h-[36px] text-xs font-semibold text-[#1B365D] hover:underline whitespace-nowrap cursor-pointer"
+                            className="min-h-[34px] text-xs font-semibold text-[#1B365D] hover:underline whitespace-nowrap cursor-pointer"
                           >
                             {isExpanded
                               ? 'সিলেবাস লুকান'
@@ -281,14 +300,14 @@ export function TrainingAndVerifyPage({
                       </div>
 
                       {isExpanded && topic.syllabus.length > 0 && (
-                        <div className="mt-5 pt-5 border-t border-[#EBE7DF] bg-white border px-5 py-4">
-                          <p className="text-xs font-semibold text-[#57534E] mb-3">
+                        <div className="bg-[#FAF9F6] border border-[#DDD9D0] px-4 py-3.5">
+                          <p className="text-xs font-semibold text-[#57534E] mb-2.5">
                             কোর্সের মডিউলসমূহ
                           </p>
-                          <ol className="space-y-2 text-sm text-[#1A1A19]">
+                          <ol className="space-y-1.5 text-sm text-[#1A1A19]">
                             {topic.syllabus.map((moduleText, idx) => (
                               <li key={idx} className="leading-relaxed">
-                                <span className="font-mono text-xs text-[#57534E] mr-2.5 tabular-nums">
+                                <span className="font-mono text-xs text-[#57534E] mr-2 tabular-nums">
                                   {String(idx + 1).padStart(2, '0')}
                                 </span>
                                 {moduleText}

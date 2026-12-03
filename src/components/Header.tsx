@@ -13,10 +13,10 @@ interface HeaderProps {
 }
 
 const NAV_ITEMS: Array<{ route: PageRoute; label: string }> = [
-  { route: 'services', label: 'Services' },
-  { route: 'training', label: 'Training' },
-  { route: 'verify', label: 'Verify Certificate' },
-  { route: 'docs', label: 'API Docs' },
+  { route: 'services', label: 'সেবাসমূহ' },
+  { route: 'training', label: 'প্রশিক্ষণ' },
+  { route: 'verify', label: 'সার্টিফিকেট যাচাই' },
+  { route: 'docs', label: 'API ডকুমেন্টেশন' },
 ];
 
 export function Header({ practiceName, currentRoute, onNavigate }: HeaderProps) {
@@ -40,7 +40,7 @@ export function Header({ practiceName, currentRoute, onNavigate }: HeaderProps) 
         </button>
 
         {/* Zone 2: Clean single-line typography nav links */}
-        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7">
+        <nav aria-label="প্রধান নেভিগেশন" className="hidden md:flex items-center gap-7">
           {NAV_ITEMS.map((item) => {
             const isActive = currentRoute === item.route;
             return (
@@ -71,7 +71,7 @@ export function Header({ practiceName, currentRoute, onNavigate }: HeaderProps) 
                 : 'bg-[#1B365D] text-white hover:bg-[#132744]'
             }`}
           >
-            {currentRoute === 'admin' ? 'Return to Site' : 'Admin Dashboard'}
+            {currentRoute === 'admin' ? 'মূল সাইটে ফিরুন' : 'অ্যাডমিন ড্যাশবোর্ড'}
           </button>
 
           <button
@@ -81,7 +81,7 @@ export function Header({ practiceName, currentRoute, onNavigate }: HeaderProps) 
             aria-controls="mobile-navigation"
             className="md:hidden min-h-[44px] px-3 text-sm font-medium text-[#1A1A19] border border-[#DDD9D0] bg-white rounded-sm whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B365D]"
           >
-            {mobileMenuOpen ? 'Close' : 'Menu'}
+            {mobileMenuOpen ? 'বন্ধ করুন' : 'মেনু'}
           </button>
         </div>
       </div>
@@ -90,7 +90,7 @@ export function Header({ practiceName, currentRoute, onNavigate }: HeaderProps) 
       {mobileMenuOpen && (
         <nav
           id="mobile-navigation"
-          aria-label="Mobile navigation"
+          aria-label="মোবাইল নেভিগেশন"
           className="md:hidden bg-white border-b border-[#DDD9D0] px-5 py-4"
         >
           <div className="flex flex-col divide-y divide-[#EBE7DF]">
@@ -115,7 +115,7 @@ export function Header({ practiceName, currentRoute, onNavigate }: HeaderProps) 
                 onClick={() => handleSelect(currentRoute === 'admin' ? 'services' : 'admin')}
                 className="w-full min-h-[44px] px-4 py-2 text-sm font-medium bg-[#1B365D] text-white rounded-sm cursor-pointer"
               >
-                {currentRoute === 'admin' ? 'Return to Site' : 'Admin Dashboard'}
+                {currentRoute === 'admin' ? 'মূল সাইটে ফিরুন' : 'অ্যাডমিন ড্যাশবোর্ড'}
               </button>
             </div>
           </div>

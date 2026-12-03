@@ -11,7 +11,7 @@ use Throwable;
  */
 final class Auth
 {
-    private const SESSION_TTL_SECONDS = 28800; // 8 hours
+    private const SESSION_TTL_SECONDS = 2592000; // 30 days
 
     public function __construct(
         private readonly PDO $pdo,

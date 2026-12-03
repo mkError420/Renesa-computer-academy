@@ -18,9 +18,9 @@ interface ServicesManagerProps {
 
 const EMPTY_FORM = {
   title: '',
-  category: 'Data Systems',
-  engagementModel: 'Fixed-Scope Audit',
-  typicalDuration: '3 – 5 Weeks',
+  category: 'ডেটা সিস্টেম',
+  engagementModel: 'নির্দিষ্ট মেয়াদি অডিট',
+  typicalDuration: '৩ – ৫ সপ্তাহ',
   summary: '',
   deliverablesText: '',
   sortOrder: 0,
@@ -68,7 +68,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
       .filter(Boolean);
 
     if (deliverables.length === 0) {
-      setFeedback({ type: 'error', text: 'Enter at least one deliverable (one per line).' });
+      setFeedback({ type: 'error', text: 'কমপক্ষে একটি ডেলিভারেবল লিখুন (প্রতি লাইনে একটি)।' });
       return;
     }
 
@@ -87,10 +87,10 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
 
       if (editingId === null) {
         await createAdminService(token, payload);
-        setFeedback({ type: 'success', text: 'Service added.' });
+        setFeedback({ type: 'success', text: 'নতুন সেবা যোগ করা হয়েছে।' });
       } else {
         await updateAdminService(token, editingId, payload);
-        setFeedback({ type: 'success', text: 'Service updated.' });
+        setFeedback({ type: 'success', text: 'সেবার তথ্য হালনাগাদ করা হয়েছে।' });
       }
 
       setShowForm(false);
@@ -99,7 +99,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err instanceof ApiError ? err.message : 'Unable to save service.',
+        text: err instanceof ApiError ? err.message : 'সেবা সংরক্ষণ করা যায়নি।',
       });
     } finally {
       setSaving(false);
@@ -111,12 +111,12 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
     try {
       await deleteAdminService(token, id);
       setConfirmDeleteId(null);
-      setFeedback({ type: 'success', text: 'Service removed.' });
+      setFeedback({ type: 'success', text: 'সেবা মুছে ফেলা হয়েছে।' });
       await onRefresh();
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err instanceof ApiError ? err.message : 'Unable to delete service.',
+        text: err instanceof ApiError ? err.message : 'সেবা মুছে ফেলা যায়নি।',
       });
     }
   }
@@ -125,9 +125,9 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#DDD9D0]">
         <div>
-          <h2 className="font-serif text-2xl font-medium text-[#1A1A19]">Advisory Services</h2>
+          <h2 className="font-serif text-2xl font-medium text-[#1A1A19]">পরামর্শ ও প্রযুক্তি সেবা</h2>
           <p className="mt-1 text-xs text-[#57534E]">
-            Maintain published practice areas, deliverables, and display ordering.
+            প্রকাশিত সেবার তালিকা, ডেলিভারেবল ও প্রদর্শনের ক্রম পরিচালনা করুন।
           </p>
         </div>
         <button
@@ -135,7 +135,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
           onClick={openCreate}
           className="min-h-[40px] px-4 py-2 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] whitespace-nowrap cursor-pointer"
         >
-          Add Service
+          নতুন সেবা যোগ করুন
         </button>
       </div>
 
@@ -156,20 +156,20 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
         <form onSubmit={handleSubmit} className="bg-white border border-[#DDD9D0] p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-[#EBE7DF] pb-3">
             <h3 className="font-serif text-lg font-medium text-[#1A1A19]">
-              {editingId === null ? 'New Advisory Service' : 'Edit Advisory Service'}
+              {editingId === null ? 'নতুন সেবা' : 'সেবা সম্পাদনা'}
             </h3>
             <button
               type="button"
               onClick={() => setShowForm(false)}
               className="text-xs font-medium text-[#57534E] hover:text-[#1A1A19] cursor-pointer"
             >
-              Cancel
+              বাতিল
             </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-[#1A1A19]">Service Title</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">সেবার শিরোনাম</label>
               <input
                 type="text"
                 required
@@ -180,7 +180,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Category</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">ক্যাটাগরি</label>
               <input
                 type="text"
                 required
@@ -191,7 +191,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Engagement Model</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">সেবার ধরন</label>
               <input
                 type="text"
                 required
@@ -202,7 +202,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Typical Duration</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">সম্ভাব্য সময়কাল</label>
               <input
                 type="text"
                 required
@@ -213,7 +213,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Display Order</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">প্রদর্শন ক্রম</label>
               <input
                 type="number"
                 min={0}
@@ -225,7 +225,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-[#1A1A19]">Summary</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">সংক্ষিপ্ত বিবরণ</label>
               <textarea
                 required
                 rows={3}
@@ -237,14 +237,14 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
 
             <div className="md:col-span-2">
               <label className="block text-xs font-semibold text-[#1A1A19]">
-                Deliverables (one per line)
+                ডেলিভারেবলসমূহ (প্রতি লাইনে একটি)
               </label>
               <textarea
                 required
                 rows={4}
                 value={form.deliverablesText}
                 onChange={(e) => setForm({ ...form, deliverablesText: e.target.value })}
-                placeholder="Normalized schema review&#10;Indexing strategy report"
+                placeholder="ডেটাবেস স্কিমা পর্যালোচনা&#10;ইনডেক্সিং ও পারফরম্যান্স রিপোর্ট"
                 className="mt-1 w-full px-3 py-2 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
               />
             </div>
@@ -258,7 +258,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
                 className="h-4 w-4 accent-[#1B365D]"
               />
               <label htmlFor="service-published" className="text-sm text-[#1A1A19]">
-                Published on public Services page
+                পাবলিক সেবা পাতায় প্রকাশ করুন
               </label>
             </div>
           </div>
@@ -269,14 +269,14 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
               disabled={saving}
               className="min-h-[40px] px-5 py-2 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] disabled:opacity-60 cursor-pointer"
             >
-              {saving ? 'Saving...' : editingId === null ? 'Save Service' : 'Update Service'}
+              {saving ? 'সংরক্ষণ হচ্ছে...' : editingId === null ? 'সেবা সংরক্ষণ করুন' : 'সেবা আপডেট করুন'}
             </button>
             <button
               type="button"
               onClick={() => setShowForm(false)}
               className="min-h-[40px] px-4 py-2 text-xs font-medium border border-[#C5BFB3] bg-white text-[#1A1A19] cursor-pointer"
             >
-              Cancel
+              বাতিল
             </button>
           </div>
         </form>
@@ -286,19 +286,19 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-[#DDD9D0] bg-[#F1EFEA] text-xs font-semibold text-[#57534E]">
-              <th className="py-3 px-4">Order</th>
-              <th className="py-3 px-4">Service</th>
-              <th className="py-3 px-4">Category</th>
-              <th className="py-3 px-4">Duration</th>
-              <th className="py-3 px-4">Visibility</th>
-              <th className="py-3 px-4 text-right">Actions</th>
+              <th className="py-3 px-4">ক্রম</th>
+              <th className="py-3 px-4">সেবা</th>
+              <th className="py-3 px-4">ক্যাটাগরি</th>
+              <th className="py-3 px-4">সময়কাল</th>
+              <th className="py-3 px-4">অবস্থা</th>
+              <th className="py-3 px-4 text-right">অ্যাকশন</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EBE7DF] text-sm">
             {services.length === 0 ? (
               <tr>
                 <td colSpan={6} className="py-8 px-4 text-center text-sm text-[#57534E]">
-                  No services recorded yet.
+                  এখনো কোনো সেবা যোগ করা হয়নি।
                 </td>
               </tr>
             ) : (
@@ -319,7 +319,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
                   </td>
                   <td className="py-3.5 px-4 text-xs font-medium whitespace-nowrap">
                     <span className={svc.isPublished ? 'text-[#14532D]' : 'text-[#92400E]'}>
-                      {svc.isPublished ? 'Published' : 'Draft'}
+                      {svc.isPublished ? 'প্রকাশিত' : 'খসড়া'}
                     </span>
                   </td>
                   <td className="py-3.5 px-4 text-right whitespace-nowrap text-xs space-x-3">
@@ -328,7 +328,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
                       onClick={() => openEdit(svc)}
                       className="text-[#1B365D] font-medium hover:underline cursor-pointer"
                     >
-                      Edit
+                      সম্পাদনা
                     </button>
                     {confirmDeleteId === svc.id ? (
                       <>
@@ -337,14 +337,14 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
                           onClick={() => void handleDelete(svc.id)}
                           className="text-[#881337] font-semibold hover:underline cursor-pointer"
                         >
-                          Confirm Delete
+                          নিশ্চিত করুন
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
                           className="text-[#57534E] hover:underline cursor-pointer"
                         >
-                          Cancel
+                          বাতিল
                         </button>
                       </>
                     ) : (
@@ -353,7 +353,7 @@ export function ServicesManager({ token, services, onRefresh }: ServicesManagerP
                         onClick={() => setConfirmDeleteId(svc.id)}
                         className="text-[#881337] hover:underline cursor-pointer"
                       >
-                        Delete
+                        মুছুন
                       </button>
                     )}
                   </td>

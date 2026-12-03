@@ -1,6 +1,6 @@
 {
-  "name": "Renesh Computer",
-  "description": "Independent advisory services, structured technical training curriculum, public certificate verification registry, and full administration dashboard.",
+  "name": "রেনেশ কম্পিউটার",
+  "description": "বাংলাদেশের নির্ভরযোগ্য কারিগরি পরামর্শ, কম্পিউটার ও সফটওয়্যার প্রশিক্ষণ, অনলাইন সার্টিফিকেট যাচাই এবং সম্পূর্ণ অ্যাডমিন ড্যাশবোর্ড।",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

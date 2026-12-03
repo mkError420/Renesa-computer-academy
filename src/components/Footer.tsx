@@ -11,7 +11,7 @@ interface FooterProps {
 }
 
 export function Footer({ settings, onNavigate }: FooterProps) {
-  const practiceName = settings?.practiceName || 'Renesh Computer';
+  const practiceName = settings?.practiceName || 'রেনেশ কম্পিউটার';
   const year = new Date().getFullYear();
 
   return (
@@ -22,16 +22,16 @@ export function Footer({ settings, onNavigate }: FooterProps) {
             <p className="font-serif text-lg font-semibold text-[#1A1A19]">{practiceName}</p>
             <p className="text-sm text-[#57534E] leading-relaxed max-w-md">
               {settings?.tagline ||
-                'Systems Architecture, Security Engineering & Technical Education'}
+                'সিস্টেম আর্কিটেকচার, সফটওয়্যার নিরাপত্তা ও কারিগরি কম্পিউটার প্রশিক্ষণ'}
             </p>
             <div className="pt-1 text-xs text-[#57534E] space-y-1">
-              <p>{settings?.officeLocation || 'Boston & Remote Worldwide'}</p>
-              <p>{settings?.officeHours || 'Monday – Friday, 09:00 – 17:30 EST'}</p>
+              <p>{settings?.officeLocation || 'ঢাকা, বাংলাদেশ ও অনলাইন'}</p>
+              <p>{settings?.officeHours || 'শনিবার – বৃহস্পতিবার, সকাল ০৯:০০ – সন্ধ্যা ০৬:০০'}</p>
             </div>
           </div>
 
           <div className="md:col-span-4 space-y-2.5">
-            <p className="text-xs font-semibold tracking-wider text-[#57534E]">Navigation</p>
+            <p className="text-xs font-semibold tracking-wider text-[#57534E]">নেভিগেশন</p>
             <ul className="space-y-2 text-sm">
               <li>
                 <button
@@ -39,7 +39,7 @@ export function Footer({ settings, onNavigate }: FooterProps) {
                   onClick={() => onNavigate('services')}
                   className="text-[#1A1A19] hover:text-[#1B365D] hover:underline cursor-pointer"
                 >
-                  Advisory Services
+                  প্রযুক্তি ও পরামর্শ সেবা
                 </button>
               </li>
               <li>
@@ -48,7 +48,7 @@ export function Footer({ settings, onNavigate }: FooterProps) {
                   onClick={() => onNavigate('training')}
                   className="text-[#1A1A19] hover:text-[#1B365D] hover:underline cursor-pointer"
                 >
-                  Training Curriculum
+                  প্রশিক্ষণ কোর্সসমূহ
                 </button>
               </li>
               <li>
@@ -57,7 +57,7 @@ export function Footer({ settings, onNavigate }: FooterProps) {
                   onClick={() => onNavigate('verify')}
                   className="text-[#1A1A19] hover:text-[#1B365D] hover:underline cursor-pointer"
                 >
-                  Certificate Verification Registry
+                  সার্টিফিকেট যাচাই রেজিস্ট্রি
                 </button>
               </li>
               <li>
@@ -66,14 +66,14 @@ export function Footer({ settings, onNavigate }: FooterProps) {
                   onClick={() => onNavigate('docs')}
                   className="text-[#1A1A19] hover:text-[#1B365D] hover:underline cursor-pointer"
                 >
-                  Swagger / OpenAPI Documentation
+                  Swagger / OpenAPI ডকুমেন্টেশন
                 </button>
               </li>
             </ul>
           </div>
 
           <div className="md:col-span-3 space-y-2.5">
-            <p className="text-xs font-semibold tracking-wider text-[#57534E]">Contact &amp; Records</p>
+            <p className="text-xs font-semibold tracking-wider text-[#57534E]">যোগাযোগ ও তথ্য</p>
             <div className="space-y-2 text-sm text-[#1A1A19]">
               <p>
                 <a
@@ -84,7 +84,7 @@ export function Footer({ settings, onNavigate }: FooterProps) {
                 </a>
               </p>
               <p className="text-[#57534E] text-xs">
-                Issuing Authority: {settings?.issuingAuthority || 'Renesh Computer'}
+                সনদ প্রদানকারী কর্তৃপক্ষ: {settings?.issuingAuthority || 'রেনেশ কম্পিউটার'}
               </p>
               <p className="pt-1">
                 <a
@@ -93,7 +93,7 @@ export function Footer({ settings, onNavigate }: FooterProps) {
                   rel="noreferrer"
                   className="text-xs text-[#1B365D] hover:underline"
                 >
-                  OpenAPI 3.0 JSON Specification
+                  OpenAPI 3.0 JSON স্পেসিফিকেশন
                 </a>
               </p>
             </div>
@@ -101,18 +101,18 @@ export function Footer({ settings, onNavigate }: FooterProps) {
         </div>
 
         <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#57534E]">
-          <p>&copy; {year} {practiceName}. All rights reserved.</p>
+          <p>&copy; {year} {practiceName}। সর্বস্বত্ব সংরক্ষিত।</p>
           <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={() => onNavigate('admin')}
               className="hover:text-[#1A1A19] hover:underline cursor-pointer"
             >
-              Administration
+              অ্যাডমিন প্যানেল
             </button>
             <span aria-hidden="true">·</span>
             <a href="/api/docs" target="_blank" rel="noreferrer" className="hover:text-[#1A1A19] hover:underline">
-              API Reference
+              API রেফারেন্স
             </a>
           </div>
         </div>

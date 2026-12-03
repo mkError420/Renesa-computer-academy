@@ -47,7 +47,7 @@ export function ApiDocsPage() {
         if (active) setSpec(data);
       })
       .catch(() => {
-        if (active) setError('Unable to load OpenAPI specification.');
+        if (active) setError('OpenAPI স্পেসিফিকেশন লোড করা যায়নি।');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -106,14 +106,13 @@ export function ApiDocsPage() {
       <div className="pb-8 border-b border-[#DDD9D0] flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div className="max-w-3xl">
           <p className="text-xs font-medium tracking-wider text-[#57534E]">
-            Swagger / OpenAPI {String(spec?.openapi || '3.0.3')} · Version {info.version || '1.0.0'}
+            Swagger / OpenAPI {String(spec?.openapi || '3.0.3')} · সংস্করণ {info.version || '1.0.0'}
           </p>
           <h1 className="mt-2 font-serif text-4xl font-medium text-[#1A1A19]">
-            API Documentation
+            API ডকুমেন্টেশন
           </h1>
           <p className="mt-3 text-sm sm:text-base text-[#57534E] leading-relaxed">
-            {info.description ||
-              'Complete REST interface contract for public registry lookups and authenticated administration.'}
+            পাবলিক সার্টিফিকেট যাচাই, সেবা ও প্রশিক্ষণ তথ্য এবং অ্যাডমিন পরিচালনার সম্পূর্ণ REST API রেফারেন্স।
           </p>
         </div>
 
@@ -124,7 +123,7 @@ export function ApiDocsPage() {
             rel="noreferrer"
             className="min-h-[42px] inline-flex items-center px-4 py-2 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] whitespace-nowrap"
           >
-            Download OpenAPI JSON
+            OpenAPI JSON ডাউনলোড করুন
           </a>
           <a
             href="/api/docs"
@@ -132,7 +131,7 @@ export function ApiDocsPage() {
             rel="noreferrer"
             className="min-h-[42px] inline-flex items-center px-4 py-2 text-xs font-medium border border-[#C5BFB3] bg-white text-[#1A1A19] hover:border-[#1A1A19] whitespace-nowrap"
           >
-            Standalone HTML Spec
+            আলাদা HTML স্পেসিফিকেশন
           </a>
         </div>
       </div>
@@ -140,10 +139,10 @@ export function ApiDocsPage() {
       {/* Live Public Endpoint Tester */}
       <section className="mt-10 bg-white border border-[#DDD9D0] p-6">
         <h2 className="font-serif text-xl font-medium text-[#1A1A19]">
-          Interactive Public Endpoint Tester
+          লাইভ পাবলিক এন্ডপয়েন্ট টেস্টার
         </h2>
         <p className="mt-1 text-xs text-[#57534E]">
-          Execute live GET calls directly against the server and inspect JSON responses.
+          সার্ভারে সরাসরি GET রিকোয়েস্ট পাঠিয়ে JSON রেসপন্স পরীক্ষা করুন।
         </p>
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -170,7 +169,7 @@ export function ApiDocsPage() {
           </button>
           <div className="flex items-center gap-2">
             <label htmlFor="api-test-code" className="sr-only">
-              Certificate ID to test
+              যাচাইয়ের জন্য সার্টিফিকেট আইডি
             </label>
             <input
               id="api-test-code"
@@ -186,7 +185,7 @@ export function ApiDocsPage() {
               }
               className="min-h-[38px] px-4 py-1.5 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] whitespace-nowrap cursor-pointer"
             >
-              Test Verify
+              যাচাই টেস্ট করুন
             </button>
           </div>
         </div>
@@ -196,11 +195,11 @@ export function ApiDocsPage() {
             <div className="flex items-center justify-between text-xs font-mono text-[#57534E] pb-2 mb-2 border-b border-[#DDD9D0]">
               <span>GET {testPath}</span>
               <span className="tabular-nums">
-                {testing ? 'Loading...' : `HTTP ${testStatus ?? ''}`}
+                {testing ? 'লোড হচ্ছে...' : `HTTP ${testStatus ?? ''}`}
               </span>
             </div>
             <pre className="text-xs font-mono text-[#1A1A19] overflow-x-auto max-h-72 leading-relaxed">
-              {testing ? 'Executing request...' : testOutput}
+              {testing ? 'রিকোয়েস্ট পাঠানো হচ্ছে...' : testOutput}
             </pre>
           </div>
         )}
@@ -220,7 +219,7 @@ export function ApiDocsPage() {
                   : 'bg-white text-[#1A1A19] border-[#DDD9D0] hover:border-[#1A1A19]'
               }`}
             >
-              {tag}
+              {tag === 'All' ? 'সবগুলো' : tag}
             </button>
           ))}
         </div>
@@ -233,18 +232,18 @@ export function ApiDocsPage() {
 
         {loading ? (
           <div className="bg-white border border-[#DDD9D0] p-8 text-sm text-[#57534E]">
-            Loading OpenAPI contract...
+            OpenAPI ডকুমেন্টেশন লোড হচ্ছে...
           </div>
         ) : (
           <div className="bg-white border border-[#DDD9D0] overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#DDD9D0] bg-[#F1EFEA] text-xs font-semibold text-[#57534E]">
-                  <th className="py-3 px-4">Method</th>
-                  <th className="py-3 px-4">Path</th>
-                  <th className="py-3 px-4">Group</th>
-                  <th className="py-3 px-4">Authentication</th>
-                  <th className="py-3 px-4">Summary &amp; Responses</th>
+                  <th className="py-3 px-4">মেথড</th>
+                  <th className="py-3 px-4">পাথ</th>
+                  <th className="py-3 px-4">গ্রুপ</th>
+                  <th className="py-3 px-4">অনুমতি</th>
+                  <th className="py-3 px-4">বিবরণ ও রেসপন্স</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EBE7DF] text-sm">
@@ -261,9 +260,9 @@ export function ApiDocsPage() {
                     </td>
                     <td className="py-3.5 px-4 text-xs whitespace-nowrap">
                       {ep.requiresAuth ? (
-                        <span className="text-[#92400E] font-medium">Bearer Token</span>
+                        <span className="text-[#92400E] font-medium">Bearer টোকেন</span>
                       ) : (
-                        <span className="text-[#14532D] font-medium">Public</span>
+                        <span className="text-[#14532D] font-medium">পাবলিক</span>
                       )}
                     </td>
                     <td className="py-3.5 px-4 text-xs text-[#1A1A19] leading-relaxed">

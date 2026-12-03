@@ -93,7 +93,7 @@ describe('HTTP API Integration Tests', () => {
     assert.equal(services.status, 200);
     assert.ok(Array.isArray(services.body) && services.body.length >= 4);
 
-    const securityTopics = await apiRequest('/api/topics?category=Security');
+    const securityTopics = await apiRequest(`/api/topics?category=${encodeURIComponent('নিরাপত্তা')}`);
     assert.equal(securityTopics.status, 200);
     assert.ok(Array.isArray(securityTopics.body) && securityTopics.body.length >= 1);
   });

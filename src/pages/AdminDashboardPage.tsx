@@ -40,13 +40,20 @@ interface AdminDashboardPageProps {
 }
 
 const SIDEBAR_TABS: Array<{ id: AdminTab; label: string }> = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'services', label: 'Services' },
-  { id: 'topics', label: 'Training Topics' },
-  { id: 'certificates', label: 'Certificates' },
-  { id: 'settings', label: 'Site Settings' },
-  { id: 'backups', label: 'Backups & Exports' },
+  { id: 'overview', label: 'একনজরে' },
+  { id: 'services', label: 'সেবাসমূহ' },
+  { id: 'topics', label: 'প্রশিক্ষণ কোর্স' },
+  { id: 'certificates', label: 'সার্টিফিকেট' },
+  { id: 'settings', label: 'সাইট সেটিংস' },
+  { id: 'backups', label: 'ব্যাকআপ ও এক্সপোর্ট' },
 ];
+
+const OUTCOME_LABELS: Record<string, string> = {
+  valid: 'বৈধ',
+  expired: 'মেয়াদোত্তীর্ণ',
+  revoked: 'বাতিল',
+  not_found: 'পাওয়া যায়নি',
+};
 
 export function AdminDashboardPage({
   token,
@@ -109,7 +116,7 @@ export function AdminDashboardPage({
       if (err instanceof ApiError && err.status === 401) {
         onSessionChange(null, null);
       } else {
-        setDataError('Unable to load administration records.');
+        setDataError('অ্যাডমিন তথ্য লোড করা যাচ্ছে না।');
       }
     } finally {
       setDataLoading(false);
@@ -141,7 +148,7 @@ export function AdminDashboardPage({
   if (authLoading || !authStatus) {
     return (
       <main className="max-w-6xl mx-auto px-5 sm:px-8 py-16">
-        <p className="text-sm text-[#57534E]">Checking administrator access...</p>
+        <p className="text-sm text-[#57534E]">অ্যাডমিন অ্যাক্সেস যাচাই করা হচ্ছে...</p>
       </main>
     );
   }
@@ -164,10 +171,10 @@ export function AdminDashboardPage({
       <div className="pb-6 border-b border-[#DDD9D0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <p className="text-xs text-[#57534E]">
-            Administration / {SIDEBAR_TABS.find((t) => t.id === activeTab)?.label}
+            অ্যাডমিনিস্ট্রেশন / {SIDEBAR_TABS.find((t) => t.id === activeTab)?.label}
           </p>
           <h1 className="mt-1 font-serif text-3xl font-medium text-[#1A1A19]">
-            Practice Management Dashboard
+            প্রতিষ্ঠান ব্যবস্থাপনা ড্যাশবোর্ড
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-4 text-xs">
@@ -177,14 +184,14 @@ export function AdminDashboardPage({
             onClick={() => void handleSignOut()}
             className="min-h-[38px] px-3.5 py-1.5 font-medium border border-[#C5BFB3] bg-white text-[#1A1A19] hover:border-[#1A1A19] whitespace-nowrap cursor-pointer"
           >
-            Sign Out
+            লগ আউট
           </button>
         </div>
       </div>
 
       {/* Responsive Workspace: 240px Sidebar + Main Content */}
       <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <aside aria-label="Dashboard sections" className="lg:col-span-3">
+        <aside aria-label="ড্যাশবোর্ড মেনু" className="lg:col-span-3">
           <nav className="bg-white border border-[#DDD9D0] divide-y divide-[#EBE7DF] flex lg:flex-col overflow-x-auto lg:overflow-visible">
             {SIDEBAR_TABS.map((tab) => {
               const isActive = activeTab === tab.id;
@@ -215,46 +222,46 @@ export function AdminDashboardPage({
 
           {dataLoading && !stats ? (
             <div className="bg-white border border-[#DDD9D0] p-8 text-sm text-[#57534E]">
-              Loading practice records...
+              ড্যাশবোর্ডের তথ্য লোড হচ্ছে...
             </div>
           ) : activeTab === 'overview' && stats ? (
             <div className="space-y-8">
               {/* Single-elevation metric grid */}
               <div className="grid grid-cols-2 md:grid-cols-4 border border-[#DDD9D0] bg-white divide-y md:divide-y-0 md:divide-x divide-[#DDD9D0]">
                 <div className="p-5">
-                  <p className="text-xs text-[#57534E]">Services</p>
+                  <p className="text-xs text-[#57534E]">সেবাসমূহ</p>
                   <p className="mt-2 font-serif text-3xl font-medium text-[#1A1A19] tabular-nums">
                     {stats.totalServices}
                   </p>
                   <p className="mt-1 text-xs text-[#57534E] tabular-nums">
-                    {stats.publishedServices} published
+                    {stats.publishedServices}টি প্রকাশিত
                   </p>
                 </div>
                 <div className="p-5">
-                  <p className="text-xs text-[#57534E]">Training Topics</p>
+                  <p className="text-xs text-[#57534E]">প্রশিক্ষণ কোর্স</p>
                   <p className="mt-2 font-serif text-3xl font-medium text-[#1A1A19] tabular-nums">
                     {stats.totalTopics}
                   </p>
                   <p className="mt-1 text-xs text-[#57534E] tabular-nums">
-                    {stats.publishedTopics} published
+                    {stats.publishedTopics}টি প্রকাশিত
                   </p>
                 </div>
                 <div className="p-5">
-                  <p className="text-xs text-[#57534E]">Valid Certificates</p>
+                  <p className="text-xs text-[#57534E]">বৈধ সার্টিফিকেট</p>
                   <p className="mt-2 font-serif text-3xl font-medium text-[#14532D] tabular-nums">
                     {stats.validCertificates}
                   </p>
                   <p className="mt-1 text-xs text-[#57534E] tabular-nums">
-                    {stats.totalCertificates} total issued
+                    মোট {stats.totalCertificates}টি ইস্যু হয়েছে
                   </p>
                 </div>
                 <div className="p-5">
-                  <p className="text-xs text-[#57534E]">Expired / Revoked</p>
+                  <p className="text-xs text-[#57534E]">মেয়াদোত্তীর্ণ / বাতিল</p>
                   <p className="mt-2 font-serif text-3xl font-medium text-[#881337] tabular-nums">
                     {stats.expiredCertificates + stats.revokedCertificates}
                   </p>
                   <p className="mt-1 text-xs text-[#57534E] tabular-nums">
-                    {stats.expiredCertificates} expired · {stats.revokedCertificates} revoked
+                    {stats.expiredCertificates} মেয়াদোত্তীর্ণ · {stats.revokedCertificates} বাতিল
                   </p>
                 </div>
               </div>
@@ -262,11 +269,11 @@ export function AdminDashboardPage({
               {/* Latest Backup Summary */}
               <div className="bg-white border border-[#DDD9D0] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-semibold text-[#57534E]">Data Backup Standing</p>
+                  <p className="text-xs font-semibold text-[#57534E]">ডেটা ব্যাকআপ অবস্থা</p>
                   <p className="mt-1 text-sm text-[#1A1A19]">
                     {stats.latestBackup
-                      ? `Latest snapshot saved on ${new Date(stats.latestBackup.createdAt).toLocaleString()} (${stats.latestBackup.filename}).`
-                      : 'No manual backup snapshots have been created yet.'}
+                      ? `সর্বশেষ ব্যাকআপ সংরক্ষিত হয়েছে ${new Date(stats.latestBackup.createdAt).toLocaleString('bn-BD')} (${stats.latestBackup.filename})।`
+                      : 'এখনো কোনো ম্যানুয়াল ব্যাকআপ তৈরি করা হয়নি।'}
                   </p>
                 </div>
                 <button
@@ -274,7 +281,7 @@ export function AdminDashboardPage({
                   onClick={() => setActiveTab('backups')}
                   className="min-h-[38px] px-4 py-1.5 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] whitespace-nowrap cursor-pointer"
                 >
-                  Manage Backups
+                  ব্যাকআপ পরিচালনা করুন
                 </button>
               </div>
 
@@ -282,26 +289,26 @@ export function AdminDashboardPage({
               <div className="bg-white border border-[#DDD9D0]">
                 <div className="px-6 py-4 border-b border-[#DDD9D0] flex items-center justify-between">
                   <h2 className="font-serif text-lg font-medium text-[#1A1A19]">
-                    Recent Verification Lookups
+                    সাম্প্রতিক সার্টিফিকেট যাচাইয়ের তালিকা
                   </h2>
                   <span className="text-xs text-[#57534E] tabular-nums">
-                    Last {stats.recentVerifications.length} checks
+                    সর্বশেষ {stats.recentVerifications.length}টি যাচাই
                   </span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-[#EBE7DF] bg-[#F8F7F4] text-xs font-semibold text-[#57534E]">
-                        <th className="py-2.5 px-6">Certificate ID</th>
-                        <th className="py-2.5 px-6">Outcome</th>
-                        <th className="py-2.5 px-6 text-right">Checked At (UTC)</th>
+                        <th className="py-2.5 px-6">সার্টিফিকেট আইডি</th>
+                        <th className="py-2.5 px-6">ফলাফল</th>
+                        <th className="py-2.5 px-6 text-right">যাচাইয়ের সময় (UTC)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#EBE7DF] text-xs">
                       {stats.recentVerifications.length === 0 ? (
                         <tr>
                           <td colSpan={3} className="py-6 px-6 text-center text-[#57534E]">
-                            No public verification lookups recorded yet.
+                            এখনো কোনো সার্টিফিকেট যাচাই করা হয়নি।
                           </td>
                         </tr>
                       ) : (
@@ -310,7 +317,7 @@ export function AdminDashboardPage({
                             <td className="py-3 px-6 font-mono text-[#1A1A19] tabular-nums">
                               {entry.certificateCode}
                             </td>
-                            <td className="py-3 px-6 capitalize font-medium">
+                            <td className="py-3 px-6 font-medium">
                               <span
                                 className={
                                   entry.outcome === 'valid'
@@ -320,7 +327,7 @@ export function AdminDashboardPage({
                                       : 'text-[#881337]'
                                 }
                               >
-                                {entry.outcome.replace('_', ' ')}
+                                {OUTCOME_LABELS[entry.outcome] || entry.outcome.replace('_', ' ')}
                               </span>
                             </td>
                             <td className="py-3 px-6 font-mono text-[#57534E] text-right tabular-nums">
@@ -351,7 +358,7 @@ export function AdminDashboardPage({
               token={token}
               certificates={certificates}
               topics={topics}
-              defaultAuthority={settings?.issuingAuthority || 'Renesh Computer'}
+              defaultAuthority={settings?.issuingAuthority || 'রেনেশ কম্পিউটার'}
               onRefresh={handleRefreshAfterMutation}
             />
           ) : activeTab === 'settings' ? (

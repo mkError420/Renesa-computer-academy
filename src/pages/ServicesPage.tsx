@@ -21,6 +21,13 @@ interface ServicesPageProps {
 
 const HERO_IMAGE_PATH = '/src/assets/images/classic_advisory_hall_1796272461351.jpg';
 
+const LEVEL_LABELS: Record<string, string> = {
+  Foundational: 'প্রাথমিক',
+  Intermediate: 'মধ্যম',
+  Advanced: 'উন্নত',
+  Executive: 'নির্বাহী',
+};
+
 export function ServicesPage({
   overview,
   services,
@@ -43,15 +50,15 @@ export function ServicesPage({
           <div className="lg:col-span-6 flex flex-col justify-between">
             <div>
               <p className="text-xs font-medium tracking-wider text-[#57534E]">
-                {settings?.tagline || 'Systems Architecture, Security Engineering & Technical Education'}
+                {settings?.tagline || 'সিস্টেম আর্কিটেকচার, সফটওয়্যার নিরাপত্তা ও কারিগরি কম্পিউটার প্রশিক্ষণ'}
               </p>
-              <h1 className="mt-4 font-serif text-4xl sm:text-5xl font-medium tracking-tight text-[#1A1A19] leading-[1.12]">
+              <h1 className="mt-4 font-serif text-4xl sm:text-5xl font-medium tracking-tight text-[#1A1A19] leading-[1.18]">
                 {settings?.heroHeading ||
-                  'Disciplined engineering advisory and accredited technical training.'}
+                  'নির্ভরযোগ্য কারিগরি পরামর্শ এবং মানসম্মত কম্পিউটার প্রশিক্ষণ।'}
               </h1>
               <p className="mt-6 text-base text-[#57534E] leading-relaxed max-w-xl">
                 {settings?.heroSummary ||
-                  'We partner with engineering leadership to strengthen software architecture, harden relational data systems, and deliver rigorous practitioner training backed by verifiable credentials.'}
+                  'আমরা বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ দিয়ে থাকি—যার প্রতিটি কোর্স শেষে থাকে অনলাইনে যাচাইযোগ্য সার্টিফিকেট।'}
               </p>
             </div>
 
@@ -61,14 +68,14 @@ export function ServicesPage({
                 onClick={() => onNavigate('training')}
                 className="min-h-[44px] px-6 py-2.5 text-sm font-medium bg-[#1B365D] text-white hover:bg-[#132744] transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B365D]"
               >
-                Explore Training Curriculum
+                প্রশিক্ষণ কোর্সগুলো দেখুন
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('verify')}
                 className="min-h-[44px] px-6 py-2.5 text-sm font-medium border border-[#C5BFB3] bg-white text-[#1A1A19] hover:border-[#1A1A19] transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B365D]"
               >
-                Verify a Certificate
+                সার্টিফিকেট যাচাই করুন
               </button>
             </div>
           </div>
@@ -78,7 +85,7 @@ export function ServicesPage({
               {!heroImageFailed ? (
                 <img
                   src={HERO_IMAGE_PATH}
-                  alt="Classical advisory study library and seminar conference table"
+                  alt="রেনেশ কম্পিউটার প্রশিক্ষণ ও পরামর্শ কক্ষ"
                   referrerPolicy="no-referrer"
                   onError={() => setHeroImageFailed(true)}
                   className="w-full h-full object-cover"
@@ -86,13 +93,13 @@ export function ServicesPage({
               ) : (
                 <div className="w-full h-full flex items-center justify-center p-8 text-center">
                   <p className="font-serif italic text-[#57534E]">
-                    Renesh Computer — Study &amp; Seminar Practice
+                    রেনেশ কম্পিউটার — গবেষণা ও প্রশিক্ষণ কেন্দ্র
                   </p>
                 </div>
               )}
             </div>
             <figcaption className="mt-2.5 text-xs font-serif italic text-[#57534E]">
-              Fig. 1 — Independent advisory review and technical seminar study.
+              চিত্র ১ — কারিগরি পরামর্শ পর্যালোচনা ও আধুনিক সেমিনার স্টাডি কক্ষ।
             </figcaption>
           </figure>
         </div>
@@ -100,31 +107,31 @@ export function ServicesPage({
 
       {/* Full-Width Operational Summary Strip */}
       <section
-        aria-label="Practice summary"
+        aria-label="কার্যক্রম সারসংক্ষেপ"
         className="border-y border-[#DDD9D0] py-5 grid grid-cols-2 lg:grid-cols-4 gap-6"
       >
         <div>
-          <p className="text-xs text-[#57534E]">Advisory Practices</p>
+          <p className="text-xs text-[#57534E]">মোট সেবার ক্ষেত্র</p>
           <p className="mt-1 font-serif text-2xl font-medium text-[#1A1A19] tabular-nums">
             {overview ? String(overview.counts.services).padStart(2, '0') : '—'}
           </p>
         </div>
         <div>
-          <p className="text-xs text-[#57534E]">Training Programs</p>
+          <p className="text-xs text-[#57534E]">প্রশিক্ষণ প্রোগ্রাম</p>
           <p className="mt-1 font-serif text-2xl font-medium text-[#1A1A19] tabular-nums">
             {overview ? String(overview.counts.topics).padStart(2, '0') : '—'}
           </p>
         </div>
         <div>
-          <p className="text-xs text-[#57534E]">Active Verified Credentials</p>
+          <p className="text-xs text-[#57534E]">সক্রিয় বৈধ সার্টিফিকেট</p>
           <p className="mt-1 font-serif text-2xl font-medium text-[#1A1A19] tabular-nums">
             {overview ? String(overview.counts.validCertificates).padStart(2, '0') : '—'}
           </p>
         </div>
         <div>
-          <p className="text-xs text-[#57534E]">Practice Location</p>
+          <p className="text-xs text-[#57534E]">অফিসের অবস্থান</p>
           <p className="mt-1 text-sm font-medium text-[#1A1A19] pt-1">
-            {settings?.officeLocation || 'Boston & Remote Worldwide'}
+            {settings?.officeLocation || 'ঢাকা, বাংলাদেশ ও অনলাইন'}
           </p>
         </div>
       </section>
@@ -133,14 +140,14 @@ export function ServicesPage({
       <section id="services" className="py-16 sm:py-20">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-8 border-b border-[#DDD9D0]">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-wider text-[#57534E]">Practice Areas</p>
+            <p className="text-xs font-medium tracking-wider text-[#57534E]">আমাদের সেবাসমূহ</p>
             <h2 className="mt-2 font-serif text-3xl sm:text-4xl font-medium text-[#1A1A19]">
-              Advisory &amp; Engineering Services
+              প্রযুক্তি পরামর্শ ও প্রকৌশল সেবা
             </h2>
           </div>
           <p className="text-sm text-[#57534E] max-w-md">
-            Structured, fixed-scope audits and sustained technical partnerships tailored for
-            reliability, security, and maintainability.
+            সিস্টেমের নির্ভরযোগ্যতা, নিরাপত্তা ও দীর্ঘস্থায়ী কার্যকারিতার জন্য সুশৃঙ্খল ও নির্দিষ্ট
+            মেয়াদি কারিগরি সমাধান।
           </p>
         </div>
 
@@ -167,8 +174,7 @@ export function ServicesPage({
           </div>
         ) : services.length === 0 ? (
           <div className="mt-10 bg-white border border-[#DDD9D0] p-8 text-sm text-[#57534E]">
-            No published services are currently listed. Sign in to the Admin Dashboard to publish
-            your advisory practices.
+            এখনো কোনো সেবা প্রকাশিত হয়নি। সেবা যোগ করতে অ্যাডমিন ড্যাশবোর্ডে সাইন ইন করুন।
           </div>
         ) : (
           <div className="divide-y divide-[#DDD9D0]">
@@ -200,7 +206,7 @@ export function ServicesPage({
                   {service.deliverables.length > 0 && (
                     <div>
                       <p className="text-xs font-semibold text-[#57534E] mb-2.5">
-                        Primary Deliverables
+                        প্রধান ডেলিভারেবলসমূহ
                       </p>
                       <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm text-[#57534E]">
                         {service.deliverables.map((item, idx) => (
@@ -226,10 +232,10 @@ export function ServicesPage({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <p className="text-xs font-medium tracking-wider text-[#57534E]">
-              Practitioner Education
+              দক্ষতা উন্নয়ন শিক্ষা
             </p>
             <h2 className="mt-2 font-serif text-3xl font-medium text-[#1A1A19]">
-              Selected Training Topics
+              নির্বাচিত প্রশিক্ষণ বিষয়সমূহ
             </h2>
           </div>
           <button
@@ -237,7 +243,7 @@ export function ServicesPage({
             onClick={() => onNavigate('training')}
             className="self-start sm:self-auto text-sm font-medium text-[#1B365D] hover:underline whitespace-nowrap cursor-pointer"
           >
-            View Complete Curriculum ({topics.length})
+            সম্পূর্ণ সিলেবাস দেখুন ({topics.length})
           </button>
         </div>
 
@@ -251,7 +257,7 @@ export function ServicesPage({
                 <p className="text-xs text-[#57534E]">
                   <span className="font-mono text-[#1B365D]">{topic.courseCode}</span>
                   <span aria-hidden="true" className="mx-1.5">·</span>
-                  <span>{topic.level}</span>
+                  <span>{LEVEL_LABELS[topic.level] || topic.level}</span>
                   <span aria-hidden="true" className="mx-1.5">·</span>
                   <span>{topic.duration}</span>
                 </p>
@@ -269,7 +275,7 @@ export function ServicesPage({
                   onClick={() => onNavigate('training')}
                   className="font-medium text-[#1B365D] hover:underline cursor-pointer"
                 >
-                  Syllabus
+                  সিলেবাস দেখুন
                 </button>
               </div>
             </div>

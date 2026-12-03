@@ -25,6 +25,13 @@ const LEVEL_OPTIONS: Array<'All' | TopicLevel> = [
   'Executive',
 ];
 
+const LEVEL_LABELS: Record<TopicLevel, string> = {
+  Foundational: 'প্রাথমিক',
+  Intermediate: 'মধ্যম',
+  Advanced: 'উন্নত',
+  Executive: 'নির্বাহী',
+};
+
 export function TrainingAndVerifyPage({
   topics,
   overview,
@@ -86,20 +93,20 @@ export function TrainingAndVerifyPage({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
           <div className="lg:col-span-7">
             <p className="text-xs font-medium tracking-wider text-[#57534E]">
-              Curriculum &amp; Technical Seminars
+              পাঠ্যক্রম ও কারিগরি সেমিনার
             </p>
             <h1 className="mt-2 font-serif text-4xl sm:text-5xl font-medium text-[#1A1A19] leading-tight">
-              Training Topics &amp; Syllabi
+              প্রশিক্ষণ কোর্স ও সিলেবাস
             </h1>
             <p className="mt-4 text-base text-[#57534E] leading-relaxed max-w-2xl">
-              Instructor-led seminars grounded in production systems architecture, relational data
-              reliability, defensive software security, and infrastructure automation. Every
-              completed track issues an officially indexed certificate.
+              বাস্তবভিত্তিক সিস্টেম আর্কিটেকচার, ডেটাবেস নির্ভরযোগ্যতা, সফটওয়্যার নিরাপত্তা এবং
+              অটোমেশন নিয়ে অভিজ্ঞ প্রশিক্ষকদের সরাসরি ক্লাস। প্রতিটি কোর্স সফলভাবে শেষ করলে
+              দেওয়া হয় অনলাইনে যাচাইযোগ্য অফিসিয়াল সার্টিফিকেট।
             </p>
           </div>
           <div className="lg:col-span-5 text-sm text-[#57534E] lg:text-right">
             <p className="font-mono text-xs tabular-nums">
-              {topics.length} Published Programs · Live Cohort &amp; Private Delivery
+              {topics.length}টি প্রকাশিত কোর্স · সরাসরি ব্যাচ ও প্রাইভেট প্রশিক্ষণ
             </p>
           </div>
         </div>
@@ -109,7 +116,7 @@ export function TrainingAndVerifyPage({
             {!bannerImageFailed ? (
               <img
                 src={SEMINAR_IMAGE_PATH}
-                alt="Classical seminar hall with oak desks and natural window lighting"
+                alt="রেনেশ কম্পিউটার সেমিনার ও প্রশিক্ষণ কক্ষ"
                 referrerPolicy="no-referrer"
                 onError={() => setBannerImageFailed(true)}
                 className="w-full h-full object-cover"
@@ -117,22 +124,22 @@ export function TrainingAndVerifyPage({
             ) : (
               <div className="w-full h-full flex items-center justify-center p-8 text-center">
                 <p className="font-serif italic text-[#57534E]">
-                  Renesh Computer — Technical Seminar Room
+                  রেনেশ কম্পিউটার — কারিগরি প্রশিক্ষণ কক্ষ
                 </p>
               </div>
             )}
           </div>
           <figcaption className="mt-2.5 text-xs font-serif italic text-[#57534E]">
-            Fig. 2 — Structured engineering cohorts conducted on-site and remotely.
+            চিত্র ২ — অফলাইন ও অনলাইন মাধ্যমে পরিচালিত সুশৃঙ্খল প্রশিক্ষণ ব্যাচ।
           </figcaption>
         </figure>
       </section>
 
       {/* Filter Toolbar */}
-      <section aria-label="Filter training topics" className="py-8 border-b border-[#DDD9D0] space-y-5">
+      <section aria-label="প্রশিক্ষণ কোর্স ফিল্টার" className="py-8 border-b border-[#DDD9D0] space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Interactive Category Filter Controls */}
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by category">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="ক্যাটাগরি অনুযায়ী দেখুন">
             {categories.map((category) => {
               const active = selectedCategory === category;
               return (
@@ -146,7 +153,7 @@ export function TrainingAndVerifyPage({
                       : 'bg-white text-[#1A1A19] border-[#DDD9D0] hover:border-[#1A1A19]'
                   }`}
                 >
-                  {category}
+                  {category === 'All' ? 'সবগুলো' : category}
                 </button>
               );
             })}
@@ -155,7 +162,7 @@ export function TrainingAndVerifyPage({
           <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
             <div className="sm:w-44">
               <label htmlFor="topic-level-filter" className="sr-only">
-                Filter by level
+                স্তর অনুযায়ী ফিল্টার করুন
               </label>
               <select
                 id="topic-level-filter"
@@ -165,7 +172,7 @@ export function TrainingAndVerifyPage({
               >
                 {LEVEL_OPTIONS.map((lvl) => (
                   <option key={lvl} value={lvl}>
-                    {lvl === 'All' ? 'All Levels' : lvl}
+                    {lvl === 'All' ? 'সকল স্তর' : LEVEL_LABELS[lvl]}
                   </option>
                 ))}
               </select>
@@ -173,14 +180,14 @@ export function TrainingAndVerifyPage({
 
             <div className="sm:w-64">
               <label htmlFor="topic-search" className="sr-only">
-                Search training topics
+                প্রশিক্ষণ কোর্স খুঁজুন
               </label>
               <input
                 id="topic-search"
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search title, code, or topic"
+                placeholder="কোর্সের নাম, কোড বা বিষয় খুঁজুন"
                 className="w-full min-h-[40px] px-3.5 py-1.5 text-sm bg-white border border-[#C5BFB3] text-[#1A1A19] placeholder:text-[#78716C] focus:border-[#1B365D] focus:outline-none"
               />
             </div>
@@ -209,7 +216,7 @@ export function TrainingAndVerifyPage({
         ) : filteredTopics.length === 0 ? (
           <div className="bg-white border border-[#DDD9D0] p-8 text-center">
             <p className="text-sm text-[#57534E]">
-              No training topics match your current filter criteria.
+              আপনার খোঁজা তথ্য অনুযায়ী কোনো প্রশিক্ষণ কোর্স পাওয়া যায়নি।
             </p>
             <button
               type="button"
@@ -220,7 +227,7 @@ export function TrainingAndVerifyPage({
               }}
               className="mt-4 px-4 py-2 text-xs font-medium border border-[#1B365D] text-[#1B365D] hover:bg-[#F1EFEA] cursor-pointer"
             >
-              Reset Filters
+              ফিল্টার রিসেট করুন
             </button>
           </div>
         ) : (
@@ -235,7 +242,7 @@ export function TrainingAndVerifyPage({
                         {topic.courseCode}
                       </p>
                       <p className="text-xs text-[#57534E]">
-                        {topic.category} · {topic.level}
+                        {topic.category} · {LEVEL_LABELS[topic.level] || topic.level}
                       </p>
                       <p className="text-xs text-[#57534E] tabular-nums">
                         {topic.duration} · {topic.format}
@@ -252,7 +259,7 @@ export function TrainingAndVerifyPage({
 
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
                         <p className="text-xs text-[#57534E]">
-                          Audience: <span className="text-[#1A1A19] font-medium">{topic.audience}</span>
+                          কাদের জন্য: <span className="text-[#1A1A19] font-medium">{topic.audience}</span>
                         </p>
                         <button
                           type="button"
@@ -261,15 +268,15 @@ export function TrainingAndVerifyPage({
                           className="min-h-[36px] text-xs font-semibold text-[#1B365D] hover:underline whitespace-nowrap cursor-pointer"
                         >
                           {isExpanded
-                            ? 'Hide Syllabus'
-                            : `View Syllabus (${topic.syllabus.length} Modules)`}
+                            ? 'সিলেবাস লুকান'
+                            : `সিলেবাস দেখুন (${topic.syllabus.length}টি মডিউল)`}
                         </button>
                       </div>
 
                       {isExpanded && (
                         <div className="mt-5 pt-5 border-t border-[#EBE7DF] bg-white border px-5 py-4">
                           <p className="text-xs font-semibold text-[#57534E] mb-3">
-                            Course Modules
+                            কোর্সের মডিউলসমূহ
                           </p>
                           <ol className="space-y-2 text-sm text-[#1A1A19]">
                             {topic.syllabus.map((moduleText, idx) => (

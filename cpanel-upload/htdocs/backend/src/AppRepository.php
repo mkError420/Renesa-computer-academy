@@ -29,14 +29,14 @@ final class AppRepository
         $row = $stmt->fetch();
         if (!$row) {
             return [
-                'practiceName' => 'Renesh Computer',
-                'tagline' => 'Systems Architecture, Security Engineering & Technical Education',
-                'heroHeading' => 'Disciplined engineering advisory and accredited technical training.',
-                'heroSummary' => 'We partner with engineering leadership to strengthen software architecture, harden relational data systems, and deliver rigorous practitioner training backed by verifiable credentials.',
+                'practiceName' => 'রেনেশ কম্পিউটার',
+                'tagline' => 'সিস্টেম আর্কিটেকচার, সফটওয়্যার নিরাপত্তা ও কারিগরি কম্পিউটার প্রশিক্ষণ',
+                'heroHeading' => 'নির্ভরযোগ্য কারিগরি পরামর্শ এবং মানসম্মত কম্পিউটার প্রশিক্ষণ।',
+                'heroSummary' => 'আমরা বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ দিয়ে থাকি—যার প্রতিটি কোর্স শেষে থাকে অনলাইনে যাচাইযোগ্য সার্টিফিকেট।',
                 'contactEmail' => 'inquiries@renesacomputer.example',
-                'officeLocation' => 'Boston & Remote Worldwide',
-                'officeHours' => 'Monday – Friday, 09:00 – 17:30 EST',
-                'issuingAuthority' => 'Renesh Computer',
+                'officeLocation' => 'ঢাকা, বাংলাদেশ ও অনলাইন',
+                'officeHours' => 'শনিবার – বৃহস্পতিবার, সকাল ০৯:০০ – সন্ধ্যা ০৬:০০',
+                'issuingAuthority' => 'রেনেশ কম্পিউটার',
                 'updatedAt' => gmdate('c'),
             ];
         }

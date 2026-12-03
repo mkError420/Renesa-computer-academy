@@ -7,7 +7,7 @@ import type { Request, Response, NextFunction } from 'express';
 
 const SCRYPT_KEYLEN = 64;
 const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 };
-const SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 hours
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
 /**
  * In-memory ephemeral signing secret fallback when SESSION_SECRET is not provided.

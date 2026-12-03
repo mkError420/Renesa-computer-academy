@@ -18,14 +18,21 @@ interface TopicsManagerProps {
 
 const LEVELS: TopicLevel[] = ['Foundational', 'Intermediate', 'Advanced', 'Executive'];
 
+const LEVEL_LABELS: Record<TopicLevel, string> = {
+  Foundational: 'প্রাথমিক',
+  Intermediate: 'মধ্যম',
+  Advanced: 'উন্নত',
+  Executive: 'নির্বাহী',
+};
+
 const EMPTY_FORM = {
   courseCode: '',
   title: '',
-  category: 'Architecture',
+  category: 'আর্কিটেকচার',
   level: 'Intermediate' as TopicLevel,
-  duration: '2 Days (14 Hours)',
-  format: 'Live Seminar & Labs',
-  audience: 'Backend & Full-Stack Engineers',
+  duration: '২ দিন (১৪ ঘণ্টা)',
+  format: 'লাইভ সেমিনার ও ল্যাব',
+  audience: 'ব্যাকএন্ড ও ফুল-স্ট্যাক ডেভেলপার',
   summary: '',
   syllabusText: '',
   isPublished: true,
@@ -74,7 +81,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
       .filter(Boolean);
 
     if (syllabus.length === 0) {
-      setFeedback({ type: 'error', text: 'Enter at least one syllabus module (one per line).' });
+      setFeedback({ type: 'error', text: 'কমপক্ষে একটি সিলেবাস মডিউল লিখুন (প্রতি লাইনে একটি)।' });
       return;
     }
 
@@ -95,10 +102,10 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
 
       if (editingId === null) {
         await createAdminTopic(token, payload);
-        setFeedback({ type: 'success', text: 'Training topic created.' });
+        setFeedback({ type: 'success', text: 'নতুন প্রশিক্ষণ কোর্স তৈরি হয়েছে।' });
       } else {
         await updateAdminTopic(token, editingId, payload);
-        setFeedback({ type: 'success', text: 'Training topic updated.' });
+        setFeedback({ type: 'success', text: 'প্রশিক্ষণ কোর্স হালনাগাদ হয়েছে।' });
       }
 
       setShowForm(false);
@@ -107,7 +114,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err instanceof ApiError ? err.message : 'Unable to save training topic.',
+        text: err instanceof ApiError ? err.message : 'প্রশিক্ষণ কোর্স সংরক্ষণ করা যায়নি।',
       });
     } finally {
       setSaving(false);
@@ -119,12 +126,12 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
     try {
       await deleteAdminTopic(token, id);
       setConfirmDeleteId(null);
-      setFeedback({ type: 'success', text: 'Training topic deleted.' });
+      setFeedback({ type: 'success', text: 'প্রশিক্ষণ কোর্স মুছে ফেলা হয়েছে।' });
       await onRefresh();
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err instanceof ApiError ? err.message : 'Unable to delete training topic.',
+        text: err instanceof ApiError ? err.message : 'প্রশিক্ষণ কোর্স মুছে ফেলা যায়নি।',
       });
     }
   }
@@ -133,9 +140,9 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#DDD9D0]">
         <div>
-          <h2 className="font-serif text-2xl font-medium text-[#1A1A19]">Training Topics</h2>
+          <h2 className="font-serif text-2xl font-medium text-[#1A1A19]">প্রশিক্ষণ কোর্সসমূহ</h2>
           <p className="mt-1 text-xs text-[#57534E]">
-            Maintain training programs, target levels, and course module syllabi.
+            প্রশিক্ষণ প্রোগ্রাম, স্তর এবং কোর্স মডিউলের সিলেবাস পরিচালনা করুন।
           </p>
         </div>
         <button
@@ -143,7 +150,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
           onClick={openCreate}
           className="min-h-[40px] px-4 py-2 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] whitespace-nowrap cursor-pointer"
         >
-          Add Training Topic
+          নতুন কোর্স যোগ করুন
         </button>
       </div>
 
@@ -164,20 +171,20 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
         <form onSubmit={handleSubmit} className="bg-white border border-[#DDD9D0] p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-[#EBE7DF] pb-3">
             <h3 className="font-serif text-lg font-medium text-[#1A1A19]">
-              {editingId === null ? 'New Training Topic' : 'Edit Training Topic'}
+              {editingId === null ? 'নতুন প্রশিক্ষণ কোর্স' : 'প্রশিক্ষণ কোর্স সম্পাদনা'}
             </h3>
             <button
               type="button"
               onClick={() => setShowForm(false)}
               className="text-xs font-medium text-[#57534E] hover:text-[#1A1A19] cursor-pointer"
             >
-              Cancel
+              বাতিল
             </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Course Code</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">কোর্স কোড</label>
               <input
                 type="text"
                 required
@@ -189,7 +196,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Level</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">স্তর</label>
               <select
                 value={form.level}
                 onChange={(e) => setForm({ ...form, level: e.target.value as TopicLevel })}
@@ -197,14 +204,14 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
               >
                 {LEVELS.map((lvl) => (
                   <option key={lvl} value={lvl}>
-                    {lvl}
+                    {LEVEL_LABELS[lvl]}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-[#1A1A19]">Program Title</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">কোর্সের শিরোনাম</label>
               <input
                 type="text"
                 required
@@ -215,7 +222,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Category</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">ক্যাটাগরি</label>
               <input
                 type="text"
                 required
@@ -226,7 +233,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Duration</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">সময়কাল</label>
               <input
                 type="text"
                 required
@@ -237,7 +244,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Delivery Format</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">প্রশিক্ষণের ধরন</label>
               <input
                 type="text"
                 required
@@ -248,7 +255,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Target Audience</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">কাদের জন্য</label>
               <input
                 type="text"
                 required
@@ -259,7 +266,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-[#1A1A19]">Summary</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">সংক্ষিপ্ত বিবরণ</label>
               <textarea
                 required
                 rows={3}
@@ -271,14 +278,14 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
 
             <div className="md:col-span-2">
               <label className="block text-xs font-semibold text-[#1A1A19]">
-                Syllabus Modules (one per line)
+                সিলেবাস মডিউল (প্রতি লাইনে একটি)
               </label>
               <textarea
                 required
                 rows={4}
                 value={form.syllabusText}
                 onChange={(e) => setForm({ ...form, syllabusText: e.target.value })}
-                placeholder="Module 1: Foundations&#10;Module 2: Practical Implementation"
+                placeholder="মডিউল ১: মূল ধারণা&#10;মডিউল ২: ব্যবহারিক অনুশীলন"
                 className="mt-1 w-full px-3 py-2 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
               />
             </div>
@@ -292,7 +299,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
                 className="h-4 w-4 accent-[#1B365D]"
               />
               <label htmlFor="topic-published" className="text-sm text-[#1A1A19]">
-                Published on public Training Curriculum page
+                পাবলিক প্রশিক্ষণ পাতায় প্রকাশ করুন
               </label>
             </div>
           </div>
@@ -303,14 +310,14 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
               disabled={saving}
               className="min-h-[40px] px-5 py-2 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] disabled:opacity-60 cursor-pointer"
             >
-              {saving ? 'Saving...' : editingId === null ? 'Save Topic' : 'Update Topic'}
+              {saving ? 'সংরক্ষণ হচ্ছে...' : editingId === null ? 'কোর্স সংরক্ষণ করুন' : 'কোর্স আপডেট করুন'}
             </button>
             <button
               type="button"
               onClick={() => setShowForm(false)}
               className="min-h-[40px] px-4 py-2 text-xs font-medium border border-[#C5BFB3] bg-white text-[#1A1A19] cursor-pointer"
             >
-              Cancel
+              বাতিল
             </button>
           </div>
         </form>
@@ -320,19 +327,19 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-[#DDD9D0] bg-[#F1EFEA] text-xs font-semibold text-[#57534E]">
-              <th className="py-3 px-4">Code</th>
-              <th className="py-3 px-4">Program</th>
-              <th className="py-3 px-4">Level</th>
-              <th className="py-3 px-4">Duration</th>
-              <th className="py-3 px-4">Visibility</th>
-              <th className="py-3 px-4 text-right">Actions</th>
+              <th className="py-3 px-4">কোড</th>
+              <th className="py-3 px-4">প্রোগ্রাম</th>
+              <th className="py-3 px-4">স্তর</th>
+              <th className="py-3 px-4">সময়কাল</th>
+              <th className="py-3 px-4">অবস্থা</th>
+              <th className="py-3 px-4 text-right">অ্যাকশন</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EBE7DF] text-sm">
             {topics.length === 0 ? (
               <tr>
                 <td colSpan={6} className="py-8 px-4 text-center text-sm text-[#57534E]">
-                  No training topics recorded yet.
+                  এখনো কোনো প্রশিক্ষণ কোর্স যোগ করা হয়নি।
                 </td>
               </tr>
             ) : (
@@ -344,18 +351,18 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
                   <td className="py-3.5 px-4">
                     <p className="font-medium text-[#1A1A19]">{topic.title}</p>
                     <p className="text-xs text-[#57534E]">
-                      {topic.category} · {topic.syllabus.length} Modules
+                      {topic.category} · {topic.syllabus.length}টি মডিউল
                     </p>
                   </td>
                   <td className="py-3.5 px-4 text-xs text-[#57534E] whitespace-nowrap">
-                    {topic.level}
+                    {LEVEL_LABELS[topic.level] || topic.level}
                   </td>
                   <td className="py-3.5 px-4 text-xs text-[#57534E] whitespace-nowrap tabular-nums">
                     {topic.duration}
                   </td>
                   <td className="py-3.5 px-4 text-xs font-medium whitespace-nowrap">
                     <span className={topic.isPublished ? 'text-[#14532D]' : 'text-[#92400E]'}>
-                      {topic.isPublished ? 'Published' : 'Draft'}
+                      {topic.isPublished ? 'প্রকাশিত' : 'খসড়া'}
                     </span>
                   </td>
                   <td className="py-3.5 px-4 text-right whitespace-nowrap text-xs space-x-3">
@@ -364,7 +371,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
                       onClick={() => openEdit(topic)}
                       className="text-[#1B365D] font-medium hover:underline cursor-pointer"
                     >
-                      Edit
+                      সম্পাদনা
                     </button>
                     {confirmDeleteId === topic.id ? (
                       <>
@@ -373,14 +380,14 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
                           onClick={() => void handleDelete(topic.id)}
                           className="text-[#881337] font-semibold hover:underline cursor-pointer"
                         >
-                          Confirm Delete
+                          নিশ্চিত করুন
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
                           className="text-[#57534E] hover:underline cursor-pointer"
                         >
-                          Cancel
+                          বাতিল
                         </button>
                       </>
                     ) : (
@@ -389,7 +396,7 @@ export function TopicsManager({ token, topics, onRefresh }: TopicsManagerProps) 
                         onClick={() => setConfirmDeleteId(topic.id)}
                         className="text-[#881337] hover:underline cursor-pointer"
                       >
-                        Delete
+                        মুছুন
                       </button>
                     )}
                   </td>

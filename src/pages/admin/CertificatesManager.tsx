@@ -44,8 +44,8 @@ export function CertificatesManager({
     issueDate: today,
     expiryDate: '',
     status: 'valid' as CertificateStatus,
-    instructorName: 'Dr. Arthur Alden',
-    issuingAuthority: defaultAuthority || 'Renesh Computer',
+    instructorName: 'মোঃ রাকিবুল ইসলাম',
+    issuingAuthority: defaultAuthority || 'রেনেশ কম্পিউটার',
     notes: '',
   });
 
@@ -75,8 +75,8 @@ export function CertificatesManager({
       issueDate: today,
       expiryDate: '',
       status: 'valid',
-      instructorName: 'Dr. Arthur Alden',
-      issuingAuthority: defaultAuthority || 'Renesh Computer',
+      instructorName: 'মোঃ রাকিবুল ইসলাম',
+      issuingAuthority: defaultAuthority || 'রেনেশ কম্পিউটার',
       notes: '',
     });
     setFeedback(null);
@@ -132,10 +132,10 @@ export function CertificatesManager({
 
       if (editingId === null) {
         await createAdminCertificate(token, payload);
-        setFeedback({ type: 'success', text: `Certificate ${payload.certificateCode} issued.` });
+        setFeedback({ type: 'success', text: `সার্টিফিকেট ${payload.certificateCode} ইস্যু করা হয়েছে।` });
       } else {
         await updateAdminCertificate(token, editingId, payload);
-        setFeedback({ type: 'success', text: `Certificate ${payload.certificateCode} updated.` });
+        setFeedback({ type: 'success', text: `সার্টিফিকেট ${payload.certificateCode} হালনাগাদ করা হয়েছে।` });
       }
 
       setShowForm(false);
@@ -144,7 +144,7 @@ export function CertificatesManager({
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err instanceof ApiError ? err.message : 'Unable to save certificate.',
+        text: err instanceof ApiError ? err.message : 'সার্টিফিকেট সংরক্ষণ করা যায়নি।',
       });
     } finally {
       setSaving(false);
@@ -170,13 +170,13 @@ export function CertificatesManager({
       });
       setFeedback({
         type: 'success',
-        text: `Certificate ${cert.certificateCode} marked as ${nextStatus}.`,
+        text: `সার্টিফিকেট ${cert.certificateCode}-এর অবস্থা "${nextStatus === 'valid' ? 'বৈধ' : 'বাতিল'}" করা হয়েছে।`,
       });
       await onRefresh();
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err instanceof ApiError ? err.message : 'Unable to update certificate status.',
+        text: err instanceof ApiError ? err.message : 'সার্টিফিকেটের অবস্থা পরিবর্তন করা যায়নি।',
       });
     }
   }
@@ -186,12 +186,12 @@ export function CertificatesManager({
     try {
       await deleteAdminCertificate(token, id);
       setConfirmDeleteId(null);
-      setFeedback({ type: 'success', text: 'Certificate removed from registry.' });
+      setFeedback({ type: 'success', text: 'সার্টিফিকেট রেজিস্ট্রি থেকে মুছে ফেলা হয়েছে।' });
       await onRefresh();
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err instanceof ApiError ? err.message : 'Unable to delete certificate.',
+        text: err instanceof ApiError ? err.message : 'সার্টিফিকেট মুছে ফেলা যায়নি।',
       });
     }
   }
@@ -202,13 +202,19 @@ export function CertificatesManager({
     return 'text-[#881337]';
   }
 
+  function statusLabel(status: CertificateStatus): string {
+    if (status === 'valid') return 'বৈধ';
+    if (status === 'expired') return 'মেয়াদোত্তীর্ণ';
+    return 'বাতিল';
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#DDD9D0]">
         <div>
-          <h2 className="font-serif text-2xl font-medium text-[#1A1A19]">Certificate Registry</h2>
+          <h2 className="font-serif text-2xl font-medium text-[#1A1A19]">সার্টিফিকেট রেজিস্ট্রি</h2>
           <p className="mt-1 text-xs text-[#57534E]">
-            Issue new completion credentials, update validity dates, or revoke active records.
+            নতুন সার্টিফিকেট ইস্যু করুন, মেয়াদ হালনাগাদ করুন অথবা সক্রিয় সার্টিফিকেট বাতিল করুন।
           </p>
         </div>
         <button
@@ -216,7 +222,7 @@ export function CertificatesManager({
           onClick={openCreate}
           className="min-h-[40px] px-4 py-2 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] whitespace-nowrap cursor-pointer"
         >
-          Issue Certificate
+          নতুন সার্টিফিকেট ইস্যু করুন
         </button>
       </div>
 
@@ -237,21 +243,21 @@ export function CertificatesManager({
         <form onSubmit={handleSubmit} className="bg-white border border-[#DDD9D0] p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-[#EBE7DF] pb-3">
             <h3 className="font-serif text-lg font-medium text-[#1A1A19]">
-              {editingId === null ? 'Issue New Certificate' : 'Edit Certificate Record'}
+              {editingId === null ? 'নতুন সার্টিফিকেট ইস্যু করুন' : 'সার্টিফিকেটের তথ্য সম্পাদনা'}
             </h3>
             <button
               type="button"
               onClick={() => setShowForm(false)}
               className="text-xs font-medium text-[#57534E] hover:text-[#1A1A19] cursor-pointer"
             >
-              Cancel
+              বাতিল
             </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-[#1A1A19]">
-                Certificate ID Number
+                সার্টিফিকেট আইডি নম্বর
               </label>
               <input
                 type="text"
@@ -264,20 +270,20 @@ export function CertificatesManager({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Status</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">অবস্থা</label>
               <select
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value as CertificateStatus })}
                 className="mt-1 w-full min-h-[40px] px-3 py-1.5 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
               >
-                <option value="valid">Valid</option>
-                <option value="expired">Expired</option>
-                <option value="revoked">Revoked</option>
+                <option value="valid">বৈধ</option>
+                <option value="expired">মেয়াদোত্তীর্ণ</option>
+                <option value="revoked">বাতিল</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Recipient Name</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">প্রশিক্ষণার্থীর নাম</label>
               <input
                 type="text"
                 required
@@ -289,7 +295,7 @@ export function CertificatesManager({
 
             <div>
               <label className="block text-xs font-semibold text-[#1A1A19]">
-                Recipient Email (Private Admin Record)
+                প্রশিক্ষণার্থীর ইমেইল (গোপন রেকর্ড)
               </label>
               <input
                 type="email"
@@ -302,14 +308,14 @@ export function CertificatesManager({
 
             <div>
               <label className="block text-xs font-semibold text-[#1A1A19]">
-                Linked Training Topic (Optional)
+                সংশ্লিষ্ট প্রশিক্ষণ কোর্স (ঐচ্ছিক)
               </label>
               <select
                 value={form.topicId}
                 onChange={(e) => handleTopicChange(e.target.value)}
                 className="mt-1 w-full min-h-[40px] px-3 py-1.5 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
               >
-                <option value="">Custom / Unlinked Program</option>
+                <option value="">কাস্টম / আলাদা প্রোগ্রাম</option>
                 {topics.map((topic) => (
                   <option key={topic.id} value={topic.id}>
                     {topic.courseCode} — {topic.title}
@@ -319,7 +325,7 @@ export function CertificatesManager({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Program Title</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">প্রোগ্রামের নাম</label>
               <input
                 type="text"
                 required
@@ -330,7 +336,7 @@ export function CertificatesManager({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Issue Date</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">ইস্যুর তারিখ</label>
               <input
                 type="date"
                 required
@@ -342,7 +348,7 @@ export function CertificatesManager({
 
             <div>
               <label className="block text-xs font-semibold text-[#1A1A19]">
-                Expiry Date (Leave blank if non-expiring)
+                মেয়াদ শেষের তারিখ (আজীবন মেয়াদের জন্য ফাঁকা রাখুন)
               </label>
               <input
                 type="date"
@@ -353,7 +359,7 @@ export function CertificatesManager({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1A1A19]">Lead Instructor</label>
+              <label className="block text-xs font-semibold text-[#1A1A19]">প্রধান প্রশিক্ষক</label>
               <input
                 type="text"
                 required
@@ -365,7 +371,7 @@ export function CertificatesManager({
 
             <div>
               <label className="block text-xs font-semibold text-[#1A1A19]">
-                Issuing Authority
+                প্রদানকারী কর্তৃপক্ষ
               </label>
               <input
                 type="text"
@@ -378,7 +384,7 @@ export function CertificatesManager({
 
             <div className="md:col-span-2">
               <label className="block text-xs font-semibold text-[#1A1A19]">
-                Internal Notes (Private)
+                অভ্যন্তরীণ নোট (গোপন)
               </label>
               <textarea
                 rows={2}
@@ -395,14 +401,14 @@ export function CertificatesManager({
               disabled={saving}
               className="min-h-[40px] px-5 py-2 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] disabled:opacity-60 cursor-pointer"
             >
-              {saving ? 'Saving...' : editingId === null ? 'Issue Certificate' : 'Update Certificate'}
+              {saving ? 'সংরক্ষণ হচ্ছে...' : editingId === null ? 'সার্টিফিকেট ইস্যু করুন' : 'সার্টিফিকেট আপডেট করুন'}
             </button>
             <button
               type="button"
               onClick={() => setShowForm(false)}
               className="min-h-[40px] px-4 py-2 text-xs font-medium border border-[#C5BFB3] bg-white text-[#1A1A19] cursor-pointer"
             >
-              Cancel
+              বাতিল
             </button>
           </div>
         </form>
@@ -416,13 +422,13 @@ export function CertificatesManager({
               key={status}
               type="button"
               onClick={() => setStatusFilter(status)}
-              className={`min-h-[36px] px-3 py-1 text-xs font-medium border capitalize cursor-pointer ${
+              className={`min-h-[36px] px-3 py-1 text-xs font-medium border cursor-pointer ${
                 statusFilter === status
                   ? 'bg-[#1B365D] text-white border-[#1B365D]'
                   : 'bg-white text-[#1A1A19] border-[#DDD9D0] hover:border-[#1A1A19]'
               }`}
             >
-              {status === 'all' ? 'All Records' : status}
+              {status === 'all' ? 'সবগুলো' : statusLabel(status)}
             </button>
           ))}
         </div>
@@ -431,7 +437,7 @@ export function CertificatesManager({
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search ID, recipient, or program"
+          placeholder="আইডি, নাম বা কোর্স দিয়ে খুঁজুন"
           className="min-h-[36px] sm:w-72 px-3 py-1 text-sm bg-white border border-[#C5BFB3] focus:border-[#1B365D] focus:outline-none"
         />
       </div>
@@ -440,18 +446,18 @@ export function CertificatesManager({
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-[#DDD9D0] bg-[#F1EFEA] text-xs font-semibold text-[#57534E]">
-              <th className="py-3 px-4">Certificate ID</th>
-              <th className="py-3 px-4">Recipient &amp; Program</th>
-              <th className="py-3 px-4">Issued / Expires</th>
-              <th className="py-3 px-4">Status</th>
-              <th className="py-3 px-4 text-right">Actions</th>
+              <th className="py-3 px-4">সার্টিফিকেট আইডি</th>
+              <th className="py-3 px-4">প্রশিক্ষণার্থী ও কোর্স</th>
+              <th className="py-3 px-4">ইস্যু / মেয়াদ</th>
+              <th className="py-3 px-4">অবস্থা</th>
+              <th className="py-3 px-4 text-right">অ্যাকশন</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EBE7DF] text-sm">
             {filtered.length === 0 ? (
               <tr>
                 <td colSpan={5} className="py-8 px-4 text-center text-sm text-[#57534E]">
-                  No certificates match this filter.
+                  এই ফিল্টার অনুযায়ী কোনো সার্টিফিকেট পাওয়া যায়নি।
                 </td>
               </tr>
             ) : (
@@ -466,10 +472,10 @@ export function CertificatesManager({
                   </td>
                   <td className="py-3.5 px-4 font-mono text-xs text-[#57534E] whitespace-nowrap tabular-nums">
                     <div>{cert.issueDate}</div>
-                    <div>{cert.expiryDate ? `Exp: ${cert.expiryDate}` : 'No Expiry'}</div>
+                    <div>{cert.expiryDate ? `মেয়াদ: ${cert.expiryDate}` : 'আজীবন মেয়াদ'}</div>
                   </td>
-                  <td className="py-3.5 px-4 text-xs font-semibold capitalize whitespace-nowrap">
-                    <span className={statusClass(cert.status)}>{cert.status}</span>
+                  <td className="py-3.5 px-4 text-xs font-semibold whitespace-nowrap">
+                    <span className={statusClass(cert.status)}>{statusLabel(cert.status)}</span>
                   </td>
                   <td className="py-3.5 px-4 text-right whitespace-nowrap text-xs space-x-3">
                     <button
@@ -477,14 +483,14 @@ export function CertificatesManager({
                       onClick={() => openEdit(cert)}
                       className="text-[#1B365D] font-medium hover:underline cursor-pointer"
                     >
-                      Edit
+                      সম্পাদনা
                     </button>
                     <button
                       type="button"
                       onClick={() => void toggleStatus(cert)}
                       className="text-[#92400E] hover:underline cursor-pointer"
                     >
-                      {cert.status === 'revoked' ? 'Reinstate' : 'Revoke'}
+                      {cert.status === 'revoked' ? 'পুনরায় সক্রিয়' : 'বাতিল করুন'}
                     </button>
                     {confirmDeleteId === cert.id ? (
                       <>
@@ -493,14 +499,14 @@ export function CertificatesManager({
                           onClick={() => void handleDelete(cert.id)}
                           className="text-[#881337] font-semibold hover:underline cursor-pointer"
                         >
-                          Confirm
+                          নিশ্চিত করুন
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
                           className="text-[#57534E] hover:underline cursor-pointer"
                         >
-                          Cancel
+                          বাতিল
                         </button>
                       </>
                     ) : (
@@ -509,7 +515,7 @@ export function CertificatesManager({
                         onClick={() => setConfirmDeleteId(cert.id)}
                         className="text-[#881337] hover:underline cursor-pointer"
                       >
-                        Delete
+                        মুছুন
                       </button>
                     )}
                   </td>

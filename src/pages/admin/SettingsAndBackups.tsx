@@ -51,12 +51,12 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
     setSaving(true);
     try {
       await updateAdminSettings(token, form);
-      setFeedback({ type: 'success', text: 'Site settings saved and published.' });
+      setFeedback({ type: 'success', text: 'সাইট সেটিংস সংরক্ষণ ও প্রকাশ করা হয়েছে।' });
       await onRefresh();
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err instanceof ApiError ? err.message : 'Unable to update settings.',
+        text: err instanceof ApiError ? err.message : 'সেটিংস হালনাগাদ করা যায়নি।',
       });
     } finally {
       setSaving(false);
@@ -66,9 +66,9 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
   return (
     <div className="space-y-6">
       <div className="pb-5 border-b border-[#DDD9D0]">
-        <h2 className="font-serif text-2xl font-medium text-[#1A1A19]">Site Settings</h2>
+        <h2 className="font-serif text-2xl font-medium text-[#1A1A19]">সাইট সেটিংস</h2>
         <p className="mt-1 text-xs text-[#57534E]">
-          Update practice identity, homepage copy, contact details, and certificate issuing authority.
+          প্রতিষ্ঠানের নাম, হোমপেজের লেখা, যোগাযোগের তথ্য এবং সার্টিফিকেট প্রদানকারী কর্তৃপক্ষ হালনাগাদ করুন।
         </p>
       </div>
 
@@ -88,7 +88,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
       <form onSubmit={handleSubmit} className="bg-white border border-[#DDD9D0] p-6 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-[#1A1A19]">Practice Name</label>
+            <label className="block text-xs font-semibold text-[#1A1A19]">প্রতিষ্ঠানের নাম</label>
             <input
               type="text"
               required
@@ -100,7 +100,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
 
           <div>
             <label className="block text-xs font-semibold text-[#1A1A19]">
-              Default Issuing Authority
+              সনদ প্রদানকারী কর্তৃপক্ষ
             </label>
             <input
               type="text"
@@ -112,7 +112,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-[#1A1A19]">Tagline</label>
+            <label className="block text-xs font-semibold text-[#1A1A19]">ট্যাগলাইন</label>
             <input
               type="text"
               required
@@ -123,7 +123,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-[#1A1A19]">Homepage Headline</label>
+            <label className="block text-xs font-semibold text-[#1A1A19]">হোমপেজের প্রধান শিরোনাম</label>
             <input
               type="text"
               required
@@ -134,7 +134,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-[#1A1A19]">Homepage Summary</label>
+            <label className="block text-xs font-semibold text-[#1A1A19]">হোমপেজের পরিচিতি</label>
             <textarea
               required
               rows={3}
@@ -145,7 +145,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#1A1A19]">Contact Email</label>
+            <label className="block text-xs font-semibold text-[#1A1A19]">যোগাযোগের ইমেইল</label>
             <input
               type="email"
               required
@@ -156,7 +156,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#1A1A19]">Office Location</label>
+            <label className="block text-xs font-semibold text-[#1A1A19]">অফিসের ঠিকানা</label>
             <input
               type="text"
               required
@@ -167,7 +167,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-[#1A1A19]">Office Hours</label>
+            <label className="block text-xs font-semibold text-[#1A1A19]">অফিস সময়সূচি</label>
             <input
               type="text"
               required
@@ -184,7 +184,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
             disabled={saving}
             className="min-h-[40px] px-5 py-2 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] disabled:opacity-60 cursor-pointer"
           >
-            {saving ? 'Saving...' : 'Save Settings'}
+            {saving ? 'সংরক্ষণ হচ্ছে...' : 'সেটিংস সংরক্ষণ করুন'}
           </button>
         </div>
       </form>
@@ -210,13 +210,13 @@ export function BackupsManager({ token, backups, onRefresh }: BackupsManagerProp
       const created = await createAdminBackup(token);
       setFeedback({
         type: 'success',
-        text: `Backup snapshot ${created.filename} saved (${(created.sizeBytes / 1024).toFixed(1)} KB).`,
+        text: `ব্যাকআপ ${created.filename} সংরক্ষিত হয়েছে (${(created.sizeBytes / 1024).toFixed(1)} KB)।`,
       });
       await onRefresh();
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err instanceof ApiError ? err.message : 'Unable to create backup snapshot.',
+        text: err instanceof ApiError ? err.message : 'ব্যাকআপ তৈরি করা যায়নি।',
       });
     } finally {
       setCreating(false);
@@ -231,7 +231,7 @@ export function BackupsManager({ token, backups, onRefresh }: BackupsManagerProp
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err instanceof ApiError ? err.message : 'Unable to download backup.',
+        text: err instanceof ApiError ? err.message : 'ব্যাকআপ ডাউনলোড করা যায়নি।',
       });
     } finally {
       setDownloadingFile(null);
@@ -242,10 +242,9 @@ export function BackupsManager({ token, backups, onRefresh }: BackupsManagerProp
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#DDD9D0]">
         <div>
-          <h2 className="font-serif text-2xl font-medium text-[#1A1A19]">Backups &amp; Exports</h2>
+          <h2 className="font-serif text-2xl font-medium text-[#1A1A19]">ব্যাকআপ ও এক্সপোর্ট</h2>
           <p className="mt-1 text-xs text-[#57534E]">
-            Create verified point-in-time snapshots of services, training topics, certificates, and
-            site settings.
+            সেবা, প্রশিক্ষণ কোর্স, সার্টিফিকেট এবং সাইট সেটিংসের নিরাপদ ব্যাকআপ স্ন্যাপশট তৈরি করুন।
           </p>
         </div>
         <button
@@ -254,7 +253,7 @@ export function BackupsManager({ token, backups, onRefresh }: BackupsManagerProp
           onClick={() => void handleCreateBackup()}
           className="min-h-[40px] px-4 py-2 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] disabled:opacity-60 whitespace-nowrap cursor-pointer"
         >
-          {creating ? 'Creating Snapshot...' : 'Create Backup Snapshot'}
+          {creating ? 'ব্যাকআপ তৈরি হচ্ছে...' : 'নতুন ব্যাকআপ তৈরি করুন'}
         </button>
       </div>
 
@@ -275,19 +274,18 @@ export function BackupsManager({ token, backups, onRefresh }: BackupsManagerProp
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-[#DDD9D0] bg-[#F1EFEA] text-xs font-semibold text-[#57534E]">
-              <th className="py-3 px-4">Snapshot File</th>
-              <th className="py-3 px-4">Created</th>
-              <th className="py-3 px-4">Records</th>
-              <th className="py-3 px-4 text-right">Size</th>
-              <th className="py-3 px-4 text-right">Action</th>
+              <th className="py-3 px-4">ব্যাকআপ ফাইল</th>
+              <th className="py-3 px-4">তৈরির সময়</th>
+              <th className="py-3 px-4">তথ্য সংখ্যা</th>
+              <th className="py-3 px-4 text-right">আকার</th>
+              <th className="py-3 px-4 text-right">অ্যাকশন</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EBE7DF] text-sm">
             {backups.length === 0 ? (
               <tr>
                 <td colSpan={5} className="py-8 px-4 text-center text-sm text-[#57534E]">
-                  No snapshots created yet. Select &ldquo;Create Backup Snapshot&rdquo; to generate an
-                  exportable archive.
+                  এখনো কোনো ব্যাকআপ তৈরি করা হয়নি। এক্সপোর্টযোগ্য ফাইল তৈরি করতে &ldquo;নতুন ব্যাকআপ তৈরি করুন&rdquo; বাটনে ক্লিক করুন।
                 </td>
               </tr>
             ) : (
@@ -297,11 +295,11 @@ export function BackupsManager({ token, backups, onRefresh }: BackupsManagerProp
                     {backup.filename}
                   </td>
                   <td className="py-3.5 px-4 font-mono text-xs text-[#57534E] whitespace-nowrap tabular-nums">
-                    {new Date(backup.createdAt).toLocaleString()}
+                    {new Date(backup.createdAt).toLocaleString('bn-BD')}
                   </td>
                   <td className="py-3.5 px-4 text-xs text-[#57534E] whitespace-nowrap tabular-nums">
-                    {backup.serviceCount} Services · {backup.topicCount} Topics ·{' '}
-                    {backup.certificateCount} Certificates
+                    {backup.serviceCount} সেবা · {backup.topicCount} কোর্স ·{' '}
+                    {backup.certificateCount} সার্টিফিকেট
                   </td>
                   <td className="py-3.5 px-4 font-mono text-xs text-[#57534E] text-right whitespace-nowrap tabular-nums">
                     {(backup.sizeBytes / 1024).toFixed(1)} KB
@@ -313,7 +311,7 @@ export function BackupsManager({ token, backups, onRefresh }: BackupsManagerProp
                       onClick={() => void handleDownload(backup.filename)}
                       className="text-xs font-medium text-[#1B365D] hover:underline disabled:opacity-60 cursor-pointer"
                     >
-                      {downloadingFile === backup.filename ? 'Downloading...' : 'Download JSON'}
+                      {downloadingFile === backup.filename ? 'ডাউনলোড হচ্ছে...' : 'JSON ডাউনলোড'}
                     </button>
                   </td>
                 </tr>

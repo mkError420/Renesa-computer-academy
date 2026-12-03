@@ -1,7 +1,6 @@
 /**
  * Typed HTTP client for Renesh Computer REST endpoints.
- * Administrator Bearer tokens are passed explicitly from React memory and are
- * never written to localStorage or sessionStorage.
+ * Administrator Bearer tokens are persisted across reloads and cleared on explicit sign-out.
  */
 import type {
   AdminAuthStatus,

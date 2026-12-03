@@ -34,7 +34,7 @@ export function AdminAuthGate({ authStatus, onAuthenticated }: AdminAuthGateProp
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError('Unable to reach authentication service.');
+        setError('লগইন সেবার সাথে সংযোগ করা যাচ্ছে না।');
       }
     } finally {
       setSubmitting(false);
@@ -45,15 +45,15 @@ export function AdminAuthGate({ authStatus, onAuthenticated }: AdminAuthGateProp
     <main className="max-w-lg mx-auto px-5 sm:px-8 py-16 sm:py-24">
       <div className="bg-white border border-[#DDD9D0] p-7 sm:p-10">
         <p className="text-xs font-medium tracking-wider text-[#57534E]">
-          Restricted Workspace
+          সংরক্ষিত অ্যাডমিন প্যানেল
         </p>
         <h1 className="mt-2 font-serif text-3xl font-medium text-[#1A1A19]">
-          Administrator Sign In
+          অ্যাডমিন লগইন
         </h1>
         <p className="mt-3 text-sm text-[#57534E] leading-relaxed">
           {isEnvPasscode
-            ? 'Enter the server-configured administrator passcode to manage services, training topics, certificates, and backups.'
-            : 'Sign in with your administrator email and password to maintain services, training topics, certificates, and backups.'}
+            ? 'সেবা, প্রশিক্ষণ কোর্স, সার্টিফিকেট ও ব্যাকআপ পরিচালনা করতে সার্ভারের অ্যাডমিন পাসকোড দিন।'
+            : 'সেবা, প্রশিক্ষণ কোর্স, সার্টিফিকেট ও ব্যাকআপ পরিচালনা করতে আপনার অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।'}
         </p>
 
         {error && (
@@ -69,7 +69,7 @@ export function AdminAuthGate({ authStatus, onAuthenticated }: AdminAuthGateProp
           {!isEnvPasscode && (
             <div>
               <label htmlFor="admin-email" className="block text-xs font-semibold text-[#1A1A19]">
-                Administrator Email
+                অ্যাডমিন ইমেইল
               </label>
               <input
                 id="admin-email"
@@ -86,7 +86,7 @@ export function AdminAuthGate({ authStatus, onAuthenticated }: AdminAuthGateProp
 
           <div>
             <label htmlFor="admin-password" className="block text-xs font-semibold text-[#1A1A19]">
-              {isEnvPasscode ? 'Administrator Passcode' : 'Password'}
+              {isEnvPasscode ? 'অ্যাডমিন পাসকোড' : 'পাসওয়ার্ড'}
             </label>
             <input
               id="admin-password"
@@ -94,7 +94,7 @@ export function AdminAuthGate({ authStatus, onAuthenticated }: AdminAuthGateProp
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter password"
+              placeholder="পাসওয়ার্ড লিখুন"
               autoComplete="current-password"
               className="mt-1.5 w-full min-h-[44px] px-3.5 py-2 text-sm bg-[#F8F7F4] border border-[#C5BFB3] text-[#1A1A19] focus:bg-white focus:border-[#1B365D] focus:outline-none"
             />
@@ -105,7 +105,7 @@ export function AdminAuthGate({ authStatus, onAuthenticated }: AdminAuthGateProp
             disabled={submitting}
             className="w-full min-h-[44px] px-5 py-2.5 text-sm font-medium bg-[#1B365D] text-white hover:bg-[#132744] disabled:opacity-60 transition-colors cursor-pointer"
           >
-            {submitting ? 'Signing In...' : 'Sign In to Dashboard'}
+            {submitting ? 'লগইন হচ্ছে...' : 'ড্যাশবোর্ডে প্রবেশ করুন'}
           </button>
         </form>
       </div>

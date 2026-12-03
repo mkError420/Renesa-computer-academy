@@ -52,9 +52,21 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Admin session held strictly in React memory (never persisted to localStorage)
-  const [adminToken, setAdminToken] = useState<string | null>(null);
-  const [adminEmail, setAdminEmail] = useState<string | null>(null);
+  // Admin session persisted in localStorage so page reloads do not auto-logout
+  const [adminToken, setAdminToken] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem('renesh_admin_token');
+    } catch {
+      return null;
+    }
+  });
+  const [adminEmail, setAdminEmail] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem('renesh_admin_email');
+    } catch {
+      return null;
+    }
+  });
 
   const loadPublicData = useCallback(async () => {
     setError(null);
@@ -68,7 +80,7 @@ export default function App() {
       setServices(servicesData);
       setTopics(topicsData);
     } catch {
-      setError('Unable to load practice catalog right now. Please refresh.');
+      setError('এই মুহূর্তে তথ্য লোড করা যাচ্ছে না। অনুগ্রহ করে পেজটি রিলোড করুন।');
     } finally {
       setLoading(false);
     }
@@ -106,9 +118,22 @@ export default function App() {
   const handleAdminSessionChange = useCallback((token: string | null, email: string | null) => {
     setAdminToken(token);
     setAdminEmail(email);
+    try {
+      if (token) {
+        window.localStorage.setItem('renesh_admin_token', token);
+        if (email) {
+          window.localStorage.setItem('renesh_admin_email', email);
+        }
+      } else {
+        window.localStorage.removeItem('renesh_admin_token');
+        window.localStorage.removeItem('renesh_admin_email');
+      }
+    } catch {
+      // Ignore storage access errors
+    }
   }, []);
 
-  const practiceName = overview?.settings.practiceName || 'Renesh Computer';
+  const practiceName = overview?.settings.practiceName || 'রেনেশ কম্পিউটার';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F7F4] text-[#1A1A19]">

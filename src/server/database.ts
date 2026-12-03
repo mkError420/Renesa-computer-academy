@@ -26,6 +26,7 @@ import type {
   TopicInput,
 } from './validation.ts';
 import { isSafeBackupFilename, normalizeCertificateCode } from './validation.ts';
+import { hashPassword } from './security.ts';
 
 interface ServiceRow {
   id: number;
@@ -1199,6 +1200,13 @@ function seedInitialData(sqlite: Database.Database) {
         cert.notes
       );
     }
+  }
+
+  const adminCount = (sqlite.prepare('SELECT COUNT(*) AS c FROM admin_users').get() as { c: number }).c;
+  if (adminCount === 0) {
+    sqlite
+      .prepare('INSERT INTO admin_users (email, password_hash) VALUES (?, ?)')
+      .run('admin@renesacomputer.com', hashPassword('RenesaAdmin@2026'));
   }
 }
 

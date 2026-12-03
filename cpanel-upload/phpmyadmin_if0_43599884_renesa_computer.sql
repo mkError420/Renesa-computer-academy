@@ -342,3 +342,11 @@ INSERT IGNORE INTO `certificates` (
   'Renesa Computer',
   'Revoked following administrative credential re-issuance.'
 );
+
+-- ----------------------------------------------------------------------------
+-- Seed data: admin_users (Default Admin: admin@renesacomputer.com / RenesaAdmin@2026)
+-- ----------------------------------------------------------------------------
+INSERT IGNORE INTO `admin_users` (`email`, `password_hash`) VALUES (
+  'admin@renesacomputer.com',
+  '$2y$12$Oj3GO8VRFXu035/Xf4s4LeNBz7YgiB19FdmsL.slzjYtLBcUuf93m'
+);

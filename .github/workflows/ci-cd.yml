@@ -74,6 +74,10 @@ jobs:
           TF_VAR_project_id: ${{ secrets.CLOUD_PROJECT_ID }}
           TF_VAR_container_image: ${{ secrets.CONTAINER_IMAGE_URI }}
         run: |
+          if [ -z "${TF_VAR_project_id}" ] || [ -z "${TF_VAR_container_image}" ]; then
+            echo "Skipping Terraform deploy: CLOUD_PROJECT_ID or CONTAINER_IMAGE_URI secret is not configured."
+            exit 0
+          fi
           terraform init
           terraform plan -out=tfplan
           # Uncomment after configuring remote state backend credentials:

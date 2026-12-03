@@ -136,25 +136,31 @@ describe('HTTP API Integration Tests', () => {
     const unauth = await apiRequest('/api/admin/dashboard');
     assert.equal(unauth.status, 401);
 
-    // 2. Initial auth status requires setup
+    // 2. Initial auth status reports pre-seeded database_admin (no public registration)
     const statusBefore = await apiRequest('/api/admin/auth/status');
-    assert.equal((statusBefore.body as { mode: string }).mode, 'setup_required');
+    assert.equal((statusBefore.body as { mode: string }).mode, 'database_admin');
 
-    // 3. Claim initial admin account
-    const setupRes = await apiRequest('/api/admin/auth/setup', {
-      method: 'POST',
-      body: { email: 'owner@renesacomputer.example', password: 'StrongPassword2026!' },
-    });
-    assert.equal(setupRes.status, 201);
-    const token = (setupRes.body as { token: string }).token;
-    assert.ok(token.length > 20);
-
-    // 4. Second setup attempt is locked with 409 Conflict
-    const secondSetup = await apiRequest('/api/admin/auth/setup', {
+    // 3. Public setup endpoint is locked with 409 Conflict
+    const setupAttempt = await apiRequest('/api/admin/auth/setup', {
       method: 'POST',
       body: { email: 'attacker@example.com', password: 'OtherPassword2026!' },
     });
-    assert.equal(secondSetup.status, 409);
+    assert.equal(setupAttempt.status, 409);
+
+    // 4. Wrong credentials fail with 401 and seeded admin credentials succeed
+    const badLogin = await apiRequest('/api/admin/auth/login', {
+      method: 'POST',
+      body: { email: 'admin@renesacomputer.com', password: 'WrongPassword!' },
+    });
+    assert.equal(badLogin.status, 401);
+
+    const loginRes = await apiRequest('/api/admin/auth/login', {
+      method: 'POST',
+      body: { email: 'admin@renesacomputer.com', password: 'RenesaAdmin@2026' },
+    });
+    assert.equal(loginRes.status, 200);
+    const token = (loginRes.body as { token: string }).token;
+    assert.ok(token.length > 20);
 
     // 5. Issue a new certificate and verify it publicly immediately
     const createdCert = await apiRequest('/api/admin/certificates', {

@@ -445,8 +445,26 @@ final class AppRepository
     // Admin Users
     // -------------------------------------------------------------------------
 
+    private const DEFAULT_ADMIN_EMAIL = 'admin@renesacomputer.com';
+    private const DEFAULT_ADMIN_HASH = '$2y$12$Oj3GO8VRFXu035/Xf4s4LeNBz7YgiB19FdmsL.slzjYtLBcUuf93m';
+
+    private function ensureDefaultAdmin(): void
+    {
+        $count = (int) $this->pdo->query('SELECT COUNT(*) FROM admin_users')->fetchColumn();
+        if ($count === 0) {
+            $stmt = $this->pdo->prepare(
+                'INSERT IGNORE INTO admin_users (email, password_hash) VALUES (:email, :password_hash)'
+            );
+            $stmt->execute([
+                ':email' => self::DEFAULT_ADMIN_EMAIL,
+                ':password_hash' => self::DEFAULT_ADMIN_HASH,
+            ]);
+        }
+    }
+
     public function hasDatabaseAdmin(): bool
     {
+        $this->ensureDefaultAdmin();
         $count = (int) $this->pdo->query('SELECT COUNT(*) FROM admin_users')->fetchColumn();
         return $count > 0;
     }
@@ -487,6 +505,7 @@ final class AppRepository
      */
     public function findAdminByEmail(?string $email): ?array
     {
+        $this->ensureDefaultAdmin();
         if ($email !== null && $email !== '') {
             $stmt = $this->pdo->prepare('SELECT * FROM admin_users WHERE LOWER(email) = LOWER(:email) LIMIT 1');
             $stmt->execute([':email' => $email]);

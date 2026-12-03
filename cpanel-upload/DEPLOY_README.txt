@@ -36,5 +36,6 @@ Already set in `backend/config/database.php`:
 - Visit `https://yourdomain.com/api/health` -> should return `{"status":"ok",...}`.
 - Visit `https://yourdomain.com/` -> loads the site with seeded services & courses.
 - Visit `https://yourdomain.com/verify` -> test `CERT-2026-001` (Valid), `CERT-2023-088` (Expired), `CERT-2025-019` (Revoked).
-- Visit `https://yourdomain.com/admin` -> complete the one-time "Claim Administrator Access" form
-  to create your admin email and password (stored hashed in MySQL `admin_users`).
+- Visit `https://yourdomain.com/admin` -> sign in with the seeded administrator credentials:
+  - Email: `admin@renesacomputer.com`
+  - Password: `RenesaAdmin@2026`

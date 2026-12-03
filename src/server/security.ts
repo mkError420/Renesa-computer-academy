@@ -1,6 +1,6 @@
 /**
  * Cryptographic authentication, HMAC session token management, and sliding-window
- * rate limiting utilities for Renesa Computer.
+ * rate limiting utilities for Renesh Computer.
  */
 import crypto from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';

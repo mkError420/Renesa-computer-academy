@@ -1,5 +1,5 @@
 /**
- * Typed HTTP client for Renesa Computer REST endpoints.
+ * Typed HTTP client for Renesh Computer REST endpoints.
  * Administrator Bearer tokens are passed explicitly from React memory and are
  * never written to localStorage or sessionStorage.
  */

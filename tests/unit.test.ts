@@ -76,7 +76,7 @@ describe('Validation & Input Sanitization Unit Tests', () => {
       programTitle: 'Security Seminar',
       issueDate: '2026-01-10',
       instructorName: 'Dr. Alden',
-      issuingAuthority: 'Renesa Computer',
+      issuingAuthority: 'Renesh Computer',
     });
     assert.equal(badCert.success, false);
   });

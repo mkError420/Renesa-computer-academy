@@ -1,5 +1,5 @@
 /**
- * Express REST API factory for Renesa Computer.
+ * Express REST API factory for Renesh Computer.
  * Exported as a factory function so integration tests can spin up isolated
  * instances backed by temporary databases without port conflicts.
  */

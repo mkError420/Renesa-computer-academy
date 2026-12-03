@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Renesa Computer — Services, Training & Certificate Registry API",
+    "title": "Renesh Computer — Services, Training & Certificate Registry API",
     "version": "1.0.0",
     "description": "RESTful API serving advisory services, training curriculum topics, public certificate verification, and Bearer-authenticated administration and backup workflows. All database queries use indexed, parameterized prepared statements."
   },

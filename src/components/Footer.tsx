@@ -11,7 +11,7 @@ interface FooterProps {
 }
 
 export function Footer({ settings, onNavigate }: FooterProps) {
-  const practiceName = settings?.practiceName || 'Renesa Computer';
+  const practiceName = settings?.practiceName || 'Renesh Computer';
   const year = new Date().getFullYear();
 
   return (
@@ -84,7 +84,7 @@ export function Footer({ settings, onNavigate }: FooterProps) {
                 </a>
               </p>
               <p className="text-[#57534E] text-xs">
-                Issuing Authority: {settings?.issuingAuthority || 'Renesa Computer'}
+                Issuing Authority: {settings?.issuingAuthority || 'Renesh Computer'}
               </p>
               <p className="pt-1">
                 <a

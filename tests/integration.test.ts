@@ -176,7 +176,7 @@ describe('HTTP API Integration Tests', () => {
         expiryDate: '2030-10-01',
         status: 'valid',
         instructorName: 'Dr. Arthur Alden',
-        issuingAuthority: 'Renesa Computer',
+        issuingAuthority: 'Renesh Computer',
         notes: 'Integration test certificate',
       },
     });
@@ -201,7 +201,7 @@ describe('HTTP API Integration Tests', () => {
         expiryDate: '2030-10-01',
         status: 'revoked',
         instructorName: 'Dr. Arthur Alden',
-        issuingAuthority: 'Renesa Computer',
+        issuingAuthority: 'Renesh Computer',
         notes: 'Revoked during test',
       },
     });

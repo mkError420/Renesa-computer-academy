@@ -6,7 +6,7 @@ export function buildOpenApiSpec(serverUrl: string = '/') {
   return {
     openapi: '3.0.3',
     info: {
-      title: 'Renesa Computer — Services, Training & Certificate Registry API',
+      title: 'Renesh Computer — Services, Training & Certificate Registry API',
       version: '1.0.0',
       description:
         'RESTful API serving advisory services, training curriculum topics, public certificate verification, and Bearer-authenticated administration and backup workflows. All database queries use indexed, parameterized prepared statements.',
@@ -439,7 +439,7 @@ export function renderSwaggerHtml(): string {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>OpenAPI / Swagger Reference — Renesa Computer</title>
+    <title>OpenAPI / Swagger Reference — Renesh Computer</title>
     <style>
       body { font-family: Georgia, serif; background: #F8F7F4; color: #1A1A19; max-width: 1080px; margin: 0 auto; padding: 40px 24px; line-height: 1.6; }
       h1 { font-size: 2rem; margin: 0 0 8px; }

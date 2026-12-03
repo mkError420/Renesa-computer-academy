@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * PHP 8.1+ REST API Front Controller for Renesa Computer (MySQL PDO backend).
+ * PHP 8.1+ REST API Front Controller for Renesh Computer (MySQL PDO backend).
  * Compatible with cPanel / InfinityFree Apache + OpenAPI 3.0.3 contract.
  */
 

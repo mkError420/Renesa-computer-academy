@@ -86,7 +86,7 @@ export function ServicesPage({
               ) : (
                 <div className="w-full h-full flex items-center justify-center p-8 text-center">
                   <p className="font-serif italic text-[#57534E]">
-                    Renesa Computer — Study &amp; Seminar Practice
+                    Renesh Computer — Study &amp; Seminar Practice
                   </p>
                 </div>
               )}

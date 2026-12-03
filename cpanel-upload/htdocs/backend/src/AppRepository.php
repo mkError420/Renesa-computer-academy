@@ -29,14 +29,14 @@ final class AppRepository
         $row = $stmt->fetch();
         if (!$row) {
             return [
-                'practiceName' => 'Renesa Computer',
+                'practiceName' => 'Renesh Computer',
                 'tagline' => 'Systems Architecture, Security Engineering & Technical Education',
                 'heroHeading' => 'Disciplined engineering advisory and accredited technical training.',
                 'heroSummary' => 'We partner with engineering leadership to strengthen software architecture, harden relational data systems, and deliver rigorous practitioner training backed by verifiable credentials.',
                 'contactEmail' => 'inquiries@renesacomputer.example',
                 'officeLocation' => 'Boston & Remote Worldwide',
                 'officeHours' => 'Monday – Friday, 09:00 – 17:30 EST',
-                'issuingAuthority' => 'Renesa Computer',
+                'issuingAuthority' => 'Renesh Computer',
                 'updatedAt' => gmdate('c'),
             ];
         }

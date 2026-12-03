@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   AdminDashboardStats,
+  AdminRole,
+  AdminUserRecord,
   BackupRecord,
   CertificateRecord,
   CertificateStatus,
@@ -90,6 +92,7 @@ interface SettingsRow {
 interface AdminUserRow {
   id: number;
   email: string;
+  role: AdminRole;
   password_hash: string;
   created_at: string;
 }
@@ -274,6 +277,7 @@ export function createDatabase(dbFilePath?: string) {
     CREATE TABLE IF NOT EXISTS admin_users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       email TEXT NOT NULL UNIQUE,
+      role TEXT NOT NULL DEFAULT 'Super Admin',
       password_hash TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -306,6 +310,11 @@ export function createDatabase(dbFilePath?: string) {
     CREATE INDEX IF NOT EXISTS idx_verification_logs_code_time
       ON verification_logs(certificate_code, checked_at DESC);
   `);
+
+  const adminCols = sqlite.prepare('PRAGMA table_info(admin_users)').all() as Array<{ name: string }>;
+  if (!adminCols.some((c) => c.name === 'role')) {
+    sqlite.exec("ALTER TABLE admin_users ADD COLUMN role TEXT NOT NULL DEFAULT 'Super Admin'");
+  }
 
   seedInitialData(sqlite);
 
@@ -427,19 +436,28 @@ export function createDatabase(dbFilePath?: string) {
   `);
 
   const stmtCountAdmins = sqlite.prepare('SELECT COUNT(*) AS count FROM admin_users');
+  const stmtListAdmins = sqlite.prepare('SELECT id, email, role, created_at FROM admin_users ORDER BY id ASC');
+  const stmtGetAdminById = sqlite.prepare('SELECT id, email, role, created_at FROM admin_users WHERE id = ?');
   const stmtGetAdminByEmail = sqlite.prepare('SELECT * FROM admin_users WHERE lower(email) = lower(?)');
   const stmtGetFirstAdmin = sqlite.prepare('SELECT * FROM admin_users ORDER BY id ASC LIMIT 1');
   const stmtInsertAdmin = sqlite.prepare(`
-    INSERT INTO admin_users (email, password_hash, created_at)
-    VALUES (?, ?, datetime('now'))
+    INSERT INTO admin_users (email, role, password_hash, created_at)
+    VALUES (?, ?, ?, datetime('now'))
   `);
+  const stmtUpdateAdminWithPassword = sqlite.prepare(`
+    UPDATE admin_users SET email = ?, role = ?, password_hash = ? WHERE id = ?
+  `);
+  const stmtUpdateAdminWithoutPassword = sqlite.prepare(`
+    UPDATE admin_users SET email = ?, role = ? WHERE id = ?
+  `);
+  const stmtDeleteAdmin = sqlite.prepare('DELETE FROM admin_users WHERE id = ?');
 
   const claimInitialAdminTx = sqlite.transaction((email: string, passwordHash: string) => {
     const existing = stmtCountAdmins.get() as { count: number };
     if (existing.count > 0) {
       return null;
     }
-    const result = stmtInsertAdmin.run(email.toLowerCase(), passwordHash);
+    const result = stmtInsertAdmin.run(email.toLowerCase(), 'Super Admin', passwordHash);
     return { id: Number(result.lastInsertRowid), email: email.toLowerCase() };
   });
 
@@ -726,6 +744,56 @@ export function createDatabase(dbFilePath?: string) {
         return (stmtGetAdminByEmail.get(email) as AdminUserRow | undefined) || null;
       }
       return (stmtGetFirstAdmin.get() as AdminUserRow | undefined) || null;
+    },
+
+    listAdmins(): AdminUserRecord[] {
+      const rows = stmtListAdmins.all() as Array<{
+        id: number;
+        email: string;
+        role: AdminRole;
+        created_at: string;
+      }>;
+      return rows.map((r) => ({
+        id: r.id,
+        email: r.email,
+        role: r.role || 'Admin',
+        createdAt: r.created_at,
+      }));
+    },
+
+    getAdminById(id: number): AdminUserRecord | null {
+      const r = stmtGetAdminById.get(id) as
+        | { id: number; email: string; role: AdminRole; created_at: string }
+        | undefined;
+      return r
+        ? { id: r.id, email: r.email, role: r.role || 'Admin', createdAt: r.created_at }
+        : null;
+    },
+
+    createAdmin(email: string, role: AdminRole, passwordHash: string): AdminUserRecord {
+      const result = stmtInsertAdmin.run(email.toLowerCase(), role, passwordHash);
+      return this.getAdminById(Number(result.lastInsertRowid))!;
+    },
+
+    updateAdmin(
+      id: number,
+      email: string,
+      role: AdminRole,
+      passwordHash?: string
+    ): AdminUserRecord | null {
+      const existing = this.getAdminById(id);
+      if (!existing) return null;
+      if (passwordHash) {
+        stmtUpdateAdminWithPassword.run(email.toLowerCase(), role, passwordHash, id);
+      } else {
+        stmtUpdateAdminWithoutPassword.run(email.toLowerCase(), role, id);
+      }
+      return this.getAdminById(id);
+    },
+
+    deleteAdmin(id: number): boolean {
+      const result = stmtDeleteAdmin.run(id);
+      return result.changes > 0;
     },
 
     // Dashboard & Audit Logs
@@ -1205,7 +1273,7 @@ function seedInitialData(sqlite: Database.Database) {
   const adminCount = (sqlite.prepare('SELECT COUNT(*) AS c FROM admin_users').get() as { c: number }).c;
   if (adminCount === 0) {
     sqlite
-      .prepare('INSERT INTO admin_users (email, password_hash) VALUES (?, ?)')
+      .prepare("INSERT INTO admin_users (email, role, password_hash) VALUES (?, 'Super Admin', ?)")
       .run('admin@renesacomputer.com', hashPassword('RenesaAdmin@2026'));
   }
 }

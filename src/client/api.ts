@@ -5,6 +5,8 @@
 import type {
   AdminAuthStatus,
   AdminDashboardStats,
+  AdminRole,
+  AdminUserRecord,
   BackupRecord,
   CertificateRecord,
   CertificateVerificationResponse,
@@ -210,6 +212,32 @@ export function updateAdminSettings(
   payload: Omit<SiteSettings, 'updatedAt'>
 ): Promise<SiteSettings> {
   return requestJson('/api/admin/settings', { method: 'PUT', body: JSON.stringify(payload) }, token);
+}
+
+export function fetchAdminUsers(token: string): Promise<AdminUserRecord[]> {
+  return requestJson('/api/admin/users', {}, token);
+}
+
+export function createAdminUser(
+  token: string,
+  payload: { email: string; role: AdminRole; password: string }
+): Promise<AdminUserRecord> {
+  return requestJson('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) }, token);
+}
+
+export function updateAdminUser(
+  token: string,
+  id: number,
+  payload: { email: string; role: AdminRole; password?: string }
+): Promise<{
+  user: AdminUserRecord;
+  refreshedSession?: { token: string; expiresAt: string; adminEmail: string };
+}> {
+  return requestJson(`/api/admin/users/${id}`, { method: 'PUT', body: JSON.stringify(payload) }, token);
+}
+
+export function deleteAdminUser(token: string, id: number): Promise<{ deleted: boolean; id: number }> {
+  return requestJson(`/api/admin/users/${id}`, { method: 'DELETE' }, token);
 }
 
 export function fetchAdminBackups(token: string): Promise<BackupRecord[]> {

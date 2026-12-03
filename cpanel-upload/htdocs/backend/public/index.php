@@ -438,6 +438,83 @@ try {
         jsonResponse($repo->updateSettings($validated['data']));
     }
 
+    // Admin Users & Roles Management
+    if ($method === 'GET' && $path === '/api/admin/users') {
+        $requireAdmin();
+        jsonResponse($repo->listAdmins());
+    }
+
+    if ($method === 'POST' && $path === '/api/admin/users') {
+        $requireAdmin();
+        $validated = Validator::validateAdminCreate(readJsonBody());
+        if (!$validated['ok']) {
+            jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
+        }
+        try {
+            $hash = Auth::hashPassword($validated['data']['password']);
+            $created = $repo->createAdmin($validated['data']['email'], $validated['data']['role'], $hash);
+            jsonResponse($created, 201);
+        } catch (PDOException $e) {
+            if (isDuplicateKeyException($e)) {
+                jsonResponse(['error' => 'এই ইমেইলটি দিয়ে আগেই একটি অ্যাডমিন অ্যাকাউন্ট রয়েছে।'], 409);
+            }
+            throw $e;
+        }
+    }
+
+    if (preg_match('#^/api/admin/users/([^/]+)$#', $path, $matches)) {
+        $claims = $requireAdmin();
+        $id = Validator::parsePositiveIntId($matches[1]);
+        if ($id === null) {
+            jsonResponse(['error' => 'অবৈধ অ্যাডমিন আইডি।'], 400);
+        }
+
+        if ($method === 'PUT') {
+            $validated = Validator::validateAdminUpdate(readJsonBody());
+            if (!$validated['ok']) {
+                jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
+            }
+            try {
+                $newHash = $validated['data']['password'] !== null
+                    ? Auth::hashPassword($validated['data']['password'])
+                    : null;
+                $updated = $repo->updateAdmin($id, $validated['data']['email'], $validated['data']['role'], $newHash);
+                if ($updated === null) {
+                    jsonResponse(['error' => 'অ্যাডমিন অ্যাকাউন্ট খুঁজে পাওয়া যায়নি।'], 404);
+                }
+
+                $response = ['user' => $updated];
+                if ($claims['sub'] === 'admin:' . $id) {
+                    $session = $auth->sign('admin:' . $updated['id'], (string) $updated['email']);
+                    $response['refreshedSession'] = [
+                        'token' => $session['token'],
+                        'expiresAt' => $session['expiresAt'],
+                        'adminEmail' => $updated['email'],
+                    ];
+                }
+                jsonResponse($response);
+            } catch (PDOException $e) {
+                if (isDuplicateKeyException($e)) {
+                    jsonResponse(['error' => 'অন্য একটি অ্যাকাউন্টে এই ইমেইলটি ব্যবহৃত হচ্ছে।'], 409);
+                }
+                throw $e;
+            }
+        }
+
+        if ($method === 'DELETE') {
+            if ($claims['sub'] === 'admin:' . $id) {
+                jsonResponse(['error' => 'বর্তমানে লগইন থাকা নিজের অ্যাকাউন্ট মুছে ফেলা যাবে না।'], 400);
+            }
+            if (count($repo->listAdmins()) <= 1) {
+                jsonResponse(['error' => 'সিস্টেমে অন্তত একজন অ্যাডমিন থাকা আবশ্যক।'], 400);
+            }
+            if (!$repo->deleteAdmin($id)) {
+                jsonResponse(['error' => 'অ্যাডমিন অ্যাকাউন্ট খুঁজে পাওয়া যায়নি।'], 404);
+            }
+            jsonResponse(['deleted' => true, 'id' => $id]);
+        }
+    }
+
     // Admin Backups
     if ($method === 'GET' && $path === '/api/admin/backups') {
         $requireAdmin();

@@ -101,10 +101,27 @@ CREATE TABLE IF NOT EXISTS `certificates` (
 CREATE TABLE IF NOT EXISTS `admin_users` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `email` VARCHAR(160) NOT NULL,
+  `role` VARCHAR(40) NOT NULL DEFAULT 'Super Admin',
   `password_hash` VARCHAR(255) NOT NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY `uq_admin_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @has_role_col := (
+  SELECT COUNT(*)
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'admin_users'
+    AND COLUMN_NAME = 'role'
+);
+SET @alter_admin_sql := IF(
+  @has_role_col = 0,
+  'ALTER TABLE `admin_users` ADD COLUMN `role` VARCHAR(40) NOT NULL DEFAULT ''Super Admin'' AFTER `email`',
+  'SELECT 1'
+);
+PREPARE stmt_add_role FROM @alter_admin_sql;
+EXECUTE stmt_add_role;
+DEALLOCATE PREPARE stmt_add_role;
 
 -- ----------------------------------------------------------------------------
 -- Table structure: verification_logs
@@ -357,7 +374,8 @@ INSERT IGNORE INTO `certificates` (
 -- ----------------------------------------------------------------------------
 -- Seed data: admin_users (Default Admin: admin@renesacomputer.com / RenesaAdmin@2026)
 -- ----------------------------------------------------------------------------
-INSERT IGNORE INTO `admin_users` (`email`, `password_hash`) VALUES (
+INSERT IGNORE INTO `admin_users` (`email`, `role`, `password_hash`) VALUES (
   'admin@renesacomputer.com',
+  'Super Admin',
   '$2y$12$Oj3GO8VRFXu035/Xf4s4LeNBz7YgiB19FdmsL.slzjYtLBcUuf93m'
 );

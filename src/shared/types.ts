@@ -133,6 +133,15 @@ export interface AdminDashboardStats {
   latestBackup: BackupRecord | null;
 }
 
+export type AdminRole = 'Super Admin' | 'Admin' | 'Editor' | 'Moderator';
+
+export interface AdminUserRecord {
+  id: number;
+  email: string;
+  role: AdminRole;
+  createdAt: string;
+}
+
 export interface AdminAuthStatus {
   mode: 'env_passcode' | 'database_admin' | 'setup_required';
   authenticated: boolean;

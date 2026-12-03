@@ -240,7 +240,87 @@ describe('HTTP API Integration Tests', () => {
     const traversal = await apiRequest('/api/admin/backups/..%2Fpackage.json', { token });
     assert.equal(traversal.status, 400);
 
-    // 8. Logout revokes Bearer token
+    // 8. Admin role creation, email/password updates, and deletion safeguards
+    const adminsList = await apiRequest('/api/admin/users', { token });
+    assert.equal(adminsList.status, 200);
+    const initialAdmins = adminsList.body as Array<{ id: number; email: string; role: string }>;
+    assert.equal(initialAdmins.length, 1);
+    assert.equal(initialAdmins[0].role, 'Super Admin');
+
+    // Cannot delete self
+    const selfDelete = await apiRequest(`/api/admin/users/${initialAdmins[0].id}`, {
+      method: 'DELETE',
+      token,
+    });
+    assert.equal(selfDelete.status, 400);
+
+    // Create a second admin with Editor role
+    const createAdminRes = await apiRequest('/api/admin/users', {
+      method: 'POST',
+      token,
+      body: {
+        email: 'editor@renesacomputer.com',
+        role: 'Editor',
+        password: 'EditorPassword2026!',
+      },
+    });
+    assert.equal(createAdminRes.status, 201);
+    const editorId = (createAdminRes.body as { id: number }).id;
+
+    // Duplicate email rejected with 409
+    const dupAdminRes = await apiRequest('/api/admin/users', {
+      method: 'POST',
+      token,
+      body: {
+        email: 'editor@renesacomputer.com',
+        role: 'Admin',
+        password: 'AnotherPassword2026!',
+      },
+    });
+    assert.equal(dupAdminRes.status, 409);
+
+    // Log in with newly created admin
+    const editorLogin = await apiRequest('/api/admin/auth/login', {
+      method: 'POST',
+      body: { email: 'editor@renesacomputer.com', password: 'EditorPassword2026!' },
+    });
+    assert.equal(editorLogin.status, 200);
+
+    // Update new admin email, role, and password
+    const updateAdminRes = await apiRequest(`/api/admin/users/${editorId}`, {
+      method: 'PUT',
+      token,
+      body: {
+        email: 'moderator@renesacomputer.com',
+        role: 'Moderator',
+        password: 'NewModeratorPass2026!',
+      },
+    });
+    assert.equal(updateAdminRes.status, 200);
+    assert.equal(
+      (updateAdminRes.body as { user: { email: string; role: string } }).user.email,
+      'moderator@renesacomputer.com'
+    );
+    assert.equal(
+      (updateAdminRes.body as { user: { email: string; role: string } }).user.role,
+      'Moderator'
+    );
+
+    // Log in with updated email & password
+    const modLogin = await apiRequest('/api/admin/auth/login', {
+      method: 'POST',
+      body: { email: 'moderator@renesacomputer.com', password: 'NewModeratorPass2026!' },
+    });
+    assert.equal(modLogin.status, 200);
+
+    // Delete secondary admin
+    const deleteAdminRes = await apiRequest(`/api/admin/users/${editorId}`, {
+      method: 'DELETE',
+      token,
+    });
+    assert.equal(deleteAdminRes.status, 200);
+
+    // 9. Logout revokes Bearer token
     const logoutRes = await apiRequest('/api/admin/auth/logout', { method: 'POST', token });
     assert.equal(logoutRes.status, 200);
 

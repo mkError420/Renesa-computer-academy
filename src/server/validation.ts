@@ -133,7 +133,32 @@ export const adminLoginSchema = z.object({
   password: z.string().min(1, 'Password is required').max(128),
 });
 
+export const ADMIN_ROLES = ['Super Admin', 'Admin', 'Editor', 'Moderator'] as const;
+
+export const adminCreateSchema = z.object({
+  email: z.string().trim().email('Valid administrator email is required').max(160),
+  role: z.enum(ADMIN_ROLES).default('Admin'),
+  password: z
+    .string()
+    .min(8, 'Administrator password must be at least 8 characters')
+    .max(128, 'Password is too long'),
+});
+
+export const adminUpdateSchema = z.object({
+  email: z.string().trim().email('Valid administrator email is required').max(160),
+  role: z.enum(ADMIN_ROLES),
+  password: z
+    .string()
+    .max(128, 'Password is too long')
+    .refine((val) => val.length === 0 || val.length >= 8, {
+      message: 'New password must be at least 8 characters',
+    })
+    .optional(),
+});
+
 export type ServiceInput = z.infer<typeof serviceInputSchema>;
 export type TopicInput = z.infer<typeof topicInputSchema>;
 export type CertificateInput = z.infer<typeof certificateInputSchema>;
 export type SettingsInput = z.infer<typeof settingsInputSchema>;
+export type AdminCreateInput = z.infer<typeof adminCreateSchema>;
+export type AdminUpdateInput = z.infer<typeof adminUpdateSchema>;

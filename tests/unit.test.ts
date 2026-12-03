@@ -12,6 +12,8 @@ import {
   verifyPassword,
 } from '../src/server/security.ts';
 import {
+  adminCreateSchema,
+  adminUpdateSchema,
   certificateInputSchema,
   isSafeBackupFilename,
   isValidCertificateCodeFormat,
@@ -79,6 +81,34 @@ describe('Validation & Input Sanitization Unit Tests', () => {
       issuingAuthority: 'Renesh Computer',
     });
     assert.equal(badCert.success, false);
+
+    const goodAdmin = adminCreateSchema.safeParse({
+      email: 'editor@renesacomputer.com',
+      role: 'Editor',
+      password: 'StrongPassword2026!',
+    });
+    assert.equal(goodAdmin.success, true);
+
+    const badAdminRole = adminCreateSchema.safeParse({
+      email: 'editor@renesacomputer.com',
+      role: 'InvalidRole',
+      password: 'StrongPassword2026!',
+    });
+    assert.equal(badAdminRole.success, false);
+
+    const updateWithoutPass = adminUpdateSchema.safeParse({
+      email: 'updated@renesacomputer.com',
+      role: 'Moderator',
+      password: '',
+    });
+    assert.equal(updateWithoutPass.success, true);
+
+    const updateShortPass = adminUpdateSchema.safeParse({
+      email: 'updated@renesacomputer.com',
+      role: 'Moderator',
+      password: '123',
+    });
+    assert.equal(updateShortPass.success, false);
   });
 });
 

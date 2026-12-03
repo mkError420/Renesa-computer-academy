@@ -13,11 +13,13 @@ import {
   fetchAdminServices,
   fetchAdminSettings,
   fetchAdminTopics,
+  fetchAdminUsers,
   logoutAdmin,
 } from '../client/api.ts';
 import type {
   AdminAuthStatus,
   AdminDashboardStats,
+  AdminUserRecord,
   BackupRecord,
   CertificateRecord,
   ServiceItem,
@@ -25,12 +27,13 @@ import type {
   TrainingTopic,
 } from '../shared/types.ts';
 import { AdminAuthGate } from './admin/AdminAuthGate.tsx';
+import { AdminsManager } from './admin/AdminsManager.tsx';
 import { CertificatesManager } from './admin/CertificatesManager.tsx';
 import { ServicesManager } from './admin/ServicesManager.tsx';
 import { BackupsManager, SettingsManager } from './admin/SettingsAndBackups.tsx';
 import { TopicsManager } from './admin/TopicsManager.tsx';
 
-type AdminTab = 'overview' | 'services' | 'topics' | 'certificates' | 'settings' | 'backups';
+type AdminTab = 'overview' | 'services' | 'topics' | 'certificates' | 'admins' | 'settings' | 'backups';
 
 interface AdminDashboardPageProps {
   token: string | null;
@@ -44,6 +47,7 @@ const SIDEBAR_TABS: Array<{ id: AdminTab; label: string }> = [
   { id: 'services', label: 'সেবাসমূহ' },
   { id: 'topics', label: 'প্রশিক্ষণ কোর্স' },
   { id: 'certificates', label: 'সার্টিফিকেট' },
+  { id: 'admins', label: 'অ্যাডমিন ও রোল' },
   { id: 'settings', label: 'সাইট সেটিংস' },
   { id: 'backups', label: 'ব্যাকআপ ও এক্সপোর্ট' },
 ];
@@ -69,6 +73,7 @@ export function AdminDashboardPage({
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [topics, setTopics] = useState<TrainingTopic[]>([]);
   const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
+  const [adminUsers, setAdminUsers] = useState<AdminUserRecord[]>([]);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [backups, setBackups] = useState<BackupRecord[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
@@ -98,11 +103,12 @@ export function AdminDashboardPage({
     setDataLoading(true);
     setDataError(null);
     try {
-      const [dashData, svcData, topicData, certData, settingsData, backupData] = await Promise.all([
+      const [dashData, svcData, topicData, certData, usersData, settingsData, backupData] = await Promise.all([
         fetchAdminDashboard(token),
         fetchAdminServices(token),
         fetchAdminTopics(token),
         fetchAdminCertificates(token),
+        fetchAdminUsers(token),
         fetchAdminSettings(token),
         fetchAdminBackups(token),
       ]);
@@ -110,6 +116,7 @@ export function AdminDashboardPage({
       setServices(svcData);
       setTopics(topicData);
       setCertificates(certData);
+      setAdminUsers(usersData);
       setSettings(settingsData);
       setBackups(backupData);
     } catch (err) {
@@ -360,6 +367,17 @@ export function AdminDashboardPage({
               topics={topics}
               defaultAuthority={settings?.issuingAuthority || 'রেনেশ কম্পিউটার'}
               onRefresh={handleRefreshAfterMutation}
+            />
+          ) : activeTab === 'admins' ? (
+            <AdminsManager
+              token={token}
+              admins={adminUsers}
+              currentAdminEmail={adminEmail || authStatus.adminEmail}
+              onRefresh={handleRefreshAfterMutation}
+              onSessionUpdated={(newToken, newEmail) => {
+                onSessionChange(newToken, newEmail);
+                setAuthStatus({ mode: 'database_admin', authenticated: true, adminEmail: newEmail });
+              }}
             />
           ) : activeTab === 'settings' ? (
             <SettingsManager

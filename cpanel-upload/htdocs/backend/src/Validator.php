@@ -19,6 +19,9 @@ final class Validator
     /** @var array<int, string> */
     private const CERT_STATUSES = ['valid', 'revoked', 'expired'];
 
+    /** @var array<int, string> */
+    private const ADMIN_ROLES = ['Super Admin', 'Admin', 'Editor', 'Moderator'];
+
     public static function normalizeCertificateCode(string $raw): string
     {
         return strtoupper(trim($raw));
@@ -371,6 +374,77 @@ final class Validator
             'ok' => true,
             'data' => [
                 'email' => $email !== null ? strtolower($email) : null,
+                'password' => $password,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array{email: string, role: string, password: string}}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateAdminCreate(array $input): array
+    {
+        $details = [];
+        $email = self::cleanStr($input['email'] ?? '');
+        $role = self::cleanStr($input['role'] ?? 'Admin');
+        $password = is_string($input['password'] ?? null) ? (string) $input['password'] : '';
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 160) {
+            $details[] = 'email: Valid administrator email is required';
+        }
+        if (!in_array($role, self::ADMIN_ROLES, true)) {
+            $details[] = 'role: Invalid administrator role';
+        }
+        if (strlen($password) < 8 || strlen($password) > 128) {
+            $details[] = 'password: Administrator password must be 8–128 characters';
+        }
+
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+
+        return [
+            'ok' => true,
+            'data' => [
+                'email' => strtolower($email),
+                'role' => $role,
+                'password' => $password,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array{email: string, role: string, password: ?string}}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateAdminUpdate(array $input): array
+    {
+        $details = [];
+        $email = self::cleanStr($input['email'] ?? '');
+        $role = self::cleanStr($input['role'] ?? '');
+        $passwordRaw = is_string($input['password'] ?? null) ? (string) $input['password'] : '';
+        $password = $passwordRaw === '' ? null : $passwordRaw;
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 160) {
+            $details[] = 'email: Valid administrator email is required';
+        }
+        if (!in_array($role, self::ADMIN_ROLES, true)) {
+            $details[] = 'role: Invalid administrator role';
+        }
+        if ($password !== null && (strlen($password) < 8 || strlen($password) > 128)) {
+            $details[] = 'password: New password must be 8–128 characters';
+        }
+
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+
+        return [
+            'ok' => true,
+            'data' => [
+                'email' => strtolower($email),
+                'role' => $role,
                 'password' => $password,
             ],
         ];

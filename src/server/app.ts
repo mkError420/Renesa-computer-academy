@@ -18,8 +18,10 @@ import {
   type SessionClaims,
 } from './security.ts';
 import {
+  adminCreateSchema,
   adminLoginSchema,
   adminSetupSchema,
+  adminUpdateSchema,
   certificateInputSchema,
   isSafeBackupFilename,
   isValidCertificateCodeFormat,
@@ -508,6 +510,96 @@ export function createApiApp(options: ApiAppOptions = {}): {
       return;
     }
     res.json(db.updateSettings(parsed.data));
+  });
+
+  // Admin Users & Roles Management
+  app.get('/api/admin/users', requireAdmin, (_req, res) => {
+    res.json(db.listAdmins());
+  });
+
+  app.post('/api/admin/users', requireAdmin, (req, res) => {
+    const parsed = adminCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    try {
+      const passwordHash = hashPassword(parsed.data.password);
+      const created = db.createAdmin(parsed.data.email, parsed.data.role, passwordHash);
+      res.status(201).json(created);
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        res.status(409).json({ error: 'এই ইমেইলটি দিয়ে আগেই একটি অ্যাডমিন অ্যাকাউন্ট রয়েছে।' });
+        return;
+      }
+      console.error('Create admin user error:', err);
+      res.status(500).json({ error: 'অ্যাডমিন অ্যাকাউন্ট তৈরি করা যায়নি।' });
+    }
+  });
+
+  app.put('/api/admin/users/:id', requireAdmin, (req: AuthenticatedRequest, res) => {
+    const id = parsePositiveIntId(String(req.params.id || ''));
+    if (!id) {
+      res.status(400).json({ error: 'অবৈধ অ্যাডমিন আইডি।' });
+      return;
+    }
+    const parsed = adminUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    try {
+      const newHash =
+        parsed.data.password && parsed.data.password.length >= 8
+          ? hashPassword(parsed.data.password)
+          : undefined;
+      const updated = db.updateAdmin(id, parsed.data.email, parsed.data.role, newHash);
+      if (!updated) {
+        res.status(404).json({ error: 'অ্যাডমিন অ্যাকাউন্ট খুঁজে পাওয়া যায়নি।' });
+        return;
+      }
+
+      let refreshedSession: { token: string; expiresAt: string; adminEmail: string } | undefined;
+      if (req.admin?.sub === `admin:${id}`) {
+        const session = tokens.sign(`admin:${updated.id}`, updated.email);
+        refreshedSession = {
+          token: session.token,
+          expiresAt: session.expiresAt,
+          adminEmail: updated.email,
+        };
+      }
+
+      res.json({ user: updated, refreshedSession });
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        res.status(409).json({ error: 'অন্য একটি অ্যাকাউন্টে এই ইমেইলটি ব্যবহৃত হচ্ছে।' });
+        return;
+      }
+      console.error('Update admin user error:', err);
+      res.status(500).json({ error: 'অ্যাডমিন তথ্য হালনাগাদ করা যায়নি।' });
+    }
+  });
+
+  app.delete('/api/admin/users/:id', requireAdmin, (req: AuthenticatedRequest, res) => {
+    const id = parsePositiveIntId(String(req.params.id || ''));
+    if (!id) {
+      res.status(400).json({ error: 'অবৈধ অ্যাডমিন আইডি।' });
+      return;
+    }
+    if (req.admin?.sub === `admin:${id}`) {
+      res.status(400).json({ error: 'বর্তমানে লগইন থাকা নিজের অ্যাকাউন্ট মুছে ফেলা যাবে না।' });
+      return;
+    }
+    const admins = db.listAdmins();
+    if (admins.length <= 1) {
+      res.status(400).json({ error: 'সিস্টেমে অন্তত একজন অ্যাডমিন থাকা আবশ্যক।' });
+      return;
+    }
+    if (!db.deleteAdmin(id)) {
+      res.status(404).json({ error: 'অ্যাডমিন অ্যাকাউন্ট খুঁজে পাওয়া যায়নি।' });
+      return;
+    }
+    res.json({ deleted: true, id });
   });
 
   // Admin Backups

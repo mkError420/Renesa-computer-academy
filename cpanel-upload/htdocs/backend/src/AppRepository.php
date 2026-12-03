@@ -447,13 +447,27 @@ final class AppRepository
 
     private const DEFAULT_ADMIN_EMAIL = 'admin@renesacomputer.com';
     private const DEFAULT_ADMIN_HASH = '$2y$12$Oj3GO8VRFXu035/Xf4s4LeNBz7YgiB19FdmsL.slzjYtLBcUuf93m';
+    private bool $adminSchemaChecked = false;
+
+    private function ensureAdminSchema(): void
+    {
+        if ($this->adminSchemaChecked) {
+            return;
+        }
+        $this->adminSchemaChecked = true;
+        $col = $this->pdo->query("SHOW COLUMNS FROM admin_users LIKE 'role'")->fetch();
+        if (!$col) {
+            $this->pdo->exec("ALTER TABLE admin_users ADD COLUMN role VARCHAR(40) NOT NULL DEFAULT 'Super Admin' AFTER email");
+        }
+    }
 
     private function ensureDefaultAdmin(): void
     {
+        $this->ensureAdminSchema();
         $count = (int) $this->pdo->query('SELECT COUNT(*) FROM admin_users')->fetchColumn();
         if ($count === 0) {
             $stmt = $this->pdo->prepare(
-                'INSERT IGNORE INTO admin_users (email, password_hash) VALUES (:email, :password_hash)'
+                "INSERT IGNORE INTO admin_users (email, role, password_hash) VALUES (:email, 'Super Admin', :password_hash)"
             );
             $stmt->execute([
                 ':email' => self::DEFAULT_ADMIN_EMAIL,
@@ -514,6 +528,103 @@ final class AppRepository
         }
         $row = $this->pdo->query('SELECT * FROM admin_users ORDER BY id ASC LIMIT 1')->fetch();
         return $row ?: null;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listAdmins(): array
+    {
+        $this->ensureDefaultAdmin();
+        $rows = $this->pdo->query('SELECT id, email, role, created_at FROM admin_users ORDER BY id ASC')->fetchAll();
+        return array_map(static fn (array $r): array => [
+            'id' => (int) $r['id'],
+            'email' => (string) $r['email'],
+            'role' => (string) ($r['role'] ?? 'Admin'),
+            'createdAt' => (string) $r['created_at'],
+        ], $rows);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getAdminById(int $id): ?array
+    {
+        $this->ensureDefaultAdmin();
+        $stmt = $this->pdo->prepare('SELECT id, email, role, created_at FROM admin_users WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $r = $stmt->fetch();
+        if (!$r) {
+            return null;
+        }
+        return [
+            'id' => (int) $r['id'],
+            'email' => (string) $r['email'],
+            'role' => (string) ($r['role'] ?? 'Admin'),
+            'createdAt' => (string) $r['created_at'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function createAdmin(string $email, string $role, string $passwordHash): array
+    {
+        $this->ensureDefaultAdmin();
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO admin_users (email, role, password_hash) VALUES (:email, :role, :password_hash)'
+        );
+        $stmt->execute([
+            ':email' => strtolower(trim($email)),
+            ':role' => $role,
+            ':password_hash' => $passwordHash,
+        ]);
+        $id = (int) $this->pdo->lastInsertId();
+        $created = $this->getAdminById($id);
+        if ($created === null) {
+            throw new RuntimeException('Failed to fetch created admin user.');
+        }
+        return $created;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function updateAdmin(int $id, string $email, string $role, ?string $passwordHash): ?array
+    {
+        $this->ensureDefaultAdmin();
+        if ($this->getAdminById($id) === null) {
+            return null;
+        }
+        if ($passwordHash !== null) {
+            $stmt = $this->pdo->prepare(
+                'UPDATE admin_users SET email = :email, role = :role, password_hash = :password_hash WHERE id = :id'
+            );
+            $stmt->execute([
+                ':email' => strtolower(trim($email)),
+                ':role' => $role,
+                ':password_hash' => $passwordHash,
+                ':id' => $id,
+            ]);
+        } else {
+            $stmt = $this->pdo->prepare(
+                'UPDATE admin_users SET email = :email, role = :role WHERE id = :id'
+            );
+            $stmt->execute([
+                ':email' => strtolower(trim($email)),
+                ':role' => $role,
+                ':id' => $id,
+            ]);
+        }
+        return $this->getAdminById($id);
+    }
+
+    public function deleteAdmin(int $id): bool
+    {
+        $this->ensureDefaultAdmin();
+        $stmt = $this->pdo->prepare('DELETE FROM admin_users WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return $stmt->rowCount() > 0;
     }
 
     // -------------------------------------------------------------------------

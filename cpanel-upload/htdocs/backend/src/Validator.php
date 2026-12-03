@@ -305,6 +305,8 @@ final class Validator
         $officeHours = self::cleanStr($input['officeHours'] ?? '');
         $issuingAuthority = self::cleanStr($input['issuingAuthority'] ?? '');
         $logoImageUrl = self::cleanStr($input['logoImageUrl'] ?? self::DEFAULT_LOGO_IMAGE);
+        $logoWidth = filter_var($input['logoWidth'] ?? 240, FILTER_VALIDATE_INT);
+        $logoHeight = filter_var($input['logoHeight'] ?? 48, FILTER_VALIDATE_INT);
         $servicesImageUrl = self::cleanStr($input['servicesImageUrl'] ?? '') ?: self::DEFAULT_SERVICES_IMAGE;
         $trainingImageUrl = self::cleanStr($input['trainingImageUrl'] ?? '') ?: self::DEFAULT_TRAINING_IMAGE;
 
@@ -338,6 +340,12 @@ final class Validator
         if ($logoImageUrl !== '' && !self::isSafeImageUrl($logoImageUrl)) {
             $details[] = 'logoImageUrl: Logo must be a valid http(s) or relative path URL';
         }
+        if ($logoWidth === false || $logoWidth < 40 || $logoWidth > 400) {
+            $details[] = 'logoWidth: Logo width must be between 40 and 400 px';
+        }
+        if ($logoHeight === false || $logoHeight < 20 || $logoHeight > 120) {
+            $details[] = 'logoHeight: Logo height must be between 20 and 120 px';
+        }
         if (!self::isSafeImageUrl($servicesImageUrl)) {
             $details[] = 'servicesImageUrl: Services image must be a valid http(s) or relative path URL';
         }
@@ -362,6 +370,8 @@ final class Validator
                 'officeHours' => $officeHours,
                 'issuingAuthority' => $issuingAuthority,
                 'logoImageUrl' => $logoImageUrl,
+                'logoWidth' => (int) $logoWidth,
+                'logoHeight' => (int) $logoHeight,
                 'servicesImageUrl' => $servicesImageUrl,
                 'trainingImageUrl' => $trainingImageUrl,
             ],

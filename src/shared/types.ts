@@ -95,6 +95,8 @@ export interface SiteSettings {
   officeHours: string;
   issuingAuthority: string;
   logoImageUrl: string;
+  logoWidth: number;
+  logoHeight: number;
   servicesImageUrl: string;
   trainingImageUrl: string;
   updatedAt: string;

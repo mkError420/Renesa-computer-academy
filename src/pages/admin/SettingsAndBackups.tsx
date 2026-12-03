@@ -32,6 +32,8 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
     officeHours: '',
     issuingAuthority: '',
     logoImageUrl: '',
+    logoWidth: 240,
+    logoHeight: 48,
     servicesImageUrl: DEFAULT_SERVICES_IMAGE,
     trainingImageUrl: DEFAULT_TRAINING_IMAGE,
   });
@@ -52,6 +54,8 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
         officeHours: settings.officeHours,
         issuingAuthority: settings.issuingAuthority,
         logoImageUrl: settings.logoImageUrl || '',
+        logoWidth: settings.logoWidth || 240,
+        logoHeight: settings.logoHeight || 48,
         servicesImageUrl: settings.servicesImageUrl || DEFAULT_SERVICES_IMAGE,
         trainingImageUrl: settings.trainingImageUrl || DEFAULT_TRAINING_IMAGE,
       });
@@ -294,7 +298,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
                   <span className="text-xs text-[#57534E]">লোগো সেট করা নেই</span>
                 )}
               </div>
-              <div className="sm:col-span-8">
+              <div className="sm:col-span-8 space-y-3">
                 <input
                   type="text"
                   value={form.logoImageUrl}
@@ -302,7 +306,39 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
                   placeholder="https://example.com/logo.png অথবা /uploads/logo-....png"
                   className="w-full min-h-[40px] px-3 py-1.5 font-mono text-xs bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
                 />
-                <p className="mt-1.5 text-[11px] text-[#57534E]">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#1A1A19]">
+                      লোগোর প্রস্থ (Width px)
+                    </label>
+                    <input
+                      type="number"
+                      min={40}
+                      max={400}
+                      value={form.logoWidth}
+                      onChange={(e) =>
+                        setForm({ ...form, logoWidth: Math.max(40, Math.min(400, Number(e.target.value) || 240)) })
+                      }
+                      className="mt-1 w-full min-h-[38px] px-3 py-1 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#1A1A19]">
+                      লোগোর উচ্চতা (Height px)
+                    </label>
+                    <input
+                      type="number"
+                      min={20}
+                      max={120}
+                      value={form.logoHeight}
+                      onChange={(e) =>
+                        setForm({ ...form, logoHeight: Math.max(20, Math.min(120, Number(e.target.value) || 48)) })
+                      }
+                      className="mt-1 w-full min-h-[38px] px-3 py-1 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-[#57534E]">
                   JPG/PNG/WebP/GIF আপলোড করুন (সর্বোচ্চ ৮ MB), অথবা ছবির URL দিন। সংরক্ষণের পর লোগো হেডার ও ফুটারে দেখাবে।
                 </p>
               </div>

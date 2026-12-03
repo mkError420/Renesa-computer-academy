@@ -38,7 +38,9 @@ import {
   DEFAULT_ABOUT_CONTENT,
   DEFAULT_ABOUT_HEADING,
   DEFAULT_ABOUT_IMAGE_URL,
+  DEFAULT_LOGO_HEIGHT,
   DEFAULT_LOGO_IMAGE_URL,
+  DEFAULT_LOGO_WIDTH,
   DEFAULT_SERVICES_IMAGE_URL,
   DEFAULT_TRAINING_IMAGE_URL,
   DEFAULT_WHATSAPP_NUMBER,
@@ -110,6 +112,8 @@ interface SettingsRow {
   office_hours: string;
   issuing_authority: string;
   logo_image_url: string;
+  logo_width: number;
+  logo_height: number;
   services_image_url: string;
   training_image_url: string;
   updated_at: string;
@@ -233,6 +237,8 @@ function mapSettingsRow(row: SettingsRow): SiteSettings {
     officeHours: row.office_hours,
     issuingAuthority: row.issuing_authority,
     logoImageUrl: row.logo_image_url || DEFAULT_LOGO_IMAGE_URL,
+    logoWidth: Number(row.logo_width) || DEFAULT_LOGO_WIDTH,
+    logoHeight: Number(row.logo_height) || DEFAULT_LOGO_HEIGHT,
     servicesImageUrl: row.services_image_url || DEFAULT_SERVICES_IMAGE_URL,
     trainingImageUrl: row.training_image_url || DEFAULT_TRAINING_IMAGE_URL,
     updatedAt: row.updated_at,
@@ -316,6 +322,8 @@ export function createDatabase(dbFilePath?: string) {
       office_hours TEXT NOT NULL,
       issuing_authority TEXT NOT NULL,
       logo_image_url TEXT NOT NULL DEFAULT '',
+      logo_width INTEGER NOT NULL DEFAULT 240,
+      logo_height INTEGER NOT NULL DEFAULT 48,
       services_image_url TEXT NOT NULL DEFAULT '/src/assets/images/classic_advisory_hall_1796272461351.jpg',
       training_image_url TEXT NOT NULL DEFAULT '/src/assets/images/classic_seminar_room_1796272463110.jpg',
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -461,6 +469,12 @@ export function createDatabase(dbFilePath?: string) {
   if (!settingsCols.some((c) => c.name === 'logo_image_url')) {
     sqlite.exec(`ALTER TABLE site_settings ADD COLUMN logo_image_url TEXT NOT NULL DEFAULT '${DEFAULT_LOGO_IMAGE_URL}'`);
   }
+  if (!settingsCols.some((c) => c.name === 'logo_width')) {
+    sqlite.exec(`ALTER TABLE site_settings ADD COLUMN logo_width INTEGER NOT NULL DEFAULT ${DEFAULT_LOGO_WIDTH}`);
+  }
+  if (!settingsCols.some((c) => c.name === 'logo_height')) {
+    sqlite.exec(`ALTER TABLE site_settings ADD COLUMN logo_height INTEGER NOT NULL DEFAULT ${DEFAULT_LOGO_HEIGHT}`);
+  }
 
   const serviceCols = sqlite.prepare('PRAGMA table_info(services)').all() as Array<{ name: string }>;
   if (!serviceCols.some((c) => c.name === 'cover_image_url')) {
@@ -491,6 +505,8 @@ export function createDatabase(dbFilePath?: string) {
         office_hours = ?,
         issuing_authority = ?,
         logo_image_url = ?,
+        logo_width = ?,
+        logo_height = ?,
         services_image_url = ?,
         training_image_url = ?,
         updated_at = datetime('now')
@@ -695,6 +711,8 @@ export function createDatabase(dbFilePath?: string) {
         input.officeHours,
         input.issuingAuthority,
         input.logoImageUrl,
+        input.logoWidth,
+        input.logoHeight,
         input.servicesImageUrl,
         input.trainingImageUrl
       );

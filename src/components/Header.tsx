@@ -9,6 +9,8 @@ export type PageRoute = 'services' | 'about' | 'training' | 'verify' | 'jobs' | 
 interface HeaderProps {
   practiceName: string;
   logoImageUrl: string;
+  logoWidth?: number;
+  logoHeight?: number;
   currentRoute: PageRoute;
   onNavigate: (route: PageRoute) => void;
 }
@@ -21,7 +23,14 @@ const NAV_ITEMS: Array<{ route: PageRoute; label: string }> = [
   { route: 'jobs', label: 'চাকুরী' },
 ];
 
-export function Header({ practiceName, logoImageUrl, currentRoute, onNavigate }: HeaderProps) {
+export function Header({
+  practiceName,
+  logoImageUrl,
+  logoWidth = 240,
+  logoHeight = 48,
+  currentRoute,
+  onNavigate,
+}: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   function handleSelect(route: PageRoute) {
@@ -32,15 +41,20 @@ export function Header({ practiceName, logoImageUrl, currentRoute, onNavigate }:
   return (
     <header className="sticky top-0 z-30 bg-[#F8F7F4]/95 backdrop-blur-sm border-b border-[#DDD9D0]">
       <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Single-line serif wordmark */}
+        {/* Zone 1: Single-line serif wordmark / logo */}
         <button
           type="button"
           onClick={() => handleSelect('services')}
           aria-label={practiceName}
-          className="max-w-48 font-serif text-xl font-semibold tracking-tight text-[#1A1A19] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1B365D]"
+          className="font-serif text-xl font-semibold tracking-tight text-[#1A1A19] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1B365D]"
         >
             {logoImageUrl ? (
-              <img src={logoImageUrl} alt={practiceName} className="h-10 max-w-40 object-contain object-left" />
+              <img
+                src={logoImageUrl}
+                alt={practiceName}
+                style={{ width: `${logoWidth}px`, height: `${logoHeight}px` }}
+                className="max-w-full object-contain object-left"
+              />
             ) : (
               practiceName
             )}

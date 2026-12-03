@@ -130,6 +130,8 @@ export const certificateInputSchema = z.object({
 export const DEFAULT_SERVICES_IMAGE_URL = '/src/assets/images/classic_advisory_hall_1796272461351.jpg';
 export const DEFAULT_TRAINING_IMAGE_URL = '/src/assets/images/classic_seminar_room_1796272463110.jpg';
 export const DEFAULT_LOGO_IMAGE_URL = '';
+export const DEFAULT_LOGO_WIDTH = 240;
+export const DEFAULT_LOGO_HEIGHT = 48;
 export const DEFAULT_WHATSAPP_NUMBER = '+880 1792-785028';
 export const DEFAULT_ABOUT_HEADING = 'আমাদের কথা';
 export const DEFAULT_ABOUT_CONTENT =
@@ -165,6 +167,8 @@ export const settingsInputSchema = z.object({
     .optional()
     .default(DEFAULT_LOGO_IMAGE_URL)
     .refine((v) => v === '' || isSafeImageUrl(v), { message: 'Logo must be a valid http(s) or relative path URL' }),
+  logoWidth: z.coerce.number().int().min(40).max(400).optional().default(DEFAULT_LOGO_WIDTH),
+  logoHeight: z.coerce.number().int().min(20).max(120).optional().default(DEFAULT_LOGO_HEIGHT),
   servicesImageUrl: z
     .string()
     .trim()

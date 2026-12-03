@@ -149,6 +149,8 @@ export default function App() {
       <Header
         practiceName={practiceName}
         logoImageUrl={overview?.settings.logoImageUrl || ''}
+        logoWidth={overview?.settings.logoWidth ?? 240}
+        logoHeight={overview?.settings.logoHeight ?? 48}
         currentRoute={route}
         onNavigate={navigate}
       />

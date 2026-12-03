@@ -104,7 +104,7 @@ export function ServicesPage({
               )}
             </div>
             <figcaption className="mt-2.5 text-xs font-serif italic text-[#57534E]">
-              চিত্র ১ — কারিগরি পরামর্শ পর্যালোচনা ও আধুনিক সেমিনার স্টাডি কক্ষ।
+              রেনেশ কম্পিউটার, পাগলাপীর, রংপুর, বাংলাদেশ। 
             </figcaption>
           </figure>
         </div>

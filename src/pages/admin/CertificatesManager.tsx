@@ -1,0 +1,524 @@
+/**
+ * Admin Certificates Registry Manager — issue, edit, search, revoke/reinstate,
+ * and delete verifiable training certificates.
+ */
+import { useMemo, useState, type FormEvent } from 'react';
+import {
+  ApiError,
+  createAdminCertificate,
+  deleteAdminCertificate,
+  updateAdminCertificate,
+} from '../../client/api.ts';
+import type { CertificateRecord, CertificateStatus, TrainingTopic } from '../../shared/types.ts';
+
+interface CertificatesManagerProps {
+  token: string;
+  certificates: CertificateRecord[];
+  topics: TrainingTopic[];
+  defaultAuthority: string;
+  onRefresh: () => Promise<void>;
+}
+
+export function CertificatesManager({
+  token,
+  certificates,
+  topics,
+  defaultAuthority,
+  onRefresh,
+}: CertificatesManagerProps) {
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | CertificateStatus>('all');
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const [form, setForm] = useState({
+    certificateCode: '',
+    recipientName: '',
+    recipientEmail: '',
+    topicId: '' as string,
+    programTitle: '',
+    issueDate: today,
+    expiryDate: '',
+    status: 'valid' as CertificateStatus,
+    instructorName: 'Dr. Arthur Alden',
+    issuingAuthority: defaultAuthority || 'Alden Advisory Institute',
+    notes: '',
+  });
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return certificates.filter((cert) => {
+      if (statusFilter !== 'all' && cert.status !== statusFilter) return false;
+      if (q) {
+        const hay = `${cert.certificateCode} ${cert.recipientName} ${cert.recipientEmail} ${cert.programTitle}`.toLowerCase();
+        return hay.includes(q);
+      }
+      return true;
+    });
+  }, [certificates, search, statusFilter]);
+
+  function openCreate() {
+    const year = new Date().getFullYear();
+    const nextNumber = String(certificates.length + 1).padStart(3, '0');
+    const firstTopic = topics[0];
+    setEditingId(null);
+    setForm({
+      certificateCode: `CERT-${year}-${nextNumber}`,
+      recipientName: '',
+      recipientEmail: '',
+      topicId: firstTopic ? String(firstTopic.id) : '',
+      programTitle: firstTopic ? firstTopic.title : '',
+      issueDate: today,
+      expiryDate: '',
+      status: 'valid',
+      instructorName: 'Dr. Arthur Alden',
+      issuingAuthority: defaultAuthority || 'Alden Advisory Institute',
+      notes: '',
+    });
+    setFeedback(null);
+    setShowForm(true);
+  }
+
+  function openEdit(cert: CertificateRecord) {
+    setEditingId(cert.id);
+    setForm({
+      certificateCode: cert.certificateCode,
+      recipientName: cert.recipientName,
+      recipientEmail: cert.recipientEmail,
+      topicId: cert.topicId ? String(cert.topicId) : '',
+      programTitle: cert.programTitle,
+      issueDate: cert.issueDate,
+      expiryDate: cert.expiryDate || '',
+      status: cert.status,
+      instructorName: cert.instructorName,
+      issuingAuthority: cert.issuingAuthority,
+      notes: cert.notes || '',
+    });
+    setFeedback(null);
+    setShowForm(true);
+  }
+
+  function handleTopicChange(topicIdStr: string) {
+    const matched = topics.find((t) => String(t.id) === topicIdStr);
+    setForm((prev) => ({
+      ...prev,
+      topicId: topicIdStr,
+      programTitle: matched ? matched.title : prev.programTitle,
+    }));
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFeedback(null);
+    setSaving(true);
+    try {
+      const payload = {
+        certificateCode: form.certificateCode.trim().toUpperCase(),
+        recipientName: form.recipientName.trim(),
+        recipientEmail: form.recipientEmail.trim(),
+        topicId: form.topicId ? Number(form.topicId) : null,
+        programTitle: form.programTitle.trim(),
+        issueDate: form.issueDate,
+        expiryDate: form.expiryDate.trim() || null,
+        status: form.status,
+        instructorName: form.instructorName.trim(),
+        issuingAuthority: form.issuingAuthority.trim(),
+        notes: form.notes.trim(),
+      };
+
+      if (editingId === null) {
+        await createAdminCertificate(token, payload);
+        setFeedback({ type: 'success', text: `Certificate ${payload.certificateCode} issued.` });
+      } else {
+        await updateAdminCertificate(token, editingId, payload);
+        setFeedback({ type: 'success', text: `Certificate ${payload.certificateCode} updated.` });
+      }
+
+      setShowForm(false);
+      setEditingId(null);
+      await onRefresh();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'Unable to save certificate.',
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleStatus(cert: CertificateRecord) {
+    setFeedback(null);
+    const nextStatus: CertificateStatus = cert.status === 'revoked' ? 'valid' : 'revoked';
+    try {
+      await updateAdminCertificate(token, cert.id, {
+        certificateCode: cert.certificateCode,
+        recipientName: cert.recipientName,
+        recipientEmail: cert.recipientEmail,
+        topicId: cert.topicId,
+        programTitle: cert.programTitle,
+        issueDate: cert.issueDate,
+        expiryDate: cert.expiryDate,
+        status: nextStatus,
+        instructorName: cert.instructorName,
+        issuingAuthority: cert.issuingAuthority,
+        notes: cert.notes,
+      });
+      setFeedback({
+        type: 'success',
+        text: `Certificate ${cert.certificateCode} marked as ${nextStatus}.`,
+      });
+      await onRefresh();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'Unable to update certificate status.',
+      });
+    }
+  }
+
+  async function handleDelete(id: number) {
+    setFeedback(null);
+    try {
+      await deleteAdminCertificate(token, id);
+      setConfirmDeleteId(null);
+      setFeedback({ type: 'success', text: 'Certificate removed from registry.' });
+      await onRefresh();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'Unable to delete certificate.',
+      });
+    }
+  }
+
+  function statusClass(status: CertificateStatus): string {
+    if (status === 'valid') return 'text-[#14532D]';
+    if (status === 'expired') return 'text-[#92400E]';
+    return 'text-[#881337]';
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#DDD9D0]">
+        <div>
+          <h2 className="font-serif text-2xl font-medium text-[#1A1A19]">Certificate Registry</h2>
+          <p className="mt-1 text-xs text-[#57534E]">
+            Issue new completion credentials, update validity dates, or revoke active records.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openCreate}
+          className="min-h-[40px] px-4 py-2 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] whitespace-nowrap cursor-pointer"
+        >
+          Issue Certificate
+        </button>
+      </div>
+
+      {feedback && (
+        <div
+          role={feedback.type === 'error' ? 'alert' : 'status'}
+          className={`px-4 py-3 text-sm border ${
+            feedback.type === 'error'
+              ? 'border-[#881337]/30 bg-[#FDF2F4] text-[#881337]'
+              : 'border-[#14532D]/30 bg-[#F2F9F4] text-[#14532D]'
+          }`}
+        >
+          {feedback.text}
+        </div>
+      )}
+
+      {showForm && (
+        <form onSubmit={handleSubmit} className="bg-white border border-[#DDD9D0] p-6 space-y-4">
+          <div className="flex items-center justify-between border-b border-[#EBE7DF] pb-3">
+            <h3 className="font-serif text-lg font-medium text-[#1A1A19]">
+              {editingId === null ? 'Issue New Certificate' : 'Edit Certificate Record'}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              className="text-xs font-medium text-[#57534E] hover:text-[#1A1A19] cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#1A1A19]">
+                Certificate ID Number
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="CERT-2026-004"
+                value={form.certificateCode}
+                onChange={(e) => setForm({ ...form, certificateCode: e.target.value })}
+                className="mt-1 w-full min-h-[40px] px-3 py-1.5 font-mono text-sm uppercase bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1A1A19]">Status</label>
+              <select
+                value={form.status}
+                onChange={(e) => setForm({ ...form, status: e.target.value as CertificateStatus })}
+                className="mt-1 w-full min-h-[40px] px-3 py-1.5 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+              >
+                <option value="valid">Valid</option>
+                <option value="expired">Expired</option>
+                <option value="revoked">Revoked</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1A1A19]">Recipient Name</label>
+              <input
+                type="text"
+                required
+                value={form.recipientName}
+                onChange={(e) => setForm({ ...form, recipientName: e.target.value })}
+                className="mt-1 w-full min-h-[40px] px-3 py-1.5 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1A1A19]">
+                Recipient Email (Private Admin Record)
+              </label>
+              <input
+                type="email"
+                required
+                value={form.recipientEmail}
+                onChange={(e) => setForm({ ...form, recipientEmail: e.target.value })}
+                className="mt-1 w-full min-h-[40px] px-3 py-1.5 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1A1A19]">
+                Linked Training Topic (Optional)
+              </label>
+              <select
+                value={form.topicId}
+                onChange={(e) => handleTopicChange(e.target.value)}
+                className="mt-1 w-full min-h-[40px] px-3 py-1.5 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+              >
+                <option value="">Custom / Unlinked Program</option>
+                {topics.map((topic) => (
+                  <option key={topic.id} value={topic.id}>
+                    {topic.courseCode} — {topic.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1A1A19]">Program Title</label>
+              <input
+                type="text"
+                required
+                value={form.programTitle}
+                onChange={(e) => setForm({ ...form, programTitle: e.target.value })}
+                className="mt-1 w-full min-h-[40px] px-3 py-1.5 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1A1A19]">Issue Date</label>
+              <input
+                type="date"
+                required
+                value={form.issueDate}
+                onChange={(e) => setForm({ ...form, issueDate: e.target.value })}
+                className="mt-1 w-full min-h-[40px] px-3 py-1.5 font-mono text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1A1A19]">
+                Expiry Date (Leave blank if non-expiring)
+              </label>
+              <input
+                type="date"
+                value={form.expiryDate}
+                onChange={(e) => setForm({ ...form, expiryDate: e.target.value })}
+                className="mt-1 w-full min-h-[40px] px-3 py-1.5 font-mono text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1A1A19]">Lead Instructor</label>
+              <input
+                type="text"
+                required
+                value={form.instructorName}
+                onChange={(e) => setForm({ ...form, instructorName: e.target.value })}
+                className="mt-1 w-full min-h-[40px] px-3 py-1.5 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1A1A19]">
+                Issuing Authority
+              </label>
+              <input
+                type="text"
+                required
+                value={form.issuingAuthority}
+                onChange={(e) => setForm({ ...form, issuingAuthority: e.target.value })}
+                className="mt-1 w-full min-h-[40px] px-3 py-1.5 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold text-[#1A1A19]">
+                Internal Notes (Private)
+              </label>
+              <textarea
+                rows={2}
+                value={form.notes}
+                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                className="mt-1 w-full px-3 py-2 text-sm bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="pt-2 flex items-center gap-3">
+            <button
+              type="submit"
+              disabled={saving}
+              className="min-h-[40px] px-5 py-2 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] disabled:opacity-60 cursor-pointer"
+            >
+              {saving ? 'Saving...' : editingId === null ? 'Issue Certificate' : 'Update Certificate'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              className="min-h-[40px] px-4 py-2 text-xs font-medium border border-[#C5BFB3] bg-white text-[#1A1A19] cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Filter Bar */}
+      <div className="flex flex-col sm:flex-row gap-3 justify-between">
+        <div className="flex flex-wrap gap-1.5">
+          {(['all', 'valid', 'expired', 'revoked'] as const).map((status) => (
+            <button
+              key={status}
+              type="button"
+              onClick={() => setStatusFilter(status)}
+              className={`min-h-[36px] px-3 py-1 text-xs font-medium border capitalize cursor-pointer ${
+                statusFilter === status
+                  ? 'bg-[#1B365D] text-white border-[#1B365D]'
+                  : 'bg-white text-[#1A1A19] border-[#DDD9D0] hover:border-[#1A1A19]'
+              }`}
+            >
+              {status === 'all' ? 'All Records' : status}
+            </button>
+          ))}
+        </div>
+
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search ID, recipient, or program"
+          className="min-h-[36px] sm:w-72 px-3 py-1 text-sm bg-white border border-[#C5BFB3] focus:border-[#1B365D] focus:outline-none"
+        />
+      </div>
+
+      <div className="bg-white border border-[#DDD9D0] overflow-x-auto">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="border-b border-[#DDD9D0] bg-[#F1EFEA] text-xs font-semibold text-[#57534E]">
+              <th className="py-3 px-4">Certificate ID</th>
+              <th className="py-3 px-4">Recipient &amp; Program</th>
+              <th className="py-3 px-4">Issued / Expires</th>
+              <th className="py-3 px-4">Status</th>
+              <th className="py-3 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#EBE7DF] text-sm">
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="py-8 px-4 text-center text-sm text-[#57534E]">
+                  No certificates match this filter.
+                </td>
+              </tr>
+            ) : (
+              filtered.map((cert) => (
+                <tr key={cert.id} className="hover:bg-[#FAF9F6]">
+                  <td className="py-3.5 px-4 font-mono text-xs font-medium text-[#1B365D] whitespace-nowrap tabular-nums">
+                    {cert.certificateCode}
+                  </td>
+                  <td className="py-3.5 px-4">
+                    <p className="font-medium text-[#1A1A19]">{cert.recipientName}</p>
+                    <p className="text-xs text-[#57534E]">{cert.programTitle}</p>
+                  </td>
+                  <td className="py-3.5 px-4 font-mono text-xs text-[#57534E] whitespace-nowrap tabular-nums">
+                    <div>{cert.issueDate}</div>
+                    <div>{cert.expiryDate ? `Exp: ${cert.expiryDate}` : 'No Expiry'}</div>
+                  </td>
+                  <td className="py-3.5 px-4 text-xs font-semibold capitalize whitespace-nowrap">
+                    <span className={statusClass(cert.status)}>{cert.status}</span>
+                  </td>
+                  <td className="py-3.5 px-4 text-right whitespace-nowrap text-xs space-x-3">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(cert)}
+                      className="text-[#1B365D] font-medium hover:underline cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void toggleStatus(cert)}
+                      className="text-[#92400E] hover:underline cursor-pointer"
+                    >
+                      {cert.status === 'revoked' ? 'Reinstate' : 'Revoke'}
+                    </button>
+                    {confirmDeleteId === cert.id ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(cert.id)}
+                          className="text-[#881337] font-semibold hover:underline cursor-pointer"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="text-[#57534E] hover:underline cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(cert.id)}
+                        className="text-[#881337] hover:underline cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

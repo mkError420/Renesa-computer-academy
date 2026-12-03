@@ -1,0 +1,788 @@
+<?php
+declare(strict_types=1);
+
+namespace AldenAdvisory;
+
+use PDO;
+use RuntimeException;
+
+/**
+ * Full MySQL PDO repository implementing all public and admin operations
+ * matching the Node/Express API contract.
+ */
+final class AppRepository
+{
+    public function __construct(private readonly PDO $pdo)
+    {
+    }
+
+    // -------------------------------------------------------------------------
+    // Site Settings & Public Overview
+    // -------------------------------------------------------------------------
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getSettings(): array
+    {
+        $stmt = $this->pdo->query('SELECT * FROM site_settings WHERE id = 1 LIMIT 1');
+        $row = $stmt->fetch();
+        if (!$row) {
+            return [
+                'practiceName' => 'Alden Advisory',
+                'tagline' => 'Systems Architecture, Security Engineering & Technical Education',
+                'heroHeading' => 'Disciplined engineering advisory and accredited technical training.',
+                'heroSummary' => 'We partner with engineering leadership to strengthen software architecture, harden relational data systems, and deliver rigorous practitioner training backed by verifiable credentials.',
+                'contactEmail' => 'inquiries@aldenadvisory.example',
+                'officeLocation' => 'Boston & Remote Worldwide',
+                'officeHours' => 'Monday – Friday, 09:00 – 17:30 EST',
+                'issuingAuthority' => 'Alden Advisory Institute',
+                'updatedAt' => gmdate('c'),
+            ];
+        }
+        return $this->mapSettingsRow($row);
+    }
+
+    /**
+     * @param array<string, string> $input
+     * @return array<string, mixed>
+     */
+    public function updateSettings(array $input): array
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE site_settings
+                SET practice_name = :practice_name,
+                    tagline = :tagline,
+                    hero_heading = :hero_heading,
+                    hero_summary = :hero_summary,
+                    contact_email = :contact_email,
+                    office_location = :office_location,
+                    office_hours = :office_hours,
+                    issuing_authority = :issuing_authority,
+                    updated_at = CURRENT_TIMESTAMP
+              WHERE id = 1'
+        );
+        $stmt->execute([
+            ':practice_name' => $input['practiceName'],
+            ':tagline' => $input['tagline'],
+            ':hero_heading' => $input['heroHeading'],
+            ':hero_summary' => $input['heroSummary'],
+            ':contact_email' => $input['contactEmail'],
+            ':office_location' => $input['officeLocation'],
+            ':office_hours' => $input['officeHours'],
+            ':issuing_authority' => $input['issuingAuthority'],
+        ]);
+        return $this->getSettings();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getPublicOverview(): array
+    {
+        $settings = $this->getSettings();
+        $services = $this->listServices(false);
+        $topics = $this->listTopics(false);
+        $allCerts = $this->listCertificates();
+
+        $validCerts = array_values(array_filter(
+            $allCerts,
+            static fn (array $c): bool => CertificateRepository::resolveEffectiveStatus($c['status'], $c['expiryDate']) === 'valid'
+        ));
+
+        $sampleCodes = [];
+        $firstValid = null;
+        $firstExpired = null;
+        $firstRevoked = null;
+
+        foreach ($allCerts as $cert) {
+            $eff = CertificateRepository::resolveEffectiveStatus($cert['status'], $cert['expiryDate']);
+            if ($firstValid === null && $eff === 'valid') {
+                $firstValid = $cert;
+            } elseif ($firstExpired === null && $eff === 'expired') {
+                $firstExpired = $cert;
+            } elseif ($firstRevoked === null && $cert['status'] === 'revoked') {
+                $firstRevoked = $cert;
+            }
+        }
+
+        if ($firstValid !== null) {
+            $sampleCodes[] = ['code' => $firstValid['certificateCode'], 'label' => 'Valid'];
+        }
+        if ($firstExpired !== null) {
+            $sampleCodes[] = ['code' => $firstExpired['certificateCode'], 'label' => 'Expired'];
+        }
+        if ($firstRevoked !== null) {
+            $sampleCodes[] = ['code' => $firstRevoked['certificateCode'], 'label' => 'Revoked'];
+        }
+
+        return [
+            'settings' => $settings,
+            'counts' => [
+                'services' => count($services),
+                'topics' => count($topics),
+                'validCertificates' => count($validCerts),
+            ],
+            'sampleCodes' => $sampleCodes,
+        ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Services
+    // -------------------------------------------------------------------------
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listServices(bool $includeUnpublished): array
+    {
+        $sql = $includeUnpublished
+            ? 'SELECT * FROM services ORDER BY sort_order ASC, id ASC'
+            : 'SELECT * FROM services WHERE is_published = 1 ORDER BY sort_order ASC, id ASC';
+        $rows = $this->pdo->query($sql)->fetchAll();
+        return array_map([$this, 'mapServiceRow'], $rows);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getServiceById(int $id): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM services WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+        return $row ? $this->mapServiceRow($row) : null;
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    public function createService(array $input): array
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO services (
+                title, category, engagement_model, typical_duration, summary,
+                deliverables_json, sort_order, is_published
+             ) VALUES (
+                :title, :category, :engagement_model, :typical_duration, :summary,
+                :deliverables_json, :sort_order, :is_published
+             )'
+        );
+        $stmt->execute([
+            ':title' => $input['title'],
+            ':category' => $input['category'],
+            ':engagement_model' => $input['engagementModel'],
+            ':typical_duration' => $input['typicalDuration'],
+            ':summary' => $input['summary'],
+            ':deliverables_json' => json_encode($input['deliverables'], JSON_UNESCAPED_UNICODE),
+            ':sort_order' => (int) $input['sortOrder'],
+            ':is_published' => $input['isPublished'] ? 1 : 0,
+        ]);
+
+        return $this->getServiceById((int) $this->pdo->lastInsertId()) ?? [];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>|null
+     */
+    public function updateService(int $id, array $input): ?array
+    {
+        if ($this->getServiceById($id) === null) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'UPDATE services
+                SET title = :title,
+                    category = :category,
+                    engagement_model = :engagement_model,
+                    typical_duration = :typical_duration,
+                    summary = :summary,
+                    deliverables_json = :deliverables_json,
+                    sort_order = :sort_order,
+                    is_published = :is_published,
+                    updated_at = CURRENT_TIMESTAMP
+              WHERE id = :id'
+        );
+        $stmt->execute([
+            ':title' => $input['title'],
+            ':category' => $input['category'],
+            ':engagement_model' => $input['engagementModel'],
+            ':typical_duration' => $input['typicalDuration'],
+            ':summary' => $input['summary'],
+            ':deliverables_json' => json_encode($input['deliverables'], JSON_UNESCAPED_UNICODE),
+            ':sort_order' => (int) $input['sortOrder'],
+            ':is_published' => $input['isPublished'] ? 1 : 0,
+            ':id' => $id,
+        ]);
+
+        return $this->getServiceById($id);
+    }
+
+    public function deleteService(int $id): bool
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM services WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return $stmt->rowCount() > 0;
+    }
+
+    // -------------------------------------------------------------------------
+    // Training Topics
+    // -------------------------------------------------------------------------
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listTopics(bool $includeUnpublished): array
+    {
+        $sql = $includeUnpublished
+            ? 'SELECT * FROM training_topics ORDER BY course_code ASC, id ASC'
+            : 'SELECT * FROM training_topics WHERE is_published = 1 ORDER BY course_code ASC, id ASC';
+        $rows = $this->pdo->query($sql)->fetchAll();
+        return array_map([$this, 'mapTopicRow'], $rows);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getTopicById(int $id): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM training_topics WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+        return $row ? $this->mapTopicRow($row) : null;
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    public function createTopic(array $input): array
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO training_topics (
+                course_code, title, category, level, duration, format, audience,
+                summary, syllabus_json, is_published
+             ) VALUES (
+                :course_code, :title, :category, :level, :duration, :format, :audience,
+                :summary, :syllabus_json, :is_published
+             )'
+        );
+        $stmt->execute([
+            ':course_code' => $input['courseCode'],
+            ':title' => $input['title'],
+            ':category' => $input['category'],
+            ':level' => $input['level'],
+            ':duration' => $input['duration'],
+            ':format' => $input['format'],
+            ':audience' => $input['audience'],
+            ':summary' => $input['summary'],
+            ':syllabus_json' => json_encode($input['syllabus'], JSON_UNESCAPED_UNICODE),
+            ':is_published' => $input['isPublished'] ? 1 : 0,
+        ]);
+
+        return $this->getTopicById((int) $this->pdo->lastInsertId()) ?? [];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>|null
+     */
+    public function updateTopic(int $id, array $input): ?array
+    {
+        if ($this->getTopicById($id) === null) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'UPDATE training_topics
+                SET course_code = :course_code,
+                    title = :title,
+                    category = :category,
+                    level = :level,
+                    duration = :duration,
+                    format = :format,
+                    audience = :audience,
+                    summary = :summary,
+                    syllabus_json = :syllabus_json,
+                    is_published = :is_published,
+                    updated_at = CURRENT_TIMESTAMP
+              WHERE id = :id'
+        );
+        $stmt->execute([
+            ':course_code' => $input['courseCode'],
+            ':title' => $input['title'],
+            ':category' => $input['category'],
+            ':level' => $input['level'],
+            ':duration' => $input['duration'],
+            ':format' => $input['format'],
+            ':audience' => $input['audience'],
+            ':summary' => $input['summary'],
+            ':syllabus_json' => json_encode($input['syllabus'], JSON_UNESCAPED_UNICODE),
+            ':is_published' => $input['isPublished'] ? 1 : 0,
+            ':id' => $id,
+        ]);
+
+        return $this->getTopicById($id);
+    }
+
+    public function deleteTopic(int $id): bool
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM training_topics WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return $stmt->rowCount() > 0;
+    }
+
+    // -------------------------------------------------------------------------
+    // Certificates
+    // -------------------------------------------------------------------------
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listCertificates(): array
+    {
+        $rows = $this->pdo
+            ->query('SELECT * FROM certificates ORDER BY issue_date DESC, id DESC')
+            ->fetchAll();
+        return array_map([$this, 'mapCertificateRow'], $rows);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getCertificateById(int $id): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM certificates WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+        return $row ? $this->mapCertificateRow($row) : null;
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    public function createCertificate(array $input): array
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO certificates (
+                certificate_code, recipient_name, recipient_email, topic_id, program_title,
+                issue_date, expiry_date, status, instructor_name, issuing_authority, notes
+             ) VALUES (
+                :certificate_code, :recipient_name, :recipient_email, :topic_id, :program_title,
+                :issue_date, :expiry_date, :status, :instructor_name, :issuing_authority, :notes
+             )'
+        );
+        $stmt->execute([
+            ':certificate_code' => $input['certificateCode'],
+            ':recipient_name' => $input['recipientName'],
+            ':recipient_email' => $input['recipientEmail'],
+            ':topic_id' => $input['topicId'],
+            ':program_title' => $input['programTitle'],
+            ':issue_date' => $input['issueDate'],
+            ':expiry_date' => $input['expiryDate'],
+            ':status' => $input['status'],
+            ':instructor_name' => $input['instructorName'],
+            ':issuing_authority' => $input['issuingAuthority'],
+            ':notes' => $input['notes'],
+        ]);
+
+        return $this->getCertificateById((int) $this->pdo->lastInsertId()) ?? [];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>|null
+     */
+    public function updateCertificate(int $id, array $input): ?array
+    {
+        if ($this->getCertificateById($id) === null) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'UPDATE certificates
+                SET certificate_code = :certificate_code,
+                    recipient_name = :recipient_name,
+                    recipient_email = :recipient_email,
+                    topic_id = :topic_id,
+                    program_title = :program_title,
+                    issue_date = :issue_date,
+                    expiry_date = :expiry_date,
+                    status = :status,
+                    instructor_name = :instructor_name,
+                    issuing_authority = :issuing_authority,
+                    notes = :notes,
+                    updated_at = CURRENT_TIMESTAMP
+              WHERE id = :id'
+        );
+        $stmt->execute([
+            ':certificate_code' => $input['certificateCode'],
+            ':recipient_name' => $input['recipientName'],
+            ':recipient_email' => $input['recipientEmail'],
+            ':topic_id' => $input['topicId'],
+            ':program_title' => $input['programTitle'],
+            ':issue_date' => $input['issueDate'],
+            ':expiry_date' => $input['expiryDate'],
+            ':status' => $input['status'],
+            ':instructor_name' => $input['instructorName'],
+            ':issuing_authority' => $input['issuingAuthority'],
+            ':notes' => $input['notes'],
+            ':id' => $id,
+        ]);
+
+        return $this->getCertificateById($id);
+    }
+
+    public function deleteCertificate(int $id): bool
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM certificates WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return $stmt->rowCount() > 0;
+    }
+
+    // -------------------------------------------------------------------------
+    // Admin Users
+    // -------------------------------------------------------------------------
+
+    public function hasDatabaseAdmin(): bool
+    {
+        $count = (int) $this->pdo->query('SELECT COUNT(*) FROM admin_users')->fetchColumn();
+        return $count > 0;
+    }
+
+    /**
+     * @return array{id: int, email: string}|null
+     */
+    public function claimInitialAdmin(string $email, string $passwordHash): ?array
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $count = (int) $this->pdo->query('SELECT COUNT(*) FROM admin_users FOR UPDATE')->fetchColumn();
+            if ($count > 0) {
+                $this->pdo->rollBack();
+                return null;
+            }
+            $stmt = $this->pdo->prepare(
+                'INSERT INTO admin_users (email, password_hash) VALUES (:email, :password_hash)'
+            );
+            $normalizedEmail = strtolower(trim($email));
+            $stmt->execute([
+                ':email' => $normalizedEmail,
+                ':password_hash' => $passwordHash,
+            ]);
+            $id = (int) $this->pdo->lastInsertId();
+            $this->pdo->commit();
+            return ['id' => $id, 'email' => $normalizedEmail];
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function findAdminByEmail(?string $email): ?array
+    {
+        if ($email !== null && $email !== '') {
+            $stmt = $this->pdo->prepare('SELECT * FROM admin_users WHERE LOWER(email) = LOWER(:email) LIMIT 1');
+            $stmt->execute([':email' => $email]);
+            $row = $stmt->fetch();
+            return $row ?: null;
+        }
+        $row = $this->pdo->query('SELECT * FROM admin_users ORDER BY id ASC LIMIT 1')->fetch();
+        return $row ?: null;
+    }
+
+    // -------------------------------------------------------------------------
+    // Dashboard & Backups
+    // -------------------------------------------------------------------------
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function getRecentVerifications(int $limit = 10): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id, certificate_code, outcome, checked_at
+               FROM verification_logs
+              ORDER BY id DESC
+              LIMIT :lim'
+        );
+        $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        $rows = $stmt->fetchAll();
+
+        return array_map(static fn (array $r): array => [
+            'id' => (int) $r['id'],
+            'certificateCode' => (string) $r['certificate_code'],
+            'outcome' => (string) $r['outcome'],
+            'checkedAt' => (string) $r['checked_at'],
+        ], $rows);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getDashboardStats(string $backupDir): array
+    {
+        $services = $this->listServices(true);
+        $topics = $this->listTopics(true);
+        $certs = $this->listCertificates();
+
+        $validCertificates = 0;
+        $revokedCertificates = 0;
+        $expiredCertificates = 0;
+
+        foreach ($certs as $cert) {
+            $eff = CertificateRepository::resolveEffectiveStatus($cert['status'], $cert['expiryDate']);
+            if ($eff === 'valid') {
+                $validCertificates++;
+            } elseif ($eff === 'revoked') {
+                $revokedCertificates++;
+            } else {
+                $expiredCertificates++;
+            }
+        }
+
+        $publishedServices = count(array_filter($services, static fn (array $s): bool => (bool) $s['isPublished']));
+        $publishedTopics = count(array_filter($topics, static fn (array $t): bool => (bool) $t['isPublished']));
+        $backups = $this->listBackups($backupDir);
+
+        return [
+            'totalServices' => count($services),
+            'publishedServices' => $publishedServices,
+            'totalTopics' => count($topics),
+            'publishedTopics' => $publishedTopics,
+            'totalCertificates' => count($certs),
+            'validCertificates' => $validCertificates,
+            'revokedCertificates' => $revokedCertificates,
+            'expiredCertificates' => $expiredCertificates,
+            'recentVerifications' => $this->getRecentVerifications(10),
+            'latestBackup' => $backups[0] ?? null,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function createBackupSnapshot(string $backupDir): array
+    {
+        if (!is_dir($backupDir) && !mkdir($backupDir, 0750, true) && !is_dir($backupDir)) {
+            throw new RuntimeException('Unable to create backup directory.');
+        }
+
+        $resolvedDir = realpath($backupDir);
+        if ($resolvedDir === false) {
+            throw new RuntimeException('Invalid backup directory.');
+        }
+
+        $ms = (int) (microtime(true) * 1000) % 1000;
+        $filename = sprintf('backup-%s-%03dZ.json', gmdate('Y-m-d\TH-i-s'), $ms);
+        $targetFile = $resolvedDir . DIRECTORY_SEPARATOR . $filename;
+
+        $services = $this->listServices(true);
+        $topics = $this->listTopics(true);
+        $certificates = $this->listCertificates();
+        $settings = $this->getSettings();
+        $exportedAt = gmdate('c');
+
+        $payload = [
+            'schemaVersion' => '1.0',
+            'exportedAt' => $exportedAt,
+            'counts' => [
+                'services' => count($services),
+                'topics' => count($topics),
+                'certificates' => count($certificates),
+            ],
+            'data' => [
+                'settings' => $settings,
+                'services' => $services,
+                'trainingTopics' => $topics,
+                'certificates' => $certificates,
+            ],
+        ];
+
+        $serialized = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($serialized === false || file_put_contents($targetFile, $serialized) === false) {
+            throw new RuntimeException('Unable to write backup snapshot.');
+        }
+
+        return [
+            'filename' => $filename,
+            'createdAt' => $exportedAt,
+            'sizeBytes' => (int) filesize($targetFile),
+            'serviceCount' => count($services),
+            'topicCount' => count($topics),
+            'certificateCount' => count($certificates),
+        ];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listBackups(string $backupDir): array
+    {
+        $resolvedDir = realpath($backupDir);
+        if ($resolvedDir === false || !is_dir($resolvedDir)) {
+            return [];
+        }
+
+        $entries = scandir($resolvedDir);
+        if ($entries === false) {
+            return [];
+        }
+
+        $files = array_values(array_filter(
+            $entries,
+            static fn (string $f): bool => Validator::isSafeBackupFilename($f)
+        ));
+        rsort($files, SORT_STRING);
+
+        $records = [];
+        foreach ($files as $filename) {
+            $path = $resolvedDir . DIRECTORY_SEPARATOR . $filename;
+            if (!is_file($path)) {
+                continue;
+            }
+            $raw = file_get_contents($path);
+            $parsed = is_string($raw) ? json_decode($raw, true) : null;
+            if (!is_array($parsed)) {
+                continue;
+            }
+            $records[] = [
+                'filename' => $filename,
+                'createdAt' => (string) ($parsed['exportedAt'] ?? gmdate('c', (int) filemtime($path))),
+                'sizeBytes' => (int) filesize($path),
+                'serviceCount' => (int) ($parsed['counts']['services'] ?? 0),
+                'topicCount' => (int) ($parsed['counts']['topics'] ?? 0),
+                'certificateCount' => (int) ($parsed['counts']['certificates'] ?? 0),
+            ];
+        }
+
+        return $records;
+    }
+
+    public function readBackupFile(string $backupDir, string $filename): ?string
+    {
+        if (!Validator::isSafeBackupFilename($filename)) {
+            return null;
+        }
+        $resolvedDir = realpath($backupDir);
+        if ($resolvedDir === false) {
+            return null;
+        }
+        $target = realpath($resolvedDir . DIRECTORY_SEPARATOR . $filename);
+        if ($target === false || !str_starts_with($target, $resolvedDir . DIRECTORY_SEPARATOR) || !is_file($target)) {
+            return null;
+        }
+        $content = file_get_contents($target);
+        return is_string($content) ? $content : null;
+    }
+
+    // -------------------------------------------------------------------------
+    // Row Mappers
+    // -------------------------------------------------------------------------
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function mapServiceRow(array $row): array
+    {
+        return [
+            'id' => (int) $row['id'],
+            'title' => (string) $row['title'],
+            'category' => (string) $row['category'],
+            'engagementModel' => (string) $row['engagement_model'],
+            'typicalDuration' => (string) $row['typical_duration'],
+            'summary' => (string) $row['summary'],
+            'deliverables' => $this->decodeJsonArray((string) $row['deliverables_json']),
+            'sortOrder' => (int) $row['sort_order'],
+            'isPublished' => ((int) $row['is_published']) === 1,
+            'createdAt' => (string) $row['created_at'],
+            'updatedAt' => (string) $row['updated_at'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function mapTopicRow(array $row): array
+    {
+        return [
+            'id' => (int) $row['id'],
+            'courseCode' => (string) $row['course_code'],
+            'title' => (string) $row['title'],
+            'category' => (string) $row['category'],
+            'level' => (string) $row['level'],
+            'duration' => (string) $row['duration'],
+            'format' => (string) $row['format'],
+            'audience' => (string) $row['audience'],
+            'summary' => (string) $row['summary'],
+            'syllabus' => $this->decodeJsonArray((string) $row['syllabus_json']),
+            'isPublished' => ((int) $row['is_published']) === 1,
+            'createdAt' => (string) $row['created_at'],
+            'updatedAt' => (string) $row['updated_at'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function mapCertificateRow(array $row): array
+    {
+        return [
+            'id' => (int) $row['id'],
+            'certificateCode' => (string) $row['certificate_code'],
+            'recipientName' => (string) $row['recipient_name'],
+            'recipientEmail' => (string) $row['recipient_email'],
+            'topicId' => $row['topic_id'] !== null ? (int) $row['topic_id'] : null,
+            'programTitle' => (string) $row['program_title'],
+            'issueDate' => (string) $row['issue_date'],
+            'expiryDate' => $row['expiry_date'] !== null ? (string) $row['expiry_date'] : null,
+            'status' => (string) $row['status'],
+            'instructorName' => (string) $row['instructor_name'],
+            'issuingAuthority' => (string) $row['issuing_authority'],
+            'notes' => (string) ($row['notes'] ?? ''),
+            'createdAt' => (string) $row['created_at'],
+            'updatedAt' => (string) $row['updated_at'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function mapSettingsRow(array $row): array
+    {
+        return [
+            'practiceName' => (string) $row['practice_name'],
+            'tagline' => (string) $row['tagline'],
+            'heroHeading' => (string) $row['hero_heading'],
+            'heroSummary' => (string) $row['hero_summary'],
+            'contactEmail' => (string) $row['contact_email'],
+            'officeLocation' => (string) $row['office_location'],
+            'officeHours' => (string) $row['office_hours'],
+            'issuingAuthority' => (string) $row['issuing_authority'],
+            'updatedAt' => (string) $row['updated_at'],
+        ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function decodeJsonArray(string $raw): array
+    {
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            return [];
+        }
+        return array_map(static fn (mixed $v): string => (string) $v, $decoded);
+    }
+}

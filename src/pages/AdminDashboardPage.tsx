@@ -1,0 +1,374 @@
+/**
+ * Page 3: Protected Admin Dashboard Workspace.
+ * Classic institutional console with sidebar navigation, overview audit log,
+ * and full CRUD for Services, Training Topics, Certificates, Settings, and Backups.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ApiError,
+  fetchAdminAuthStatus,
+  fetchAdminBackups,
+  fetchAdminCertificates,
+  fetchAdminDashboard,
+  fetchAdminServices,
+  fetchAdminSettings,
+  fetchAdminTopics,
+  logoutAdmin,
+} from '../client/api.ts';
+import type {
+  AdminAuthStatus,
+  AdminDashboardStats,
+  BackupRecord,
+  CertificateRecord,
+  ServiceItem,
+  SiteSettings,
+  TrainingTopic,
+} from '../shared/types.ts';
+import { AdminAuthGate } from './admin/AdminAuthGate.tsx';
+import { CertificatesManager } from './admin/CertificatesManager.tsx';
+import { ServicesManager } from './admin/ServicesManager.tsx';
+import { BackupsManager, SettingsManager } from './admin/SettingsAndBackups.tsx';
+import { TopicsManager } from './admin/TopicsManager.tsx';
+
+type AdminTab = 'overview' | 'services' | 'topics' | 'certificates' | 'settings' | 'backups';
+
+interface AdminDashboardPageProps {
+  token: string | null;
+  adminEmail: string | null;
+  onSessionChange: (token: string | null, email: string | null) => void;
+  onPublicDataMutated: () => Promise<void>;
+}
+
+const SIDEBAR_TABS: Array<{ id: AdminTab; label: string }> = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'services', label: 'Services' },
+  { id: 'topics', label: 'Training Topics' },
+  { id: 'certificates', label: 'Certificates' },
+  { id: 'settings', label: 'Site Settings' },
+  { id: 'backups', label: 'Backups & Exports' },
+];
+
+export function AdminDashboardPage({
+  token,
+  adminEmail,
+  onSessionChange,
+  onPublicDataMutated,
+}: AdminDashboardPageProps) {
+  const [authStatus, setAuthStatus] = useState<AdminAuthStatus | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+
+  const [stats, setStats] = useState<AdminDashboardStats | null>(null);
+  const [services, setServices] = useState<ServiceItem[]>([]);
+  const [topics, setTopics] = useState<TrainingTopic[]>([]);
+  const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
+  const [settings, setSettings] = useState<SiteSettings | null>(null);
+  const [backups, setBackups] = useState<BackupRecord[]>([]);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [dataError, setDataError] = useState<string | null>(null);
+
+  const loadAuthStatus = useCallback(async () => {
+    setAuthLoading(true);
+    try {
+      const status = await fetchAdminAuthStatus(token);
+      setAuthStatus(status);
+      if (token && !status.authenticated) {
+        onSessionChange(null, null);
+      }
+    } catch {
+      setAuthStatus({ mode: 'database_admin', authenticated: false, adminEmail: null });
+    } finally {
+      setAuthLoading(false);
+    }
+  }, [token, onSessionChange]);
+
+  useEffect(() => {
+    void loadAuthStatus();
+  }, [loadAuthStatus]);
+
+  const loadAllAdminData = useCallback(async () => {
+    if (!token) return;
+    setDataLoading(true);
+    setDataError(null);
+    try {
+      const [dashData, svcData, topicData, certData, settingsData, backupData] = await Promise.all([
+        fetchAdminDashboard(token),
+        fetchAdminServices(token),
+        fetchAdminTopics(token),
+        fetchAdminCertificates(token),
+        fetchAdminSettings(token),
+        fetchAdminBackups(token),
+      ]);
+      setStats(dashData);
+      setServices(svcData);
+      setTopics(topicData);
+      setCertificates(certData);
+      setSettings(settingsData);
+      setBackups(backupData);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onSessionChange(null, null);
+      } else {
+        setDataError('Unable to load administration records.');
+      }
+    } finally {
+      setDataLoading(false);
+    }
+  }, [token, onSessionChange]);
+
+  useEffect(() => {
+    if (token && authStatus?.authenticated) {
+      void loadAllAdminData();
+    }
+  }, [token, authStatus?.authenticated, loadAllAdminData]);
+
+  async function handleRefreshAfterMutation() {
+    await Promise.all([loadAllAdminData(), onPublicDataMutated()]);
+  }
+
+  async function handleSignOut() {
+    if (token) {
+      try {
+        await logoutAdmin(token);
+      } catch {
+        // Ignore network errors during logout
+      }
+    }
+    onSessionChange(null, null);
+    setStats(null);
+  }
+
+  if (authLoading || !authStatus) {
+    return (
+      <main className="max-w-6xl mx-auto px-5 sm:px-8 py-16">
+        <p className="text-sm text-[#57534E]">Checking administrator access...</p>
+      </main>
+    );
+  }
+
+  if (!token || !authStatus.authenticated) {
+    return (
+      <AdminAuthGate
+        authStatus={authStatus}
+        onAuthenticated={(newToken, email) => {
+          onSessionChange(newToken, email);
+          setAuthStatus({ mode: 'database_admin', authenticated: true, adminEmail: email });
+        }}
+      />
+    );
+  }
+
+  return (
+    <main className="max-w-6xl mx-auto px-5 sm:px-8 py-10">
+      {/* Contextual Top Bar */}
+      <div className="pb-6 border-b border-[#DDD9D0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <p className="text-xs text-[#57534E]">
+            Administration / {SIDEBAR_TABS.find((t) => t.id === activeTab)?.label}
+          </p>
+          <h1 className="mt-1 font-serif text-3xl font-medium text-[#1A1A19]">
+            Practice Management Dashboard
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-4 text-xs">
+          <span className="text-[#57534E]">{adminEmail || authStatus.adminEmail}</span>
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            className="min-h-[38px] px-3.5 py-1.5 font-medium border border-[#C5BFB3] bg-white text-[#1A1A19] hover:border-[#1A1A19] whitespace-nowrap cursor-pointer"
+          >
+            Sign Out
+          </button>
+        </div>
+      </div>
+
+      {/* Responsive Workspace: 240px Sidebar + Main Content */}
+      <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <aside aria-label="Dashboard sections" className="lg:col-span-3">
+          <nav className="bg-white border border-[#DDD9D0] divide-y divide-[#EBE7DF] flex lg:flex-col overflow-x-auto lg:overflow-visible">
+            {SIDEBAR_TABS.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-4 py-3 text-left text-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-[#1B365D] text-white font-medium'
+                      : 'text-[#1A1A19] hover:bg-[#F8F7F4]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+        <section className="lg:col-span-9 min-w-0">
+          {dataError && (
+            <div role="alert" className="mb-6 border border-[#881337]/30 bg-[#FDF2F4] p-4 text-sm text-[#881337]">
+              {dataError}
+            </div>
+          )}
+
+          {dataLoading && !stats ? (
+            <div className="bg-white border border-[#DDD9D0] p-8 text-sm text-[#57534E]">
+              Loading practice records...
+            </div>
+          ) : activeTab === 'overview' && stats ? (
+            <div className="space-y-8">
+              {/* Single-elevation metric grid */}
+              <div className="grid grid-cols-2 md:grid-cols-4 border border-[#DDD9D0] bg-white divide-y md:divide-y-0 md:divide-x divide-[#DDD9D0]">
+                <div className="p-5">
+                  <p className="text-xs text-[#57534E]">Services</p>
+                  <p className="mt-2 font-serif text-3xl font-medium text-[#1A1A19] tabular-nums">
+                    {stats.totalServices}
+                  </p>
+                  <p className="mt-1 text-xs text-[#57534E] tabular-nums">
+                    {stats.publishedServices} published
+                  </p>
+                </div>
+                <div className="p-5">
+                  <p className="text-xs text-[#57534E]">Training Topics</p>
+                  <p className="mt-2 font-serif text-3xl font-medium text-[#1A1A19] tabular-nums">
+                    {stats.totalTopics}
+                  </p>
+                  <p className="mt-1 text-xs text-[#57534E] tabular-nums">
+                    {stats.publishedTopics} published
+                  </p>
+                </div>
+                <div className="p-5">
+                  <p className="text-xs text-[#57534E]">Valid Certificates</p>
+                  <p className="mt-2 font-serif text-3xl font-medium text-[#14532D] tabular-nums">
+                    {stats.validCertificates}
+                  </p>
+                  <p className="mt-1 text-xs text-[#57534E] tabular-nums">
+                    {stats.totalCertificates} total issued
+                  </p>
+                </div>
+                <div className="p-5">
+                  <p className="text-xs text-[#57534E]">Expired / Revoked</p>
+                  <p className="mt-2 font-serif text-3xl font-medium text-[#881337] tabular-nums">
+                    {stats.expiredCertificates + stats.revokedCertificates}
+                  </p>
+                  <p className="mt-1 text-xs text-[#57534E] tabular-nums">
+                    {stats.expiredCertificates} expired · {stats.revokedCertificates} revoked
+                  </p>
+                </div>
+              </div>
+
+              {/* Latest Backup Summary */}
+              <div className="bg-white border border-[#DDD9D0] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs font-semibold text-[#57534E]">Data Backup Standing</p>
+                  <p className="mt-1 text-sm text-[#1A1A19]">
+                    {stats.latestBackup
+                      ? `Latest snapshot saved on ${new Date(stats.latestBackup.createdAt).toLocaleString()} (${stats.latestBackup.filename}).`
+                      : 'No manual backup snapshots have been created yet.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('backups')}
+                  className="min-h-[38px] px-4 py-1.5 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] whitespace-nowrap cursor-pointer"
+                >
+                  Manage Backups
+                </button>
+              </div>
+
+              {/* Recent Certificate Verification Audit Log */}
+              <div className="bg-white border border-[#DDD9D0]">
+                <div className="px-6 py-4 border-b border-[#DDD9D0] flex items-center justify-between">
+                  <h2 className="font-serif text-lg font-medium text-[#1A1A19]">
+                    Recent Verification Lookups
+                  </h2>
+                  <span className="text-xs text-[#57534E] tabular-nums">
+                    Last {stats.recentVerifications.length} checks
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-[#EBE7DF] bg-[#F8F7F4] text-xs font-semibold text-[#57534E]">
+                        <th className="py-2.5 px-6">Certificate ID</th>
+                        <th className="py-2.5 px-6">Outcome</th>
+                        <th className="py-2.5 px-6 text-right">Checked At (UTC)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EBE7DF] text-xs">
+                      {stats.recentVerifications.length === 0 ? (
+                        <tr>
+                          <td colSpan={3} className="py-6 px-6 text-center text-[#57534E]">
+                            No public verification lookups recorded yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        stats.recentVerifications.map((entry) => (
+                          <tr key={entry.id}>
+                            <td className="py-3 px-6 font-mono text-[#1A1A19] tabular-nums">
+                              {entry.certificateCode}
+                            </td>
+                            <td className="py-3 px-6 capitalize font-medium">
+                              <span
+                                className={
+                                  entry.outcome === 'valid'
+                                    ? 'text-[#14532D]'
+                                    : entry.outcome === 'expired'
+                                      ? 'text-[#92400E]'
+                                      : 'text-[#881337]'
+                                }
+                              >
+                                {entry.outcome.replace('_', ' ')}
+                              </span>
+                            </td>
+                            <td className="py-3 px-6 font-mono text-[#57534E] text-right tabular-nums">
+                              {entry.checkedAt}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          ) : activeTab === 'services' ? (
+            <ServicesManager
+              token={token}
+              services={services}
+              onRefresh={handleRefreshAfterMutation}
+            />
+          ) : activeTab === 'topics' ? (
+            <TopicsManager
+              token={token}
+              topics={topics}
+              onRefresh={handleRefreshAfterMutation}
+            />
+          ) : activeTab === 'certificates' ? (
+            <CertificatesManager
+              token={token}
+              certificates={certificates}
+              topics={topics}
+              defaultAuthority={settings?.issuingAuthority || 'Alden Advisory Institute'}
+              onRefresh={handleRefreshAfterMutation}
+            />
+          ) : activeTab === 'settings' ? (
+            <SettingsManager
+              token={token}
+              settings={settings}
+              onRefresh={handleRefreshAfterMutation}
+            />
+          ) : (
+            <BackupsManager
+              token={token}
+              backups={backups}
+              onRefresh={handleRefreshAfterMutation}
+            />
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

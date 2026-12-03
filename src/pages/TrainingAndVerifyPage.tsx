@@ -1,0 +1,306 @@
+/**
+ * Page 2: Training Curriculum & Public Certificate Verification Registry.
+ * Features live category/level filtering, search, expandable syllabi, and
+ * full credential verification lookup — completely icon-free and responsive.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CertificateVerifier } from '../components/CertificateVerifier.tsx';
+import type { PublicOverviewResponse, TopicLevel, TrainingTopic } from '../shared/types.ts';
+
+interface TrainingAndVerifyPageProps {
+  topics: TrainingTopic[];
+  overview: PublicOverviewResponse | null;
+  loading: boolean;
+  error: string | null;
+  focusSection: 'training' | 'verify';
+  initialVerifyCode?: string;
+}
+
+const SEMINAR_IMAGE_PATH = '/src/assets/images/classic_seminar_room_1796272463110.jpg';
+const LEVEL_OPTIONS: Array<'All' | TopicLevel> = [
+  'All',
+  'Foundational',
+  'Intermediate',
+  'Advanced',
+  'Executive',
+];
+
+export function TrainingAndVerifyPage({
+  topics,
+  overview,
+  loading,
+  error,
+  focusSection,
+  initialVerifyCode = '',
+}: TrainingAndVerifyPageProps) {
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [selectedLevel, setSelectedLevel] = useState<'All' | TopicLevel>('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
+  const [bannerImageFailed, setBannerImageFailed] = useState(false);
+
+  const verifySectionRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (focusSection === 'verify' && verifySectionRef.current) {
+      verifySectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [focusSection, initialVerifyCode]);
+
+  const categories = useMemo(() => {
+    const unique = Array.from(new Set(topics.map((t) => t.category))).sort();
+    return ['All', ...unique];
+  }, [topics]);
+
+  const filteredTopics = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return topics.filter((topic) => {
+      if (selectedCategory !== 'All' && topic.category !== selectedCategory) return false;
+      if (selectedLevel !== 'All' && topic.level !== selectedLevel) return false;
+      if (q) {
+        const hay = `${topic.courseCode} ${topic.title} ${topic.category} ${topic.summary} ${topic.audience}`.toLowerCase();
+        return hay.includes(q);
+      }
+      return true;
+    });
+  }, [topics, selectedCategory, selectedLevel, searchQuery]);
+
+  function toggleSyllabus(id: number) {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  return (
+    <main className="max-w-6xl mx-auto px-5 sm:px-8">
+      {/* Verification-first layout when visitor clicked "Verify Certificate" */}
+      {focusSection === 'verify' && (
+        <section ref={verifySectionRef} id="verify" className="pt-12 pb-10">
+          <CertificateVerifier
+            initialCode={initialVerifyCode}
+            sampleCodes={overview?.sampleCodes || []}
+          />
+        </section>
+      )}
+
+      {/* Training Header & Architectural Banner */}
+      <section className="py-12 border-b border-[#DDD9D0]">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+          <div className="lg:col-span-7">
+            <p className="text-xs font-medium tracking-wider text-[#57534E]">
+              Curriculum &amp; Technical Seminars
+            </p>
+            <h1 className="mt-2 font-serif text-4xl sm:text-5xl font-medium text-[#1A1A19] leading-tight">
+              Training Topics &amp; Syllabi
+            </h1>
+            <p className="mt-4 text-base text-[#57534E] leading-relaxed max-w-2xl">
+              Instructor-led seminars grounded in production systems architecture, relational data
+              reliability, defensive software security, and infrastructure automation. Every
+              completed track issues an officially indexed certificate.
+            </p>
+          </div>
+          <div className="lg:col-span-5 text-sm text-[#57534E] lg:text-right">
+            <p className="font-mono text-xs tabular-nums">
+              {topics.length} Published Programs · Live Cohort &amp; Private Delivery
+            </p>
+          </div>
+        </div>
+
+        <figure className="mt-8">
+          <div className="aspect-[16/7] w-full border border-[#DDD9D0] bg-[#ECE8DF] overflow-hidden">
+            {!bannerImageFailed ? (
+              <img
+                src={SEMINAR_IMAGE_PATH}
+                alt="Classical seminar hall with oak desks and natural window lighting"
+                referrerPolicy="no-referrer"
+                onError={() => setBannerImageFailed(true)}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center p-8 text-center">
+                <p className="font-serif italic text-[#57534E]">
+                  Alden Advisory — Technical Seminar Room
+                </p>
+              </div>
+            )}
+          </div>
+          <figcaption className="mt-2.5 text-xs font-serif italic text-[#57534E]">
+            Fig. 2 — Structured engineering cohorts conducted on-site and remotely.
+          </figcaption>
+        </figure>
+      </section>
+
+      {/* Filter Toolbar */}
+      <section aria-label="Filter training topics" className="py-8 border-b border-[#DDD9D0] space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* Interactive Category Filter Controls */}
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by category">
+            {categories.map((category) => {
+              const active = selectedCategory === category;
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  onClick={() => setSelectedCategory(category)}
+                  className={`min-h-[40px] px-3.5 py-1.5 text-xs font-medium border transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'bg-[#1B365D] text-white border-[#1B365D]'
+                      : 'bg-white text-[#1A1A19] border-[#DDD9D0] hover:border-[#1A1A19]'
+                  }`}
+                >
+                  {category}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+            <div className="sm:w-44">
+              <label htmlFor="topic-level-filter" className="sr-only">
+                Filter by level
+              </label>
+              <select
+                id="topic-level-filter"
+                value={selectedLevel}
+                onChange={(e) => setSelectedLevel(e.target.value as 'All' | TopicLevel)}
+                className="w-full min-h-[40px] px-3 py-1.5 text-xs font-medium bg-white border border-[#C5BFB3] text-[#1A1A19] focus:border-[#1B365D] focus:outline-none"
+              >
+                {LEVEL_OPTIONS.map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    {lvl === 'All' ? 'All Levels' : lvl}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:w-64">
+              <label htmlFor="topic-search" className="sr-only">
+                Search training topics
+              </label>
+              <input
+                id="topic-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search title, code, or topic"
+                className="w-full min-h-[40px] px-3.5 py-1.5 text-sm bg-white border border-[#C5BFB3] text-[#1A1A19] placeholder:text-[#78716C] focus:border-[#1B365D] focus:outline-none"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Curriculum Catalog */}
+      <section className="py-10">
+        {error && (
+          <div role="alert" className="mb-6 border border-[#881337]/30 bg-[#FDF2F4] p-5 text-sm text-[#881337]">
+            {error}
+          </div>
+        )}
+
+        {loading && topics.length === 0 ? (
+          <div className="divide-y divide-[#DDD9D0]">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="py-8 animate-pulse space-y-3">
+                <div className="h-3 w-48 bg-[#E6E2D9]" />
+                <div className="h-6 w-2/3 bg-[#E6E2D9]" />
+                <div className="h-4 w-full bg-[#E6E2D9]" />
+              </div>
+            ))}
+          </div>
+        ) : filteredTopics.length === 0 ? (
+          <div className="bg-white border border-[#DDD9D0] p-8 text-center">
+            <p className="text-sm text-[#57534E]">
+              No training topics match your current filter criteria.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory('All');
+                setSelectedLevel('All');
+                setSearchQuery('');
+              }}
+              className="mt-4 px-4 py-2 text-xs font-medium border border-[#1B365D] text-[#1B365D] hover:bg-[#F1EFEA] cursor-pointer"
+            >
+              Reset Filters
+            </button>
+          </div>
+        ) : (
+          <div className="divide-y divide-[#DDD9D0]">
+            {filteredTopics.map((topic) => {
+              const isExpanded = Boolean(expandedIds[topic.id]);
+              return (
+                <article key={topic.id} className="py-8">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <div className="lg:col-span-3 space-y-1.5">
+                      <p className="font-mono text-sm font-medium text-[#1B365D] tabular-nums">
+                        {topic.courseCode}
+                      </p>
+                      <p className="text-xs text-[#57534E]">
+                        {topic.category} · {topic.level}
+                      </p>
+                      <p className="text-xs text-[#57534E] tabular-nums">
+                        {topic.duration} · {topic.format}
+                      </p>
+                    </div>
+
+                    <div className="lg:col-span-9">
+                      <h2 className="font-serif text-2xl font-medium text-[#1A1A19] leading-snug">
+                        {topic.title}
+                      </h2>
+                      <p className="mt-3 text-sm sm:text-base text-[#57534E] leading-relaxed max-w-prose">
+                        {topic.summary}
+                      </p>
+
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+                        <p className="text-xs text-[#57534E]">
+                          Audience: <span className="text-[#1A1A19] font-medium">{topic.audience}</span>
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => toggleSyllabus(topic.id)}
+                          aria-expanded={isExpanded}
+                          className="min-h-[36px] text-xs font-semibold text-[#1B365D] hover:underline whitespace-nowrap cursor-pointer"
+                        >
+                          {isExpanded
+                            ? 'Hide Syllabus'
+                            : `View Syllabus (${topic.syllabus.length} Modules)`}
+                        </button>
+                      </div>
+
+                      {isExpanded && (
+                        <div className="mt-5 pt-5 border-t border-[#EBE7DF] bg-white border px-5 py-4">
+                          <p className="text-xs font-semibold text-[#57534E] mb-3">
+                            Course Modules
+                          </p>
+                          <ol className="space-y-2 text-sm text-[#1A1A19]">
+                            {topic.syllabus.map((moduleText, idx) => (
+                              <li key={idx} className="leading-relaxed">
+                                <span className="font-mono text-xs text-[#57534E] mr-2.5 tabular-nums">
+                                  {String(idx + 1).padStart(2, '0')}
+                                </span>
+                                {moduleText}
+                              </li>
+                            ))}
+                          </ol>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Verification Section when visiting via "Training" */}
+      {focusSection !== 'verify' && (
+        <section ref={verifySectionRef} id="verify" className="pt-8 pb-12">
+          <CertificateVerifier
+            initialCode={initialVerifyCode}
+            sampleCodes={overview?.sampleCodes || []}
+          />
+        </section>
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenAPI / Swagger Reference — Alden Advisory</title>
+    <style>
+      body { font-family: Georgia, serif; background: #F8F7F4; color: #1A1A19; max-width: 1080px; margin: 0 auto; padding: 40px 24px; line-height: 1.6; }
+      h1 { font-size: 2rem; margin: 0 0 8px; }
+      p { font-family: -apple-system, BlinkMacSystemFont, sans-serif; color: #57534E; }
+      a { color: #1B365D; }
+      table { width: 100%; border-collapse: collapse; margin-top: 24px; background: #FFFFFF; border: 1px solid #DDD9D0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; }
+      th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid #DDD9D0; vertical-align: top; }
+      th { background: #F1EFEA; font-weight: 600; }
+      .method { font-family: ui-monospace, monospace; font-weight: 600; color: #1B365D; }
+      .path code { font-family: ui-monospace, monospace; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <h1>Alden Advisory — Services, Training & Certificate Registry API</h1>
+    <p>OpenAPI 3.0.3 · Version 1.0.0 · <a href="/api/openapi.json">Download OpenAPI JSON</a> · <a href="/">Return to Website</a></p>
+    <p>RESTful API serving advisory services, training curriculum topics, public certificate verification, and Bearer-authenticated administration and backup workflows. All database queries use indexed, parameterized prepared statements.</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Method</th>
+          <th>Endpoint</th>
+          <th>Group</th>
+          <th>Access</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="method">GET</td>
+          <td class="path"><code>/api/health</code></td>
+          <td>Public</td>
+          <td>Public</td>
+          <td>Health check</td>
+        </tr>
+        <tr>
+          <td class="method">GET</td>
+          <td class="path"><code>/api/public/overview</code></td>
+          <td>Public</td>
+          <td>Public</td>
+          <td>Fetch site settings, aggregate public counts, and sample verification IDs</td>
+        </tr>
+        <tr>
+          <td class="method">GET</td>
+          <td class="path"><code>/api/services</code></td>
+          <td>Public</td>
+          <td>Public</td>
+          <td>List all published advisory services</td>
+        </tr>
+        <tr>
+          <td class="method">GET</td>
+          <td class="path"><code>/api/topics</code></td>
+          <td>Public</td>
+          <td>Public</td>
+          <td>List all published training topics</td>
+        </tr>
+        <tr>
+          <td class="method">GET</td>
+          <td class="path"><code>/api/certificates/verify/{code}</code></td>
+          <td>Public</td>
+          <td>Public</td>
+          <td>Verify whether a certificate ID is valid, expired, revoked, or not found</td>
+        </tr>
+        <tr>
+          <td class="method">GET</td>
+          <td class="path"><code>/api/admin/auth/status</code></td>
+          <td>Auth</td>
+          <td>Public</td>
+          <td>Check administrator authentication mode and active Bearer session</td>
+        </tr>
+        <tr>
+          <td class="method">POST</td>
+          <td class="path"><code>/api/admin/auth/setup</code></td>
+          <td>Auth</td>
+          <td>Public</td>
+          <td>One-time first-run administrator registration (locks once claimed)</td>
+        </tr>
+        <tr>
+          <td class="method">POST</td>
+          <td class="path"><code>/api/admin/auth/login</code></td>
+          <td>Auth</td>
+          <td>Public</td>
+          <td>Authenticate administrator credentials and issue a Bearer token</td>
+        </tr>
+        <tr>
+          <td class="method">POST</td>
+          <td class="path"><code>/api/admin/auth/logout</code></td>
+          <td>Auth</td>
+          <td>Bearer Token</td>
+          <td>Revoke active Bearer session token</td>
+        </tr>
+        <tr>
+          <td class="method">GET</td>
+          <td class="path"><code>/api/admin/dashboard</code></td>
+          <td>Admin Operations</td>
+          <td>Bearer Token</td>
+          <td>Retrieve admin counts, recent verification logs, and latest backup metadata</td>
+        </tr>
+        <tr>
+          <td class="method">GET</td>
+          <td class="path"><code>/api/admin/services</code></td>
+          <td>Admin Services</td>
+          <td>Bearer Token</td>
+          <td>List all services (published and drafts)</td>
+        </tr>
+        <tr>
+          <td class="method">POST</td>
+          <td class="path"><code>/api/admin/services</code></td>
+          <td>Admin Services</td>
+          <td>Bearer Token</td>
+          <td>Create a new service</td>
+        </tr>
+        <tr>
+          <td class="method">PUT</td>
+          <td class="path"><code>/api/admin/services/{id}</code></td>
+          <td>Admin Services</td>
+          <td>Bearer Token</td>
+          <td>Update an existing service</td>
+        </tr>
+        <tr>
+          <td class="method">DELETE</td>
+          <td class="path"><code>/api/admin/services/{id}</code></td>
+          <td>Admin Services</td>
+          <td>Bearer Token</td>
+          <td>Delete a service</td>
+        </tr>
+        <tr>
+          <td class="method">GET</td>
+          <td class="path"><code>/api/admin/topics</code></td>
+          <td>Admin Training</td>
+          <td>Bearer Token</td>
+          <td>List all training topics (published and drafts)</td>
+        </tr>
+        <tr>
+          <td class="method">POST</td>
+          <td class="path"><code>/api/admin/topics</code></td>
+          <td>Admin Training</td>
+          <td>Bearer Token</td>
+          <td>Create a new training topic</td>
+        </tr>
+        <tr>
+          <td class="method">PUT</td>
+          <td class="path"><code>/api/admin/topics/{id}</code></td>
+          <td>Admin Training</td>
+          <td>Bearer Token</td>
+          <td>Update a training topic</td>
+        </tr>
+        <tr>
+          <td class="method">DELETE</td>
+          <td class="path"><code>/api/admin/topics/{id}</code></td>
+          <td>Admin Training</td>
+          <td>Bearer Token</td>
+          <td>Delete a training topic</td>
+        </tr>
+        <tr>
+          <td class="method">GET</td>
+          <td class="path"><code>/api/admin/certificates</code></td>
+          <td>Admin Certificates</td>
+          <td>Bearer Token</td>
+          <td>List all certificates including recipient emails and notes</td>
+        </tr>
+        <tr>
+          <td class="method">POST</td>
+          <td class="path"><code>/api/admin/certificates</code></td>
+          <td>Admin Certificates</td>
+          <td>Bearer Token</td>
+          <td>Issue a new verifiable certificate</td>
+        </tr>
+        <tr>
+          <td class="method">PUT</td>
+          <td class="path"><code>/api/admin/certificates/{id}</code></td>
+          <td>Admin Certificates</td>
+          <td>Bearer Token</td>
+          <td>Update certificate record or status (valid / revoked / expired)</td>
+        </tr>
+        <tr>
+          <td class="method">DELETE</td>
+          <td class="path"><code>/api/admin/certificates/{id}</code></td>
+          <td>Admin Certificates</td>
+          <td>Bearer Token</td>
+          <td>Delete a certificate record</td>
+        </tr>
+        <tr>
+          <td class="method">GET</td>
+          <td class="path"><code>/api/admin/settings</code></td>
+          <td>Admin Operations</td>
+          <td>Bearer Token</td>
+          <td>Fetch editable site settings</td>
+        </tr>
+        <tr>
+          <td class="method">PUT</td>
+          <td class="path"><code>/api/admin/settings</code></td>
+          <td>Admin Operations</td>
+          <td>Bearer Token</td>
+          <td>Update practice title, contact details, and issuing authority</td>
+        </tr>
+        <tr>
+          <td class="method">GET</td>
+          <td class="path"><code>/api/admin/backups</code></td>
+          <td>Admin Operations</td>
+          <td>Bearer Token</td>
+          <td>List available timestamped backup snapshots</td>
+        </tr>
+        <tr>
+          <td class="method">POST</td>
+          <td class="path"><code>/api/admin/backups</code></td>
+          <td>Admin Operations</td>
+          <td>Bearer Token</td>
+          <td>Create a new point-in-time JSON backup snapshot of all SQL tables</td>
+        </tr>
+        <tr>
+          <td class="method">GET</td>
+          <td class="path"><code>/api/admin/backups/{filename}</code></td>
+          <td>Admin Operations</td>
+          <td>Bearer Token</td>
+          <td>Download a specific verified backup snapshot file</td>
+        </tr></tbody>
+    </table>
+  </body>
+</html>

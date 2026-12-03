@@ -1,0 +1,402 @@
+<?php
+declare(strict_types=1);
+
+namespace AldenAdvisory;
+
+/**
+ * Strict input validation matching the Node/Zod API schemas.
+ */
+final class Validator
+{
+    private const DATE_PATTERN = '/^\d{4}-\d{2}-\d{2}$/';
+    private const CERT_CODE_PATTERN = '/^[A-Z0-9][A-Z0-9-]{3,39}$/';
+    private const COURSE_CODE_PATTERN = '/^[A-Z0-9][A-Z0-9-]{1,19}$/';
+    private const BACKUP_FILENAME_PATTERN = '/^backup-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.json$/';
+
+    /** @var array<int, string> */
+    private const TOPIC_LEVELS = ['Foundational', 'Intermediate', 'Advanced', 'Executive'];
+
+    /** @var array<int, string> */
+    private const CERT_STATUSES = ['valid', 'revoked', 'expired'];
+
+    public static function normalizeCertificateCode(string $raw): string
+    {
+        return strtoupper(trim($raw));
+    }
+
+    public static function isValidCertificateCodeFormat(string $code): bool
+    {
+        return preg_match(self::CERT_CODE_PATTERN, self::normalizeCertificateCode($code)) === 1;
+    }
+
+    public static function parsePositiveIntId(string $raw): ?int
+    {
+        if (preg_match('/^\d+$/', $raw) !== 1) {
+            return null;
+        }
+        $val = (int) $raw;
+        return $val > 0 ? $val : null;
+    }
+
+    public static function isSafeBackupFilename(string $filename): bool
+    {
+        return preg_match(self::BACKUP_FILENAME_PATTERN, $filename) === 1;
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array<string, mixed>}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateServiceInput(array $input): array
+    {
+        $details = [];
+        $title = self::cleanStr($input['title'] ?? '');
+        $category = self::cleanStr($input['category'] ?? '');
+        $engagementModel = self::cleanStr($input['engagementModel'] ?? '');
+        $typicalDuration = self::cleanStr($input['typicalDuration'] ?? '');
+        $summary = self::cleanStr($input['summary'] ?? '');
+        $deliverablesRaw = $input['deliverables'] ?? [];
+        $sortOrder = isset($input['sortOrder']) ? (int) $input['sortOrder'] : 0;
+        $isPublished = array_key_exists('isPublished', $input) ? (bool) $input['isPublished'] : true;
+
+        if (mb_strlen($title) < 3 || mb_strlen($title) > 140) {
+            $details[] = 'title: Title must be between 3 and 140 characters';
+        }
+        if (mb_strlen($category) < 2 || mb_strlen($category) > 60) {
+            $details[] = 'category: Category is required';
+        }
+        if (mb_strlen($engagementModel) < 2 || mb_strlen($engagementModel) > 60) {
+            $details[] = 'engagementModel: Engagement model is required';
+        }
+        if (mb_strlen($typicalDuration) < 2 || mb_strlen($typicalDuration) > 60) {
+            $details[] = 'typicalDuration: Duration is required';
+        }
+        if (mb_strlen($summary) < 10 || mb_strlen($summary) > 1200) {
+            $details[] = 'summary: Summary must be between 10 and 1200 characters';
+        }
+
+        $deliverables = self::cleanStringArray($deliverablesRaw, 2, 160);
+        if (count($deliverables) < 1 || count($deliverables) > 12) {
+            $details[] = 'deliverables: At least one valid deliverable (max 12) is required';
+        }
+
+        if ($sortOrder < 0 || $sortOrder > 999) {
+            $details[] = 'sortOrder: Sort order must be between 0 and 999';
+        }
+
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+
+        return [
+            'ok' => true,
+            'data' => [
+                'title' => $title,
+                'category' => $category,
+                'engagementModel' => $engagementModel,
+                'typicalDuration' => $typicalDuration,
+                'summary' => $summary,
+                'deliverables' => $deliverables,
+                'sortOrder' => $sortOrder,
+                'isPublished' => $isPublished,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array<string, mixed>}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateTopicInput(array $input): array
+    {
+        $details = [];
+        $courseCode = strtoupper(self::cleanStr($input['courseCode'] ?? ''));
+        $title = self::cleanStr($input['title'] ?? '');
+        $category = self::cleanStr($input['category'] ?? '');
+        $level = self::cleanStr($input['level'] ?? '');
+        $duration = self::cleanStr($input['duration'] ?? '');
+        $format = self::cleanStr($input['format'] ?? '');
+        $audience = self::cleanStr($input['audience'] ?? '');
+        $summary = self::cleanStr($input['summary'] ?? '');
+        $syllabusRaw = $input['syllabus'] ?? [];
+        $isPublished = array_key_exists('isPublished', $input) ? (bool) $input['isPublished'] : true;
+
+        if (preg_match(self::COURSE_CODE_PATTERN, $courseCode) !== 1) {
+            $details[] = 'courseCode: Course code must be 2–20 uppercase letters, numbers, or hyphens (e.g., TRN-101)';
+        }
+        if (mb_strlen($title) < 3 || mb_strlen($title) > 160) {
+            $details[] = 'title: Title must be between 3 and 160 characters';
+        }
+        if (mb_strlen($category) < 2 || mb_strlen($category) > 60) {
+            $details[] = 'category: Category is required';
+        }
+        if (!in_array($level, self::TOPIC_LEVELS, true)) {
+            $details[] = 'level: Invalid training level';
+        }
+        if (mb_strlen($duration) < 2 || mb_strlen($duration) > 60) {
+            $details[] = 'duration: Duration is required';
+        }
+        if (mb_strlen($format) < 2 || mb_strlen($format) > 80) {
+            $details[] = 'format: Format is required';
+        }
+        if (mb_strlen($audience) < 2 || mb_strlen($audience) > 160) {
+            $details[] = 'audience: Target audience is required';
+        }
+        if (mb_strlen($summary) < 10 || mb_strlen($summary) > 1200) {
+            $details[] = 'summary: Summary must be between 10 and 1200 characters';
+        }
+
+        $syllabus = self::cleanStringArray($syllabusRaw, 2, 180);
+        if (count($syllabus) < 1 || count($syllabus) > 16) {
+            $details[] = 'syllabus: At least one syllabus module (max 16) is required';
+        }
+
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+
+        return [
+            'ok' => true,
+            'data' => [
+                'courseCode' => $courseCode,
+                'title' => $title,
+                'category' => $category,
+                'level' => $level,
+                'duration' => $duration,
+                'format' => $format,
+                'audience' => $audience,
+                'summary' => $summary,
+                'syllabus' => $syllabus,
+                'isPublished' => $isPublished,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array<string, mixed>}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateCertificateInput(array $input): array
+    {
+        $details = [];
+        $code = self::normalizeCertificateCode((string) ($input['certificateCode'] ?? ''));
+        $recipientName = self::cleanStr($input['recipientName'] ?? '');
+        $recipientEmail = self::cleanStr($input['recipientEmail'] ?? '');
+        $topicIdRaw = $input['topicId'] ?? null;
+        $topicId = ($topicIdRaw === null || $topicIdRaw === '') ? null : (int) $topicIdRaw;
+        $programTitle = self::cleanStr($input['programTitle'] ?? '');
+        $issueDate = self::cleanStr($input['issueDate'] ?? '');
+        $expiryRaw = $input['expiryDate'] ?? null;
+        $expiryDate = ($expiryRaw === null || self::cleanStr($expiryRaw) === '') ? null : self::cleanStr($expiryRaw);
+        $status = self::cleanStr($input['status'] ?? 'valid');
+        $instructorName = self::cleanStr($input['instructorName'] ?? '');
+        $issuingAuthority = self::cleanStr($input['issuingAuthority'] ?? '');
+        $notes = self::cleanStr($input['notes'] ?? '');
+
+        if (preg_match(self::CERT_CODE_PATTERN, $code) !== 1) {
+            $details[] = 'certificateCode: Certificate ID must be 4–40 uppercase letters, digits, or hyphens (e.g., CERT-2026-001)';
+        }
+        if (mb_strlen($recipientName) < 2 || mb_strlen($recipientName) > 120) {
+            $details[] = 'recipientName: Recipient name is required';
+        }
+        if (!filter_var($recipientEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($recipientEmail) > 160) {
+            $details[] = 'recipientEmail: Valid recipient email is required';
+        }
+        if ($topicId !== null && $topicId <= 0) {
+            $details[] = 'topicId: Invalid topic ID';
+        }
+        if (mb_strlen($programTitle) < 3 || mb_strlen($programTitle) > 180) {
+            $details[] = 'programTitle: Program title is required';
+        }
+        if (preg_match(self::DATE_PATTERN, $issueDate) !== 1) {
+            $details[] = 'issueDate: Issue date must use YYYY-MM-DD format';
+        }
+        if ($expiryDate !== null && preg_match(self::DATE_PATTERN, $expiryDate) !== 1) {
+            $details[] = 'expiryDate: Expiry date must use YYYY-MM-DD format';
+        }
+        if (!in_array($status, self::CERT_STATUSES, true)) {
+            $details[] = 'status: Status must be valid, revoked, or expired';
+        }
+        if (mb_strlen($instructorName) < 2 || mb_strlen($instructorName) > 120) {
+            $details[] = 'instructorName: Instructor name is required';
+        }
+        if (mb_strlen($issuingAuthority) < 2 || mb_strlen($issuingAuthority) > 140) {
+            $details[] = 'issuingAuthority: Issuing authority is required';
+        }
+        if (mb_strlen($notes) > 500) {
+            $details[] = 'notes: Notes cannot exceed 500 characters';
+        }
+
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+
+        return [
+            'ok' => true,
+            'data' => [
+                'certificateCode' => $code,
+                'recipientName' => $recipientName,
+                'recipientEmail' => $recipientEmail,
+                'topicId' => $topicId,
+                'programTitle' => $programTitle,
+                'issueDate' => $issueDate,
+                'expiryDate' => $expiryDate,
+                'status' => $status,
+                'instructorName' => $instructorName,
+                'issuingAuthority' => $issuingAuthority,
+                'notes' => $notes,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array<string, string>}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateSettingsInput(array $input): array
+    {
+        $details = [];
+        $practiceName = self::cleanStr($input['practiceName'] ?? '');
+        $tagline = self::cleanStr($input['tagline'] ?? '');
+        $heroHeading = self::cleanStr($input['heroHeading'] ?? '');
+        $heroSummary = self::cleanStr($input['heroSummary'] ?? '');
+        $contactEmail = self::cleanStr($input['contactEmail'] ?? '');
+        $officeLocation = self::cleanStr($input['officeLocation'] ?? '');
+        $officeHours = self::cleanStr($input['officeHours'] ?? '');
+        $issuingAuthority = self::cleanStr($input['issuingAuthority'] ?? '');
+
+        if (mb_strlen($practiceName) < 2 || mb_strlen($practiceName) > 100) {
+            $details[] = 'practiceName: Practice name must be 2–100 characters';
+        }
+        if (mb_strlen($tagline) < 4 || mb_strlen($tagline) > 180) {
+            $details[] = 'tagline: Tagline must be 4–180 characters';
+        }
+        if (mb_strlen($heroHeading) < 6 || mb_strlen($heroHeading) > 200) {
+            $details[] = 'heroHeading: Hero heading must be 6–200 characters';
+        }
+        if (mb_strlen($heroSummary) < 12 || mb_strlen($heroSummary) > 600) {
+            $details[] = 'heroSummary: Hero summary must be 12–600 characters';
+        }
+        if (!filter_var($contactEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($contactEmail) > 140) {
+            $details[] = 'contactEmail: Valid contact email is required';
+        }
+        if (mb_strlen($officeLocation) < 2 || mb_strlen($officeLocation) > 120) {
+            $details[] = 'officeLocation: Office location is required';
+        }
+        if (mb_strlen($officeHours) < 2 || mb_strlen($officeHours) > 120) {
+            $details[] = 'officeHours: Office hours are required';
+        }
+        if (mb_strlen($issuingAuthority) < 2 || mb_strlen($issuingAuthority) > 140) {
+            $details[] = 'issuingAuthority: Issuing authority is required';
+        }
+
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+
+        return [
+            'ok' => true,
+            'data' => [
+                'practiceName' => $practiceName,
+                'tagline' => $tagline,
+                'heroHeading' => $heroHeading,
+                'heroSummary' => $heroSummary,
+                'contactEmail' => $contactEmail,
+                'officeLocation' => $officeLocation,
+                'officeHours' => $officeHours,
+                'issuingAuthority' => $issuingAuthority,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array{email: string, password: string}}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateAdminSetup(array $input): array
+    {
+        $details = [];
+        $email = self::cleanStr($input['email'] ?? '');
+        $password = is_string($input['password'] ?? null) ? (string) $input['password'] : '';
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 160) {
+            $details[] = 'email: Enter a valid administrator email';
+        }
+        if (strlen($password) < 8) {
+            $details[] = 'password: Administrator password must be at least 8 characters';
+        } elseif (strlen($password) > 128) {
+            $details[] = 'password: Password is too long';
+        }
+
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+
+        return [
+            'ok' => true,
+            'data' => [
+                'email' => strtolower($email),
+                'password' => $password,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array{email: ?string, password: string}}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateAdminLogin(array $input): array
+    {
+        $details = [];
+        $emailRaw = isset($input['email']) ? self::cleanStr($input['email']) : '';
+        $email = $emailRaw === '' ? null : $emailRaw;
+        $password = is_string($input['password'] ?? null) ? (string) $input['password'] : '';
+
+        if ($email !== null && (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 160)) {
+            $details[] = 'email: Invalid email format';
+        }
+        if ($password === '' || strlen($password) > 128) {
+            $details[] = 'password: Password is required';
+        }
+
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+
+        return [
+            'ok' => true,
+            'data' => [
+                'email' => $email !== null ? strtolower($email) : null,
+                'password' => $password,
+            ],
+        ];
+    }
+
+    private static function cleanStr(mixed $val): string
+    {
+        return is_string($val) ? trim($val) : '';
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function cleanStringArray(mixed $raw, int $minLen, int $maxLen): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $out = [];
+        foreach ($raw as $item) {
+            if (!is_string($item)) {
+                return [];
+            }
+            $trimmed = trim($item);
+            $len = mb_strlen($trimmed);
+            if ($len < $minLen || $len > $maxLen) {
+                return [];
+            }
+            $out[] = $trimmed;
+        }
+        return $out;
+    }
+}

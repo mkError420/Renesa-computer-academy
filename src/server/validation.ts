@@ -1,0 +1,139 @@
+/**
+ * Input validation and sanitization schemas using Zod.
+ * All incoming request payloads and route parameters pass through these validators
+ * prior to reaching parameterized SQL statements.
+ */
+import { z } from 'zod';
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const CERT_CODE_PATTERN = /^[A-Z0-9][A-Z0-9-]{3,39}$/;
+const COURSE_CODE_PATTERN = /^[A-Z0-9][A-Z0-9-]{1,19}$/;
+const BACKUP_FILENAME_PATTERN = /^backup-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.json$/;
+
+/**
+ * Normalizes a certificate ID string (trims whitespace and uppercases).
+ */
+export function normalizeCertificateCode(raw: string): string {
+  return raw.trim().toUpperCase();
+}
+
+/**
+ * Validates that a certificate code contains only safe alphanumeric and hyphen characters.
+ */
+export function isValidCertificateCodeFormat(code: string): boolean {
+  return CERT_CODE_PATTERN.test(normalizeCertificateCode(code));
+}
+
+/**
+ * Parses a route parameter as a strictly positive integer ID.
+ */
+export function parsePositiveIntId(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) {
+    return null;
+  }
+  const parsed = Number(raw);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    return null;
+  }
+  return parsed;
+}
+
+/**
+ * Validates that a backup filename strictly matches the generated timestamp pattern
+ * to prevent path traversal attacks.
+ */
+export function isSafeBackupFilename(filename: string): boolean {
+  return BACKUP_FILENAME_PATTERN.test(filename);
+}
+
+export const serviceInputSchema = z.object({
+  title: z.string().trim().min(3, 'Title must be at least 3 characters').max(140),
+  category: z.string().trim().min(2, 'Category is required').max(60),
+  engagementModel: z.string().trim().min(2, 'Engagement model is required').max(60),
+  typicalDuration: z.string().trim().min(2, 'Duration is required').max(60),
+  summary: z.string().trim().min(10, 'Summary must be at least 10 characters').max(1200),
+  deliverables: z
+    .array(z.string().trim().min(2).max(160))
+    .min(1, 'At least one deliverable is required')
+    .max(12),
+  sortOrder: z.number().int().min(0).max(999).default(0),
+  isPublished: z.boolean().default(true),
+});
+
+export const topicInputSchema = z.object({
+  courseCode: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => COURSE_CODE_PATTERN.test(v), {
+      message: 'Course code must be 2–20 uppercase letters, numbers, or hyphens (e.g., TRN-101)',
+    }),
+  title: z.string().trim().min(3, 'Title must be at least 3 characters').max(160),
+  category: z.string().trim().min(2, 'Category is required').max(60),
+  level: z.enum(['Foundational', 'Intermediate', 'Advanced', 'Executive']),
+  duration: z.string().trim().min(2, 'Duration is required').max(60),
+  format: z.string().trim().min(2, 'Format is required').max(80),
+  audience: z.string().trim().min(2, 'Target audience is required').max(160),
+  summary: z.string().trim().min(10, 'Summary must be at least 10 characters').max(1200),
+  syllabus: z
+    .array(z.string().trim().min(2).max(180))
+    .min(1, 'At least one syllabus module is required')
+    .max(16),
+  isPublished: z.boolean().default(true),
+});
+
+export const certificateInputSchema = z.object({
+  certificateCode: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => CERT_CODE_PATTERN.test(v), {
+      message: 'Certificate ID must be 4–40 uppercase letters, digits, or hyphens (e.g., CERT-2026-001)',
+    }),
+  recipientName: z.string().trim().min(2, 'Recipient name is required').max(120),
+  recipientEmail: z.string().trim().email('Valid recipient email is required').max(160),
+  topicId: z.number().int().positive().nullable().optional().default(null),
+  programTitle: z.string().trim().min(3, 'Program title is required').max(180),
+  issueDate: z.string().trim().regex(DATE_PATTERN, 'Issue date must use YYYY-MM-DD format'),
+  expiryDate: z
+    .string()
+    .trim()
+    .regex(DATE_PATTERN, 'Expiry date must use YYYY-MM-DD format')
+    .nullable()
+    .optional()
+    .or(z.literal('').transform(() => null))
+    .default(null),
+  status: z.enum(['valid', 'revoked', 'expired']).default('valid'),
+  instructorName: z.string().trim().min(2, 'Instructor name is required').max(120),
+  issuingAuthority: z.string().trim().min(2, 'Issuing authority is required').max(140),
+  notes: z.string().trim().max(500).optional().default(''),
+});
+
+export const settingsInputSchema = z.object({
+  practiceName: z.string().trim().min(2).max(100),
+  tagline: z.string().trim().min(4).max(180),
+  heroHeading: z.string().trim().min(6).max(200),
+  heroSummary: z.string().trim().min(12).max(600),
+  contactEmail: z.string().trim().email().max(140),
+  officeLocation: z.string().trim().min(2).max(120),
+  officeHours: z.string().trim().min(2).max(120),
+  issuingAuthority: z.string().trim().min(2).max(140),
+});
+
+export const adminSetupSchema = z.object({
+  email: z.string().trim().email('Enter a valid administrator email').max(160),
+  password: z
+    .string()
+    .min(8, 'Administrator password must be at least 8 characters')
+    .max(128, 'Password is too long'),
+});
+
+export const adminLoginSchema = z.object({
+  email: z.string().trim().email().max(160).optional(),
+  password: z.string().min(1, 'Password is required').max(128),
+});
+
+export type ServiceInput = z.infer<typeof serviceInputSchema>;
+export type TopicInput = z.infer<typeof topicInputSchema>;
+export type CertificateInput = z.infer<typeof certificateInputSchema>;
+export type SettingsInput = z.infer<typeof settingsInputSchema>;

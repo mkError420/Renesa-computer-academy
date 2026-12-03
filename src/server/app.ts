@@ -1,0 +1,554 @@
+/**
+ * Express REST API factory for Alden Advisory.
+ * Exported as a factory function so integration tests can spin up isolated
+ * instances backed by temporary databases without port conflicts.
+ */
+import express, { type NextFunction, type Request, type Response } from 'express';
+import path from 'node:path';
+import type { ZodError } from 'zod';
+import { createDatabase, type AppDatabase } from './database.ts';
+import { buildOpenApiSpec, renderSwaggerHtml } from './openapi.ts';
+import {
+  createRateLimiter,
+  createTokenManager,
+  extractBearerToken,
+  hashPassword,
+  verifyEnvPasscode,
+  verifyPassword,
+  type SessionClaims,
+} from './security.ts';
+import {
+  adminLoginSchema,
+  adminSetupSchema,
+  certificateInputSchema,
+  isSafeBackupFilename,
+  isValidCertificateCodeFormat,
+  normalizeCertificateCode,
+  parsePositiveIntId,
+  serviceInputSchema,
+  settingsInputSchema,
+  topicInputSchema,
+} from './validation.ts';
+
+export interface ApiAppOptions {
+  dbPath?: string;
+  backupDir?: string;
+  adminPasscode?: string;
+  tokenSecret?: string;
+  disableRateLimiting?: boolean;
+}
+
+interface AuthenticatedRequest extends Request {
+  admin?: SessionClaims;
+}
+
+function formatZodError(err: ZodError): { error: string; details: string[] } {
+  const details = err.issues.map((issue) => {
+    const field = issue.path.length > 0 ? `${issue.path.join('.')}: ` : '';
+    return `${field}${issue.message}`;
+  });
+  return {
+    error: details[0] || 'Invalid request payload',
+    details,
+  };
+}
+
+function isUniqueConstraintError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const record = err as { code?: string; message?: string };
+  return (
+    record.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+    (typeof record.message === 'string' && record.message.includes('UNIQUE constraint failed'))
+  );
+}
+
+export function createApiApp(options: ApiAppOptions = {}): {
+  app: express.Express;
+  db: AppDatabase;
+  close: () => void;
+} {
+  const db = createDatabase(options.dbPath);
+  const backupDir = options.backupDir || path.resolve(process.cwd(), 'backups');
+  const configuredPasscode =
+    options.adminPasscode !== undefined ? options.adminPasscode : process.env.ADMIN_PASSCODE || '';
+  const tokens = createTokenManager(options.tokenSecret);
+
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '256kb' }));
+
+  // Baseline security headers (avoiding X-Frame-Options so iframe preview works cleanly)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
+
+  const noopLimiter = (_req: Request, _res: Response, next: NextFunction) => next();
+  const verifyLimiter = options.disableRateLimiting
+    ? noopLimiter
+    : createRateLimiter({ windowMs: 60_000, maxRequests: 60 });
+  const authLimiter = options.disableRateLimiting
+    ? noopLimiter
+    : createRateLimiter({ windowMs: 15 * 60_000, maxRequests: 25 });
+
+  function getAuthMode(): 'env_passcode' | 'database_admin' | 'setup_required' {
+    if (configuredPasscode.trim().length > 0) {
+      return 'env_passcode';
+    }
+    return db.hasDatabaseAdmin() ? 'database_admin' : 'setup_required';
+  }
+
+  function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    const rawToken = extractBearerToken(req.headers.authorization);
+    if (!rawToken) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    const claims = tokens.verify(rawToken);
+    if (!claims) {
+      res.status(401).json({ error: 'Session expired or invalid. Please sign in again.' });
+      return;
+    }
+    req.admin = claims;
+    next();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Public Endpoints & Swagger / OpenAPI Documentation
+  // ---------------------------------------------------------------------------
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
+
+  app.get('/api/openapi.json', (_req, res) => {
+    res.json(buildOpenApiSpec('/'));
+  });
+
+  app.get('/api/docs', (_req, res) => {
+    res.type('html').send(renderSwaggerHtml());
+  });
+
+  app.get('/api/public/overview', (_req, res) => {
+    try {
+      res.json(db.getPublicOverview());
+    } catch (err) {
+      console.error('Overview query error:', err);
+      res.status(500).json({ error: 'Unable to load practice overview.' });
+    }
+  });
+
+  app.get('/api/services', (_req, res) => {
+    try {
+      res.json(db.listServices(false));
+    } catch (err) {
+      console.error('Services query error:', err);
+      res.status(500).json({ error: 'Unable to load services.' });
+    }
+  });
+
+  app.get('/api/topics', (req, res) => {
+    try {
+      let topics = db.listTopics(false);
+      const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+      const level = typeof req.query.level === 'string' ? req.query.level.trim() : '';
+      const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+
+      if (category && category !== 'All') {
+        topics = topics.filter((t) => t.category.toLowerCase() === category.toLowerCase());
+      }
+      if (level && level !== 'All') {
+        topics = topics.filter((t) => t.level.toLowerCase() === level.toLowerCase());
+      }
+      if (q) {
+        topics = topics.filter(
+          (t) =>
+            t.title.toLowerCase().includes(q) ||
+            t.courseCode.toLowerCase().includes(q) ||
+            t.summary.toLowerCase().includes(q) ||
+            t.category.toLowerCase().includes(q)
+        );
+      }
+
+      res.json(topics);
+    } catch (err) {
+      console.error('Topics query error:', err);
+      res.status(500).json({ error: 'Unable to load training topics.' });
+    }
+  });
+
+  app.get('/api/certificates/verify/:code', verifyLimiter, (req, res) => {
+    const rawCode = String(req.params.code || '');
+    const normalized = normalizeCertificateCode(rawCode);
+    if (!isValidCertificateCodeFormat(normalized)) {
+      res.status(400).json({
+        error: 'Certificate ID must be 4–40 letters, digits, or hyphens (for example, CERT-2026-001).',
+      });
+      return;
+    }
+
+    try {
+      const result = db.verifyCertificateByCode(normalized);
+      res.json(result);
+    } catch (err) {
+      console.error('Certificate verification error:', err);
+      res.status(500).json({ error: 'Unable to verify certificate right now.' });
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Admin Authentication Endpoints
+  // ---------------------------------------------------------------------------
+
+  app.get('/api/admin/auth/status', (req, res) => {
+    const token = extractBearerToken(req.headers.authorization);
+    const claims = token ? tokens.verify(token) : null;
+    res.json({
+      mode: getAuthMode(),
+      authenticated: Boolean(claims),
+      adminEmail: claims ? claims.email : null,
+    });
+  });
+
+  app.post('/api/admin/auth/setup', authLimiter, (req, res) => {
+    if (getAuthMode() !== 'setup_required') {
+      res.status(409).json({
+        error: 'Administrator credentials are already configured. Please sign in.',
+      });
+      return;
+    }
+
+    const parsed = adminSetupSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+
+    const passwordHash = hashPassword(parsed.data.password);
+    const created = db.claimInitialAdmin(parsed.data.email, passwordHash);
+    if (!created) {
+      res.status(409).json({
+        error: 'Administrator credentials were already claimed. Please sign in.',
+      });
+      return;
+    }
+
+    const session = tokens.sign(`admin:${created.id}`, created.email);
+    res.status(201).json({
+      token: session.token,
+      expiresAt: session.expiresAt,
+      adminEmail: created.email,
+      mode: 'database_admin',
+    });
+  });
+
+  app.post('/api/admin/auth/login', authLimiter, (req, res) => {
+    const mode = getAuthMode();
+    if (mode === 'setup_required') {
+      res.status(400).json({
+        error: 'No administrator account has been set up yet. Complete initial setup first.',
+      });
+      return;
+    }
+
+    const parsed = adminLoginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+
+    if (mode === 'env_passcode') {
+      if (!verifyEnvPasscode(parsed.data.password, configuredPasscode)) {
+        res.status(401).json({ error: 'Invalid administrator credentials.' });
+        return;
+      }
+      const adminEmail = parsed.data.email || 'administrator@aldenadvisory.example';
+      const session = tokens.sign('admin:env', adminEmail);
+      res.json({
+        token: session.token,
+        expiresAt: session.expiresAt,
+        adminEmail,
+        mode,
+      });
+      return;
+    }
+
+    const admin = db.findAdminByEmail(parsed.data.email);
+    if (!admin || !verifyPassword(parsed.data.password, admin.password_hash)) {
+      res.status(401).json({ error: 'Invalid administrator email or password.' });
+      return;
+    }
+
+    const session = tokens.sign(`admin:${admin.id}`, admin.email);
+    res.json({
+      token: session.token,
+      expiresAt: session.expiresAt,
+      adminEmail: admin.email,
+      mode,
+    });
+  });
+
+  app.post('/api/admin/auth/logout', requireAdmin, (req, res) => {
+    const rawToken = extractBearerToken(req.headers.authorization);
+    if (rawToken) {
+      tokens.revoke(rawToken);
+    }
+    res.json({ ok: true });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Protected Admin Operations
+  // ---------------------------------------------------------------------------
+
+  app.get('/api/admin/dashboard', requireAdmin, (_req, res) => {
+    try {
+      res.json(db.getDashboardStats(backupDir));
+    } catch (err) {
+      console.error('Dashboard stats error:', err);
+      res.status(500).json({ error: 'Unable to load dashboard summary.' });
+    }
+  });
+
+  // Admin Services CRUD
+  app.get('/api/admin/services', requireAdmin, (_req, res) => {
+    res.json(db.listServices(true));
+  });
+
+  app.post('/api/admin/services', requireAdmin, (req, res) => {
+    const parsed = serviceInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    try {
+      const created = db.createService(parsed.data);
+      res.status(201).json(created);
+    } catch (err) {
+      console.error('Create service error:', err);
+      res.status(500).json({ error: 'Unable to create service.' });
+    }
+  });
+
+  app.put('/api/admin/services/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id));
+    if (!id) {
+      res.status(400).json({ error: 'Invalid service ID.' });
+      return;
+    }
+    const parsed = serviceInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    const updated = db.updateService(id, parsed.data);
+    if (!updated) {
+      res.status(404).json({ error: 'Service not found.' });
+      return;
+    }
+    res.json(updated);
+  });
+
+  app.delete('/api/admin/services/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id));
+    if (!id) {
+      res.status(400).json({ error: 'Invalid service ID.' });
+      return;
+    }
+    const deleted = db.deleteService(id);
+    if (!deleted) {
+      res.status(404).json({ error: 'Service not found.' });
+      return;
+    }
+    res.json({ deleted: true, id });
+  });
+
+  // Admin Training Topics CRUD
+  app.get('/api/admin/topics', requireAdmin, (_req, res) => {
+    res.json(db.listTopics(true));
+  });
+
+  app.post('/api/admin/topics', requireAdmin, (req, res) => {
+    const parsed = topicInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    try {
+      const created = db.createTopic(parsed.data);
+      res.status(201).json(created);
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        res.status(409).json({ error: 'A training topic with that course code already exists.' });
+        return;
+      }
+      console.error('Create topic error:', err);
+      res.status(500).json({ error: 'Unable to create training topic.' });
+    }
+  });
+
+  app.put('/api/admin/topics/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id));
+    if (!id) {
+      res.status(400).json({ error: 'Invalid topic ID.' });
+      return;
+    }
+    const parsed = topicInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    try {
+      const updated = db.updateTopic(id, parsed.data);
+      if (!updated) {
+        res.status(404).json({ error: 'Training topic not found.' });
+        return;
+      }
+      res.json(updated);
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        res.status(409).json({ error: 'A training topic with that course code already exists.' });
+        return;
+      }
+      console.error('Update topic error:', err);
+      res.status(500).json({ error: 'Unable to update training topic.' });
+    }
+  });
+
+  app.delete('/api/admin/topics/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id));
+    if (!id) {
+      res.status(400).json({ error: 'Invalid topic ID.' });
+      return;
+    }
+    const deleted = db.deleteTopic(id);
+    if (!deleted) {
+      res.status(404).json({ error: 'Training topic not found.' });
+      return;
+    }
+    res.json({ deleted: true, id });
+  });
+
+  // Admin Certificates CRUD
+  app.get('/api/admin/certificates', requireAdmin, (_req, res) => {
+    res.json(db.listCertificates());
+  });
+
+  app.post('/api/admin/certificates', requireAdmin, (req, res) => {
+    const parsed = certificateInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    try {
+      const created = db.createCertificate(parsed.data);
+      res.status(201).json(created);
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        res.status(409).json({ error: 'A certificate with that ID number already exists.' });
+        return;
+      }
+      console.error('Create certificate error:', err);
+      res.status(500).json({ error: 'Unable to issue certificate.' });
+    }
+  });
+
+  app.put('/api/admin/certificates/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id));
+    if (!id) {
+      res.status(400).json({ error: 'Invalid certificate ID.' });
+      return;
+    }
+    const parsed = certificateInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    try {
+      const updated = db.updateCertificate(id, parsed.data);
+      if (!updated) {
+        res.status(404).json({ error: 'Certificate not found.' });
+        return;
+      }
+      res.json(updated);
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        res.status(409).json({ error: 'Another certificate already uses that ID number.' });
+        return;
+      }
+      console.error('Update certificate error:', err);
+      res.status(500).json({ error: 'Unable to update certificate.' });
+    }
+  });
+
+  app.delete('/api/admin/certificates/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id));
+    if (!id) {
+      res.status(400).json({ error: 'Invalid certificate ID.' });
+      return;
+    }
+    const deleted = db.deleteCertificate(id);
+    if (!deleted) {
+      res.status(404).json({ error: 'Certificate not found.' });
+      return;
+    }
+    res.json({ deleted: true, id });
+  });
+
+  // Admin Site Settings
+  app.get('/api/admin/settings', requireAdmin, (_req, res) => {
+    res.json(db.getSettings());
+  });
+
+  app.put('/api/admin/settings', requireAdmin, (req, res) => {
+    const parsed = settingsInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    res.json(db.updateSettings(parsed.data));
+  });
+
+  // Admin Backups
+  app.get('/api/admin/backups', requireAdmin, (_req, res) => {
+    res.json(db.listBackups(backupDir));
+  });
+
+  app.post('/api/admin/backups', requireAdmin, (_req, res) => {
+    try {
+      const record = db.createBackupSnapshot(backupDir);
+      res.status(201).json(record);
+    } catch (err) {
+      console.error('Backup snapshot error:', err);
+      res.status(500).json({ error: 'Unable to create backup snapshot.' });
+    }
+  });
+
+  app.get('/api/admin/backups/:filename', requireAdmin, (req, res) => {
+    const filename = String(req.params.filename || '');
+    if (!isSafeBackupFilename(filename)) {
+      res.status(400).json({ error: 'Invalid backup filename.' });
+      return;
+    }
+    const content = db.readBackupFile(backupDir, filename);
+    if (content === null) {
+      res.status(404).json({ error: 'Backup file not found.' });
+      return;
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(content);
+  });
+
+  // Catch-all for unknown API routes so SPA fallback never hides 404 API calls
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  return {
+    app,
+    db,
+    close: () => db.close(),
+  };
+}

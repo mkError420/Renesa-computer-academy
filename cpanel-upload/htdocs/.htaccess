@@ -1,0 +1,21 @@
+Options -Indexes
+RewriteEngine On
+
+# Preserve Authorization: Bearer token header across CGI/FastCGI/PHP-FPM
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Block direct HTTP access to backend internals and hidden dotfiles (except .well-known)
+RewriteRule ^backend(/|$) - [F,L]
+RewriteRule ^\.(?!well-known(/|$)) - [F,L]
+
+# Route all /api requests to PHP front controller
+RewriteRule ^api(/.*)?$ api/index.php [L,QSA]
+
+# Serve existing static files and directories directly
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Fallback all client-side SPA routes (/training, /verify, /docs, /admin) to index.html
+RewriteRule ^ index.html [L]

@@ -1,0 +1,240 @@
+/**
+ * Typed HTTP client for Alden Advisory REST endpoints.
+ * Administrator Bearer tokens are passed explicitly from React memory and are
+ * never written to localStorage or sessionStorage.
+ */
+import type {
+  AdminAuthStatus,
+  AdminDashboardStats,
+  BackupRecord,
+  CertificateRecord,
+  CertificateVerificationResponse,
+  PublicOverviewResponse,
+  ServiceItem,
+  SiteSettings,
+  TrainingTopic,
+} from '../shared/types.ts';
+
+export class ApiError extends Error {
+  status: number;
+  details?: string[];
+
+  constructor(message: string, status: number, details?: string[]) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.details = details;
+  }
+}
+
+async function requestJson<T>(
+  url: string,
+  options: RequestInit = {},
+  token?: string | null
+): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...(options.headers as Record<string, string> | undefined),
+  };
+
+  if (options.body && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers,
+  });
+
+  const contentType = response.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
+  const body = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      isJson && body && typeof body === 'object' && 'error' in body
+        ? String((body as { error: unknown }).error)
+        : `Request failed with status ${response.status}`;
+    const details =
+      isJson && body && typeof body === 'object' && Array.isArray((body as { details?: unknown }).details)
+        ? ((body as { details: unknown[] }).details.map(String))
+        : undefined;
+    throw new ApiError(message, response.status, details);
+  }
+
+  return body as T;
+}
+
+// Public API
+export function fetchPublicOverview(): Promise<PublicOverviewResponse> {
+  return requestJson('/api/public/overview');
+}
+
+export function fetchPublicServices(): Promise<ServiceItem[]> {
+  return requestJson('/api/services');
+}
+
+export function fetchPublicTopics(filters?: {
+  category?: string;
+  level?: string;
+  q?: string;
+}): Promise<TrainingTopic[]> {
+  const params = new URLSearchParams();
+  if (filters?.category && filters.category !== 'All') params.set('category', filters.category);
+  if (filters?.level && filters.level !== 'All') params.set('level', filters.level);
+  if (filters?.q?.trim()) params.set('q', filters.q.trim());
+  const qs = params.toString();
+  return requestJson(`/api/topics${qs ? `?${qs}` : ''}`);
+}
+
+export function verifyCertificate(code: string): Promise<CertificateVerificationResponse> {
+  const encoded = encodeURIComponent(code.trim());
+  return requestJson(`/api/certificates/verify/${encoded}`);
+}
+
+export function fetchOpenApiSpec(): Promise<Record<string, unknown>> {
+  return requestJson('/api/openapi.json');
+}
+
+// Admin Auth API
+export function fetchAdminAuthStatus(token?: string | null): Promise<AdminAuthStatus> {
+  return requestJson('/api/admin/auth/status', {}, token);
+}
+
+export function setupInitialAdmin(payload: {
+  email: string;
+  password: string;
+}): Promise<{ token: string; expiresAt: string; adminEmail: string; mode: string }> {
+  return requestJson('/api/admin/auth/setup', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function loginAdmin(payload: {
+  email?: string;
+  password: string;
+}): Promise<{ token: string; expiresAt: string; adminEmail: string; mode: string }> {
+  return requestJson('/api/admin/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function logoutAdmin(token: string): Promise<{ ok: boolean }> {
+  return requestJson('/api/admin/auth/logout', { method: 'POST' }, token);
+}
+
+// Admin Dashboard & Maintenance API
+export function fetchAdminDashboard(token: string): Promise<AdminDashboardStats> {
+  return requestJson('/api/admin/dashboard', {}, token);
+}
+
+export function fetchAdminServices(token: string): Promise<ServiceItem[]> {
+  return requestJson('/api/admin/services', {}, token);
+}
+
+export function createAdminService(
+  token: string,
+  payload: Omit<ServiceItem, 'id' | 'createdAt' | 'updatedAt'>
+): Promise<ServiceItem> {
+  return requestJson('/api/admin/services', { method: 'POST', body: JSON.stringify(payload) }, token);
+}
+
+export function updateAdminService(
+  token: string,
+  id: number,
+  payload: Omit<ServiceItem, 'id' | 'createdAt' | 'updatedAt'>
+): Promise<ServiceItem> {
+  return requestJson(`/api/admin/services/${id}`, { method: 'PUT', body: JSON.stringify(payload) }, token);
+}
+
+export function deleteAdminService(token: string, id: number): Promise<{ deleted: boolean; id: number }> {
+  return requestJson(`/api/admin/services/${id}`, { method: 'DELETE' }, token);
+}
+
+export function fetchAdminTopics(token: string): Promise<TrainingTopic[]> {
+  return requestJson('/api/admin/topics', {}, token);
+}
+
+export function createAdminTopic(
+  token: string,
+  payload: Omit<TrainingTopic, 'id' | 'createdAt' | 'updatedAt'>
+): Promise<TrainingTopic> {
+  return requestJson('/api/admin/topics', { method: 'POST', body: JSON.stringify(payload) }, token);
+}
+
+export function updateAdminTopic(
+  token: string,
+  id: number,
+  payload: Omit<TrainingTopic, 'id' | 'createdAt' | 'updatedAt'>
+): Promise<TrainingTopic> {
+  return requestJson(`/api/admin/topics/${id}`, { method: 'PUT', body: JSON.stringify(payload) }, token);
+}
+
+export function deleteAdminTopic(token: string, id: number): Promise<{ deleted: boolean; id: number }> {
+  return requestJson(`/api/admin/topics/${id}`, { method: 'DELETE' }, token);
+}
+
+export function fetchAdminCertificates(token: string): Promise<CertificateRecord[]> {
+  return requestJson('/api/admin/certificates', {}, token);
+}
+
+export function createAdminCertificate(
+  token: string,
+  payload: Omit<CertificateRecord, 'id' | 'createdAt' | 'updatedAt'>
+): Promise<CertificateRecord> {
+  return requestJson('/api/admin/certificates', { method: 'POST', body: JSON.stringify(payload) }, token);
+}
+
+export function updateAdminCertificate(
+  token: string,
+  id: number,
+  payload: Omit<CertificateRecord, 'id' | 'createdAt' | 'updatedAt'>
+): Promise<CertificateRecord> {
+  return requestJson(`/api/admin/certificates/${id}`, { method: 'PUT', body: JSON.stringify(payload) }, token);
+}
+
+export function deleteAdminCertificate(token: string, id: number): Promise<{ deleted: boolean; id: number }> {
+  return requestJson(`/api/admin/certificates/${id}`, { method: 'DELETE' }, token);
+}
+
+export function fetchAdminSettings(token: string): Promise<SiteSettings> {
+  return requestJson('/api/admin/settings', {}, token);
+}
+
+export function updateAdminSettings(
+  token: string,
+  payload: Omit<SiteSettings, 'updatedAt'>
+): Promise<SiteSettings> {
+  return requestJson('/api/admin/settings', { method: 'PUT', body: JSON.stringify(payload) }, token);
+}
+
+export function fetchAdminBackups(token: string): Promise<BackupRecord[]> {
+  return requestJson('/api/admin/backups', {}, token);
+}
+
+export function createAdminBackup(token: string): Promise<BackupRecord> {
+  return requestJson('/api/admin/backups', { method: 'POST' }, token);
+}
+
+export async function downloadAdminBackup(token: string, filename: string): Promise<void> {
+  const response = await fetch(`/api/admin/backups/${encodeURIComponent(filename)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    throw new ApiError('Unable to download backup file.', response.status);
+  }
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(objectUrl);
+}

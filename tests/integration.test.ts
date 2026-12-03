@@ -1,0 +1,244 @@
+/**
+ * End-to-end HTTP integration tests exercising the live Express API against
+ * an isolated temporary SQLite database and backup directory.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { createApiApp } from '../src/server/app.ts';
+
+let server: http.Server;
+let baseUrl = '';
+let tempDir = '';
+let closeDb: () => void = () => {};
+
+async function apiRequest(
+  routePath: string,
+  options: { method?: string; body?: unknown; token?: string } = {}
+) {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (options.token) {
+    headers.Authorization = `Bearer ${options.token}`;
+  }
+
+  const res = await fetch(`${baseUrl}${routePath}`, {
+    method: options.method || 'GET',
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+
+  const text = await res.text();
+  let json: unknown = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = text;
+  }
+  return { status: res.status, headers: res.headers, body: json };
+}
+
+describe('HTTP API Integration Tests', () => {
+  before(async () => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alden-integration-'));
+    const dbPath = path.join(tempDir, 'test.db');
+    const backupDir = path.join(tempDir, 'backups');
+
+    const instance = createApiApp({
+      dbPath,
+      backupDir,
+      adminPasscode: '',
+      tokenSecret: 'integration-test-secret-key-32-chars',
+      disableRateLimiting: true,
+    });
+    closeDb = instance.close;
+
+    server = await new Promise<http.Server>((resolve) => {
+      const s = instance.app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    const addr = server.address();
+    if (!addr || typeof addr === 'string') {
+      throw new Error('Failed to bind ephemeral port');
+    }
+    baseUrl = `http://127.0.0.1:${addr.port}`;
+  });
+
+  after(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    closeDb();
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('serves health check, OpenAPI 3.0 spec, and HTML Swagger docs', async () => {
+    const health = await apiRequest('/api/health');
+    assert.equal(health.status, 200);
+    assert.equal((health.body as { status: string }).status, 'ok');
+
+    const spec = await apiRequest('/api/openapi.json');
+    assert.equal(spec.status, 200);
+    assert.equal((spec.body as { openapi: string }).openapi, '3.0.3');
+
+    const docsHtml = await apiRequest('/api/docs');
+    assert.equal(docsHtml.status, 200);
+    assert.ok(String(docsHtml.body).includes('OpenAPI'));
+  });
+
+  it('returns seeded public services and filtered training topics', async () => {
+    const services = await apiRequest('/api/services');
+    assert.equal(services.status, 200);
+    assert.ok(Array.isArray(services.body) && services.body.length >= 4);
+
+    const securityTopics = await apiRequest('/api/topics?category=Security');
+    assert.equal(securityTopics.status, 200);
+    assert.ok(Array.isArray(securityTopics.body) && securityTopics.body.length >= 1);
+  });
+
+  it('verifies valid, expired, revoked, missing, and malformed certificates without leaking PII', async () => {
+    const valid = await apiRequest('/api/certificates/verify/CERT-2026-001');
+    assert.equal(valid.status, 200);
+    const validBody = valid.body as {
+      found: boolean;
+      isValid: boolean;
+      statusLabel: string;
+      certificate: Record<string, unknown>;
+    };
+    assert.equal(validBody.found, true);
+    assert.equal(validBody.isValid, true);
+    assert.equal(validBody.statusLabel, 'Valid Certificate');
+    assert.equal('recipientEmail' in validBody.certificate, false, 'Must omit private email PII');
+    assert.equal('notes' in validBody.certificate, false, 'Must omit private admin notes');
+
+    const expired = await apiRequest('/api/certificates/verify/CERT-2023-088');
+    assert.equal(expired.status, 200);
+    assert.equal((expired.body as { statusLabel: string }).statusLabel, 'Expired Certificate');
+
+    const revoked = await apiRequest('/api/certificates/verify/CERT-2025-019');
+    assert.equal(revoked.status, 200);
+    assert.equal((revoked.body as { statusLabel: string }).statusLabel, 'Revoked Certificate');
+
+    const missing = await apiRequest('/api/certificates/verify/CERT-9999-404');
+    assert.equal(missing.status, 200);
+    assert.equal((missing.body as { found: boolean }).found, false);
+
+    const sqli = await apiRequest(
+      `/api/certificates/verify/${encodeURIComponent("' OR '1'='1")}`
+    );
+    assert.equal(sqli.status, 400);
+  });
+
+  it('blocks unauthenticated admin requests and enforces one-time admin setup + CRUD + backups', async () => {
+    // 1. Unauthenticated requests are rejected with 401
+    const unauth = await apiRequest('/api/admin/dashboard');
+    assert.equal(unauth.status, 401);
+
+    // 2. Initial auth status requires setup
+    const statusBefore = await apiRequest('/api/admin/auth/status');
+    assert.equal((statusBefore.body as { mode: string }).mode, 'setup_required');
+
+    // 3. Claim initial admin account
+    const setupRes = await apiRequest('/api/admin/auth/setup', {
+      method: 'POST',
+      body: { email: 'owner@aldenadvisory.example', password: 'StrongPassword2026!' },
+    });
+    assert.equal(setupRes.status, 201);
+    const token = (setupRes.body as { token: string }).token;
+    assert.ok(token.length > 20);
+
+    // 4. Second setup attempt is locked with 409 Conflict
+    const secondSetup = await apiRequest('/api/admin/auth/setup', {
+      method: 'POST',
+      body: { email: 'attacker@example.com', password: 'OtherPassword2026!' },
+    });
+    assert.equal(secondSetup.status, 409);
+
+    // 5. Issue a new certificate and verify it publicly immediately
+    const createdCert = await apiRequest('/api/admin/certificates', {
+      method: 'POST',
+      token,
+      body: {
+        certificateCode: 'CERT-2026-777',
+        recipientName: 'Ada Lovelace',
+        recipientEmail: 'ada@analytical.example',
+        topicId: null,
+        programTitle: 'Applied Analytical Computing',
+        issueDate: '2026-10-01',
+        expiryDate: '2030-10-01',
+        status: 'valid',
+        instructorName: 'Dr. Arthur Alden',
+        issuingAuthority: 'Alden Advisory Institute',
+        notes: 'Integration test certificate',
+      },
+    });
+    assert.equal(createdCert.status, 201);
+    const certId = (createdCert.body as { id: number }).id;
+
+    const verifyNew = await apiRequest('/api/certificates/verify/CERT-2026-777');
+    assert.equal(verifyNew.status, 200);
+    assert.equal((verifyNew.body as { isValid: boolean }).isValid, true);
+
+    // 6. Revoke certificate and confirm public check reflects revocation
+    const updateCert = await apiRequest(`/api/admin/certificates/${certId}`, {
+      method: 'PUT',
+      token,
+      body: {
+        certificateCode: 'CERT-2026-777',
+        recipientName: 'Ada Lovelace',
+        recipientEmail: 'ada@analytical.example',
+        topicId: null,
+        programTitle: 'Applied Analytical Computing',
+        issueDate: '2026-10-01',
+        expiryDate: '2030-10-01',
+        status: 'revoked',
+        instructorName: 'Dr. Arthur Alden',
+        issuingAuthority: 'Alden Advisory Institute',
+        notes: 'Revoked during test',
+      },
+    });
+    assert.equal(updateCert.status, 200);
+
+    const verifyRevoked = await apiRequest('/api/certificates/verify/CERT-2026-777');
+    assert.equal((verifyRevoked.body as { isValid: boolean }).isValid, false);
+    assert.equal((verifyRevoked.body as { statusLabel: string }).statusLabel, 'Revoked Certificate');
+
+    // 7. Create a service, update site settings, create & download a backup snapshot
+    const newSvc = await apiRequest('/api/admin/services', {
+      method: 'POST',
+      token,
+      body: {
+        title: 'API Reliability Assessment',
+        category: 'Architecture',
+        engagementModel: 'Fixed-Scope Audit',
+        typicalDuration: '2 Weeks',
+        summary: 'Targeted review of REST API stability, timeouts, and observability.',
+        deliverables: ['Reliability audit report'],
+        sortOrder: 10,
+        isPublished: true,
+      },
+    });
+    assert.equal(newSvc.status, 201);
+
+    const backupRes = await apiRequest('/api/admin/backups', { method: 'POST', token });
+    assert.equal(backupRes.status, 201);
+    const backupFilename = (backupRes.body as { filename: string }).filename;
+
+    const downloadRes = await apiRequest(`/api/admin/backups/${backupFilename}`, { token });
+    assert.equal(downloadRes.status, 200);
+    assert.equal((downloadRes.body as { schemaVersion: string }).schemaVersion, '1.0');
+
+    // Path traversal attempt must fail with 400
+    const traversal = await apiRequest('/api/admin/backups/..%2Fpackage.json', { token });
+    assert.equal(traversal.status, 400);
+
+    // 8. Logout revokes Bearer token
+    const logoutRes = await apiRequest('/api/admin/auth/logout', { method: 'POST', token });
+    assert.equal(logoutRes.status, 200);
+
+    const afterLogout = await apiRequest('/api/admin/dashboard', { token });
+    assert.equal(afterLogout.status, 401);
+  });
+});

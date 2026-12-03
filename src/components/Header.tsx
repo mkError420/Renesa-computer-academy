@@ -1,13 +1,14 @@
 /**
  * Classic, zero-icon top navigation bar adhering strictly to the 3-zone contract:
- * Brand wordmark — 4 concise single-line navigation links — 1 primary action.
+ * Brand logo/wordmark — 4 concise single-line navigation links — 1 primary action.
  */
 import { useState } from 'react';
 
-export type PageRoute = 'services' | 'about' | 'training' | 'verify' | 'docs' | 'admin';
+export type PageRoute = 'services' | 'about' | 'training' | 'verify' | 'jobs' | 'docs' | 'admin';
 
 interface HeaderProps {
   practiceName: string;
+  logoImageUrl: string;
   currentRoute: PageRoute;
   onNavigate: (route: PageRoute) => void;
 }
@@ -17,9 +18,10 @@ const NAV_ITEMS: Array<{ route: PageRoute; label: string }> = [
   { route: 'about', label: 'আমাদের কথা' },
   { route: 'training', label: 'প্রশিক্ষণ' },
   { route: 'verify', label: 'সার্টিফিকেট যাচাই' },
+  { route: 'jobs', label: 'চাকুরী' },
 ];
 
-export function Header({ practiceName, currentRoute, onNavigate }: HeaderProps) {
+export function Header({ practiceName, logoImageUrl, currentRoute, onNavigate }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   function handleSelect(route: PageRoute) {
@@ -34,9 +36,14 @@ export function Header({ practiceName, currentRoute, onNavigate }: HeaderProps) 
         <button
           type="button"
           onClick={() => handleSelect('services')}
-          className="font-serif text-xl font-semibold tracking-tight text-[#1A1A19] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1B365D]"
+          aria-label={practiceName}
+          className="max-w-48 font-serif text-xl font-semibold tracking-tight text-[#1A1A19] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1B365D]"
         >
-          {practiceName}
+            {logoImageUrl ? (
+              <img src={logoImageUrl} alt={practiceName} className="h-10 max-w-40 object-contain object-left" />
+            ) : (
+              practiceName
+            )}
         </button>
 
         {/* Zone 2: Clean single-line typography nav links */}
@@ -60,19 +67,17 @@ export function Header({ practiceName, currentRoute, onNavigate }: HeaderProps) 
           })}
         </nav>
 
-        {/* Zone 3: Single primary action (desktop) + text mobile toggle */}
+        {/* Zone 3: Mobile menu toggle (and return button only when inside /admin) */}
         <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleSelect(currentRoute === 'admin' ? 'services' : 'admin')}
-            className={`hidden md:inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-sm transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B365D] ${
-              currentRoute === 'admin'
-                ? 'border border-[#1B365D] text-[#1B365D] bg-white hover:bg-[#F1EFEA]'
-                : 'bg-[#1B365D] text-white hover:bg-[#132744]'
-            }`}
-          >
-            {currentRoute === 'admin' ? 'মূল সাইটে ফিরুন' : 'অ্যাডমিন ড্যাশবোর্ড'}
-          </button>
+          {currentRoute === 'admin' && (
+            <button
+              type="button"
+              onClick={() => handleSelect('services')}
+              className="hidden md:inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-sm transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B365D] border border-[#1B365D] text-[#1B365D] bg-white hover:bg-[#F1EFEA]"
+            >
+              মূল সাইটে ফিরুন
+            </button>
+          )}
 
           <button
             type="button"
@@ -109,15 +114,17 @@ export function Header({ practiceName, currentRoute, onNavigate }: HeaderProps) 
                 </button>
               );
             })}
-            <div className="pt-3">
-              <button
-                type="button"
-                onClick={() => handleSelect(currentRoute === 'admin' ? 'services' : 'admin')}
-                className="w-full min-h-[44px] px-4 py-2 text-sm font-medium bg-[#1B365D] text-white rounded-sm cursor-pointer"
-              >
-                {currentRoute === 'admin' ? 'মূল সাইটে ফিরুন' : 'অ্যাডমিন ড্যাশবোর্ড'}
-              </button>
-            </div>
+            {currentRoute === 'admin' && (
+              <div className="pt-3">
+                <button
+                  type="button"
+                  onClick={() => handleSelect('services')}
+                  className="w-full min-h-[44px] px-4 py-2 text-sm font-medium border border-[#1B365D] text-[#1B365D] bg-white rounded-sm cursor-pointer"
+                >
+                  মূল সাইটে ফিরুন
+                </button>
+              </div>
+            )}
           </div>
         </nav>
       )}

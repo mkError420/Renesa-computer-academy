@@ -14,6 +14,9 @@ import type {
   BackupRecord,
   CertificateRecord,
   CertificateVerificationResponse,
+  JobCategory,
+  JobCircular,
+  JobCircularInput,
   PublicOverviewResponse,
   ServiceItem,
   SiteSettings,
@@ -85,6 +88,11 @@ export function fetchPublicAbout(): Promise<AboutPageData> {
 
 export function fetchPublicServices(): Promise<ServiceItem[]> {
   return requestJson('/api/services');
+}
+
+export function fetchPublicJobs(category?: JobCategory): Promise<JobCircular[]> {
+  const qs = category ? `?category=${encodeURIComponent(category)}` : '';
+  return requestJson(`/api/jobs${qs}`);
 }
 
 export function fetchPublicTopics(filters?: {
@@ -253,9 +261,29 @@ export function deleteAdminAboutTeamMember(
   return requestJson(`/api/admin/about/team/${id}`, { method: 'DELETE' }, token);
 }
 
+export function fetchAdminJobs(token: string): Promise<JobCircular[]> {
+  return requestJson('/api/admin/jobs', {}, token);
+}
+
+export function createAdminJob(token: string, payload: JobCircularInput): Promise<JobCircular> {
+  return requestJson('/api/admin/jobs', { method: 'POST', body: JSON.stringify(payload) }, token);
+}
+
+export function updateAdminJob(
+  token: string,
+  id: number,
+  payload: JobCircularInput
+): Promise<JobCircular> {
+  return requestJson(`/api/admin/jobs/${id}`, { method: 'PUT', body: JSON.stringify(payload) }, token);
+}
+
+export function deleteAdminJob(token: string, id: number): Promise<{ deleted: boolean; id: number }> {
+  return requestJson(`/api/admin/jobs/${id}`, { method: 'DELETE' }, token);
+}
+
 export async function uploadAdminImage(
   token: string,
-  target: 'services' | 'training' | 'service' | 'topic' | 'about',
+  target: 'services' | 'training' | 'service' | 'topic' | 'about' | 'logo' | 'jobs',
   file: File
 ): Promise<{ url: string }> {
   const dataBase64 = await new Promise<string>((resolve, reject) => {

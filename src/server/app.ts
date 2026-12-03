@@ -30,6 +30,7 @@ import {
   imageUploadSchema,
   isSafeBackupFilename,
   isValidCertificateCodeFormat,
+  jobCircularSchema,
   normalizeCertificateCode,
   parsePositiveIntId,
   serviceInputSchema,
@@ -192,6 +193,17 @@ export function createApiApp(options: ApiAppOptions = {}): {
     } catch (err) {
       console.error('Services query error:', err);
       res.status(500).json({ error: 'Unable to load services.' });
+    }
+  });
+
+  app.get('/api/jobs', (req, res) => {
+    try {
+      const rawCat = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+      const category = rawCat === 'Govt' || rawCat === 'Non-Govt' ? rawCat : undefined;
+      res.json(db.listJobCirculars(false, category));
+    } catch (err) {
+      console.error('Job circulars query error:', err);
+      res.status(500).json({ error: 'Unable to load job circulars.' });
     }
   });
 
@@ -610,7 +622,53 @@ export function createApiApp(options: ApiAppOptions = {}): {
     res.json({ deleted: true, id });
   });
 
-  // Admin Image Upload (Services & Training Hero/Banner images)
+  // Admin Job Circulars CRUD
+  app.get('/api/admin/jobs', requireAdmin, (_req, res) => {
+    res.json(db.listJobCirculars(true));
+  });
+
+  app.post('/api/admin/jobs', requireAdmin, (req, res) => {
+    const parsed = jobCircularSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    res.status(201).json(db.createJobCircular(parsed.data));
+  });
+
+  app.put('/api/admin/jobs/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id || ''));
+    if (!id) {
+      res.status(400).json({ error: 'Invalid job circular ID.' });
+      return;
+    }
+    const parsed = jobCircularSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    const updated = db.updateJobCircular(id, parsed.data);
+    if (!updated) {
+      res.status(404).json({ error: 'Job circular not found.' });
+      return;
+    }
+    res.json(updated);
+  });
+
+  app.delete('/api/admin/jobs/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id || ''));
+    if (!id) {
+      res.status(400).json({ error: 'Invalid job circular ID.' });
+      return;
+    }
+    if (!db.deleteJobCircular(id)) {
+      res.status(404).json({ error: 'Job circular not found.' });
+      return;
+    }
+    res.json({ deleted: true, id });
+  });
+
+  // Admin Image Upload (site branding and page images)
   app.post('/api/admin/upload-image', requireAdmin, (req, res) => {
     const parsed = imageUploadSchema.safeParse(req.body);
     if (!parsed.success) {

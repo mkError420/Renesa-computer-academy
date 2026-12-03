@@ -22,7 +22,16 @@ export function Footer({ settings, onNavigate }: FooterProps) {
       <div className="max-w-6xl mx-auto px-5 sm:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-[#EBE7DF]">
           <div className="md:col-span-5 space-y-3">
-            <p className="font-serif text-lg font-semibold text-[#1A1A19]">{practiceName}</p>
+            {settings?.logoImageUrl ? (
+              <img
+                src={settings.logoImageUrl}
+                alt={practiceName}
+                loading="lazy"
+                className="h-12 max-w-48 object-contain object-left"
+              />
+            ) : (
+              <p className="font-serif text-lg font-semibold text-[#1A1A19]">{practiceName}</p>
+            )}
             <p className="text-sm text-[#57534E] leading-relaxed max-w-md">
               {settings?.tagline ||
                 'সিস্টেম আর্কিটেকচার, সফটওয়্যার নিরাপত্তা ও কারিগরি কম্পিউটার প্রশিক্ষণ'}
@@ -70,6 +79,15 @@ export function Footer({ settings, onNavigate }: FooterProps) {
                   className="text-[#1A1A19] hover:text-[#1B365D] hover:underline cursor-pointer"
                 >
                   সার্টিফিকেট যাচাই রেজিস্ট্রি
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('jobs')}
+                  className="text-[#1A1A19] hover:text-[#1B365D] hover:underline cursor-pointer"
+                >
+                  চাকুরীর সার্কুলার
                 </button>
               </li>
             </ul>

@@ -271,6 +271,7 @@ final class Validator
     private const DEFAULT_WHATSAPP_NUMBER = '+880 1792-785028';
     private const DEFAULT_SERVICES_IMAGE = '/src/assets/images/classic_advisory_hall_1796272461351.jpg';
     private const DEFAULT_TRAINING_IMAGE = '/src/assets/images/classic_seminar_room_1796272463110.jpg';
+    private const DEFAULT_LOGO_IMAGE = '';
 
     public static function isSafeImageUrl(string $url): bool
     {
@@ -303,6 +304,7 @@ final class Validator
         $officeLocation = self::cleanStr($input['officeLocation'] ?? '');
         $officeHours = self::cleanStr($input['officeHours'] ?? '');
         $issuingAuthority = self::cleanStr($input['issuingAuthority'] ?? '');
+        $logoImageUrl = self::cleanStr($input['logoImageUrl'] ?? self::DEFAULT_LOGO_IMAGE);
         $servicesImageUrl = self::cleanStr($input['servicesImageUrl'] ?? '') ?: self::DEFAULT_SERVICES_IMAGE;
         $trainingImageUrl = self::cleanStr($input['trainingImageUrl'] ?? '') ?: self::DEFAULT_TRAINING_IMAGE;
 
@@ -333,6 +335,9 @@ final class Validator
         if (mb_strlen($issuingAuthority) < 2 || mb_strlen($issuingAuthority) > 140) {
             $details[] = 'issuingAuthority: Issuing authority is required';
         }
+        if ($logoImageUrl !== '' && !self::isSafeImageUrl($logoImageUrl)) {
+            $details[] = 'logoImageUrl: Logo must be a valid http(s) or relative path URL';
+        }
         if (!self::isSafeImageUrl($servicesImageUrl)) {
             $details[] = 'servicesImageUrl: Services image must be a valid http(s) or relative path URL';
         }
@@ -356,6 +361,7 @@ final class Validator
                 'officeLocation' => $officeLocation,
                 'officeHours' => $officeHours,
                 'issuingAuthority' => $issuingAuthority,
+                'logoImageUrl' => $logoImageUrl,
                 'servicesImageUrl' => $servicesImageUrl,
                 'trainingImageUrl' => $trainingImageUrl,
             ],

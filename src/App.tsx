@@ -15,6 +15,7 @@ import { WhatsAppFloatingButton } from './components/WhatsAppButton.tsx';
 import { AdminDashboardPage } from './pages/AdminDashboardPage.tsx';
 import { AboutPage } from './pages/AboutPage.tsx';
 import { ApiDocsPage } from './pages/ApiDocsPage.tsx';
+import { JobsPage } from './pages/JobsPage.tsx';
 import { ServicesPage } from './pages/ServicesPage.tsx';
 import { TrainingAndVerifyPage } from './pages/TrainingAndVerifyPage.tsx';
 import type { PublicOverviewResponse, ServiceItem, TrainingTopic } from './shared/types.ts';
@@ -24,6 +25,7 @@ function resolveRouteFromPath(pathname: string): PageRoute {
   if (clean === '/about') return 'about';
   if (clean === '/training') return 'training';
   if (clean === '/verify') return 'verify';
+  if (clean === '/jobs') return 'jobs';
   if (clean === '/docs') return 'docs';
   if (clean === '/admin') return 'admin';
   return 'services';
@@ -37,6 +39,8 @@ function pathForRoute(route: PageRoute): string {
       return '/training';
     case 'verify':
       return '/verify';
+    case 'jobs':
+      return '/jobs';
     case 'docs':
       return '/docs';
     case 'admin':
@@ -142,7 +146,12 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F7F4] text-[#1A1A19]">
-      <Header practiceName={practiceName} currentRoute={route} onNavigate={navigate} />
+      <Header
+        practiceName={practiceName}
+        logoImageUrl={overview?.settings.logoImageUrl || ''}
+        currentRoute={route}
+        onNavigate={navigate}
+      />
 
       <div className="flex-1">
         {route === 'services' && (
@@ -169,6 +178,8 @@ export default function App() {
             initialVerifyCode={verifyCode}
           />
         )}
+
+        {route === 'jobs' && <JobsPage />}
 
         {route === 'docs' && <ApiDocsPage />}
 

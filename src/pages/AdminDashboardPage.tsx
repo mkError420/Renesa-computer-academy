@@ -11,6 +11,7 @@ import {
   fetchAdminBackups,
   fetchAdminCertificates,
   fetchAdminDashboard,
+  fetchAdminJobs,
   fetchAdminServices,
   fetchAdminSettings,
   fetchAdminTopics,
@@ -24,6 +25,7 @@ import type {
   AdminUserRecord,
   BackupRecord,
   CertificateRecord,
+  JobCircular,
   ServiceItem,
   SiteSettings,
   TrainingTopic,
@@ -32,11 +34,12 @@ import { AdminAuthGate } from './admin/AdminAuthGate.tsx';
 import { AboutManager } from './admin/AboutManager.tsx';
 import { AdminsManager } from './admin/AdminsManager.tsx';
 import { CertificatesManager } from './admin/CertificatesManager.tsx';
+import { JobsManager } from './admin/JobsManager.tsx';
 import { ServicesManager } from './admin/ServicesManager.tsx';
 import { BackupsManager, SettingsManager } from './admin/SettingsAndBackups.tsx';
 import { TopicsManager } from './admin/TopicsManager.tsx';
 
-type AdminTab = 'overview' | 'services' | 'topics' | 'certificates' | 'about' | 'admins' | 'settings' | 'backups';
+type AdminTab = 'overview' | 'services' | 'topics' | 'certificates' | 'jobs' | 'about' | 'admins' | 'settings' | 'backups';
 
 interface AdminDashboardPageProps {
   token: string | null;
@@ -50,6 +53,7 @@ const SIDEBAR_TABS: Array<{ id: AdminTab; label: string }> = [
   { id: 'services', label: 'সেবাসমূহ' },
   { id: 'topics', label: 'প্রশিক্ষণ কোর্স' },
   { id: 'certificates', label: 'সার্টিফিকেট' },
+  { id: 'jobs', label: 'চাকুরী' },
   { id: 'about', label: 'আমাদের কথা' },
   { id: 'admins', label: 'অ্যাডমিন ও রোল' },
   { id: 'settings', label: 'সাইট সেটিংস' },
@@ -77,6 +81,7 @@ export function AdminDashboardPage({
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [topics, setTopics] = useState<TrainingTopic[]>([]);
   const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
+  const [jobs, setJobs] = useState<JobCircular[]>([]);
   const [aboutTeamMembers, setAboutTeamMembers] = useState<AboutTeamMember[]>([]);
   const [adminUsers, setAdminUsers] = useState<AdminUserRecord[]>([]);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
@@ -108,12 +113,13 @@ export function AdminDashboardPage({
     setDataLoading(true);
     setDataError(null);
     try {
-      const [dashData, svcData, topicData, certData, aboutTeamData, usersData, settingsData, backupData] =
+      const [dashData, svcData, topicData, certData, jobsData, aboutTeamData, usersData, settingsData, backupData] =
         await Promise.all([
         fetchAdminDashboard(token),
         fetchAdminServices(token),
         fetchAdminTopics(token),
         fetchAdminCertificates(token),
+        fetchAdminJobs(token),
         fetchAdminAboutTeam(token),
         fetchAdminUsers(token),
         fetchAdminSettings(token),
@@ -123,6 +129,7 @@ export function AdminDashboardPage({
       setServices(svcData);
       setTopics(topicData);
       setCertificates(certData);
+      setJobs(jobsData);
       setAboutTeamMembers(aboutTeamData);
       setAdminUsers(usersData);
       setSettings(settingsData);
@@ -374,6 +381,12 @@ export function AdminDashboardPage({
               certificates={certificates}
               topics={topics}
               defaultAuthority={settings?.issuingAuthority || 'রেনেশ কম্পিউটার'}
+              onRefresh={handleRefreshAfterMutation}
+            />
+          ) : activeTab === 'jobs' ? (
+            <JobsManager
+              token={token}
+              jobs={jobs}
               onRefresh={handleRefreshAfterMutation}
             />
           ) : activeTab === 'admins' ? (

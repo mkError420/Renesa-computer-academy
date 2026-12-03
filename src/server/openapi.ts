@@ -389,7 +389,7 @@ export function buildOpenApiSpec(serverUrl: string = '/') {
         put: {
           tags: ['Admin Operations'],
           security: [{ BearerAuth: [] }],
-          summary: 'Update practice title, contact details, and issuing authority',
+          summary: 'Update site branding, logo, contact details, and issuing authority',
           responses: { '200': { description: 'Updated settings' } },
         },
       },

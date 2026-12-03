@@ -271,6 +271,7 @@ final class Validator
     private const DEFAULT_WHATSAPP_NUMBER = '+880 1792-785028';
     private const DEFAULT_SERVICES_IMAGE = '/src/assets/images/classic_advisory_hall_1796272461351.jpg';
     private const DEFAULT_TRAINING_IMAGE = '/src/assets/images/classic_seminar_room_1796272463110.jpg';
+    private const DEFAULT_LOGO_IMAGE = '';
 
     public static function isSafeImageUrl(string $url): bool
     {
@@ -303,6 +304,7 @@ final class Validator
         $officeLocation = self::cleanStr($input['officeLocation'] ?? '');
         $officeHours = self::cleanStr($input['officeHours'] ?? '');
         $issuingAuthority = self::cleanStr($input['issuingAuthority'] ?? '');
+        $logoImageUrl = self::cleanStr($input['logoImageUrl'] ?? self::DEFAULT_LOGO_IMAGE);
         $servicesImageUrl = self::cleanStr($input['servicesImageUrl'] ?? '') ?: self::DEFAULT_SERVICES_IMAGE;
         $trainingImageUrl = self::cleanStr($input['trainingImageUrl'] ?? '') ?: self::DEFAULT_TRAINING_IMAGE;
 
@@ -333,6 +335,9 @@ final class Validator
         if (mb_strlen($issuingAuthority) < 2 || mb_strlen($issuingAuthority) > 140) {
             $details[] = 'issuingAuthority: Issuing authority is required';
         }
+        if ($logoImageUrl !== '' && !self::isSafeImageUrl($logoImageUrl)) {
+            $details[] = 'logoImageUrl: Logo must be a valid http(s) or relative path URL';
+        }
         if (!self::isSafeImageUrl($servicesImageUrl)) {
             $details[] = 'servicesImageUrl: Services image must be a valid http(s) or relative path URL';
         }
@@ -356,6 +361,7 @@ final class Validator
                 'officeLocation' => $officeLocation,
                 'officeHours' => $officeHours,
                 'issuingAuthority' => $issuingAuthority,
+                'logoImageUrl' => $logoImageUrl,
                 'servicesImageUrl' => $servicesImageUrl,
                 'trainingImageUrl' => $trainingImageUrl,
             ],
@@ -438,6 +444,55 @@ final class Validator
                 'name' => $name,
                 'role' => $role,
                 'bio' => $bio,
+                'imageUrl' => $imageUrl,
+                'sortOrder' => (int) $sortOrder,
+                'isPublished' => $isPublished,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array{title: string, category: string, description: string, imageUrl: string, sortOrder: int, isPublished: bool}}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateJobCircularInput(array $input): array
+    {
+        $title = self::cleanStr($input['title'] ?? '');
+        $category = self::cleanStr($input['category'] ?? '');
+        $description = self::cleanStr($input['description'] ?? '');
+        $imageUrl = self::cleanStr($input['imageUrl'] ?? '');
+        $sortOrder = filter_var($input['sortOrder'] ?? 0, FILTER_VALIDATE_INT);
+        $isPublished = $input['isPublished'] ?? true;
+        $details = [];
+
+        if (mb_strlen($title) < 2 || mb_strlen($title) > 180) {
+            $details[] = 'title: Title must be 2–180 characters';
+        }
+        if (!in_array($category, ['Govt', 'Non-Govt'], true)) {
+            $details[] = 'category: Category must be Govt or Non-Govt';
+        }
+        if (mb_strlen($description) > 2000) {
+            $details[] = 'description: Description cannot exceed 2000 characters';
+        }
+        if ($imageUrl === '' || mb_strlen($imageUrl) > 500 || !self::isSafeImageUrl($imageUrl)) {
+            $details[] = 'imageUrl: Circular image must be a valid http(s) or relative path URL';
+        }
+        if ($sortOrder === false || $sortOrder < 0 || $sortOrder > 999) {
+            $details[] = 'sortOrder: Sort order must be between 0 and 999';
+        }
+        if (!is_bool($isPublished)) {
+            $details[] = 'isPublished: Published state must be a boolean';
+        }
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+
+        return [
+            'ok' => true,
+            'data' => [
+                'title' => $title,
+                'category' => $category,
+                'description' => $description,
                 'imageUrl' => $imageUrl,
                 'sortOrder' => (int) $sortOrder,
                 'isPublished' => $isPublished,

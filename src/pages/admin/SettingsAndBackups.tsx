@@ -31,11 +31,12 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
     officeLocation: '',
     officeHours: '',
     issuingAuthority: '',
+    logoImageUrl: '',
     servicesImageUrl: DEFAULT_SERVICES_IMAGE,
     trainingImageUrl: DEFAULT_TRAINING_IMAGE,
   });
   const [saving, setSaving] = useState(false);
-  const [uploadingTarget, setUploadingTarget] = useState<'services' | 'training' | null>(null);
+  const [uploadingTarget, setUploadingTarget] = useState<'logo' | 'services' | 'training' | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
   useEffect(() => {
@@ -50,6 +51,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
         officeLocation: settings.officeLocation,
         officeHours: settings.officeHours,
         issuingAuthority: settings.issuingAuthority,
+        logoImageUrl: settings.logoImageUrl || '',
         servicesImageUrl: settings.servicesImageUrl || DEFAULT_SERVICES_IMAGE,
         trainingImageUrl: settings.trainingImageUrl || DEFAULT_TRAINING_IMAGE,
       });
@@ -57,7 +59,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
   }, [settings]);
 
   async function handleImageFileChange(
-    target: 'services' | 'training',
+    target: 'logo' | 'services' | 'training',
     event: ChangeEvent<HTMLInputElement>
   ) {
     const file = event.target.files?.[0];
@@ -75,9 +77,11 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
       const uploaded = await uploadAdminImage(token, target, file);
       const nextForm = {
         ...form,
-        ...(target === 'services'
-          ? { servicesImageUrl: uploaded.url }
-          : { trainingImageUrl: uploaded.url }),
+        ...(target === 'logo'
+          ? { logoImageUrl: uploaded.url }
+          : target === 'services'
+            ? { servicesImageUrl: uploaded.url }
+            : { trainingImageUrl: uploaded.url }),
       };
       setForm(nextForm);
 
@@ -86,8 +90,9 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
         await onRefresh();
         setFeedback({
           type: 'success',
-          text:
-            target === 'services'
+          text: target === 'logo'
+            ? 'সাইট লোগো আপলোড ও সংরক্ষণ হয়েছে।'
+            : target === 'services'
               ? 'সেবাসমূহ পেজের নতুন ছবি আপলোড ও সংরক্ষণ হয়েছে।'
               : 'প্রশিক্ষণ পেজের নতুন ছবি আপলোড ও সংরক্ষণ হয়েছে।',
         });
@@ -252,6 +257,58 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
             />
           </div>
 
+          {/* Site Logo */}
+          <div className="md:col-span-2 pt-3 border-t border-[#EBE7DF] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-[#1A1A19]">সাইট লোগো</label>
+              <div className="flex items-center gap-2">
+                <label className="min-h-[34px] inline-flex items-center px-3 py-1 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] cursor-pointer">
+                  {uploadingTarget === 'logo' ? 'আপলোড হচ্ছে...' : 'লোগো আপলোড করুন'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    disabled={uploadingTarget !== null}
+                    onChange={(e) => void handleImageFileChange('logo', e)}
+                    className="sr-only"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={uploadingTarget !== null}
+                  onClick={() => setForm({ ...form, logoImageUrl: '' })}
+                  className="min-h-[34px] px-3 py-1 text-xs font-medium border border-[#C5BFB3] bg-white text-[#1A1A19] hover:border-[#1A1A19] disabled:opacity-60 cursor-pointer"
+                >
+                  লোগো সরান
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+              <div className="sm:col-span-4 h-28 border border-[#DDD9D0] bg-[#ECE8DF] overflow-hidden flex items-center justify-center p-3">
+                {form.logoImageUrl ? (
+                  <img
+                    src={form.logoImageUrl}
+                    alt="সাইট লোগোর প্রিভিউ"
+                    className="max-w-full max-h-full object-contain"
+                  />
+                ) : (
+                  <span className="text-xs text-[#57534E]">লোগো সেট করা নেই</span>
+                )}
+              </div>
+              <div className="sm:col-span-8">
+                <input
+                  type="text"
+                  value={form.logoImageUrl}
+                  onChange={(e) => setForm({ ...form, logoImageUrl: e.target.value })}
+                  placeholder="https://example.com/logo.png অথবা /uploads/logo-....png"
+                  className="w-full min-h-[40px] px-3 py-1.5 font-mono text-xs bg-[#F8F7F4] border border-[#C5BFB3] focus:bg-white focus:border-[#1B365D] focus:outline-none"
+                />
+                <p className="mt-1.5 text-[11px] text-[#57534E]">
+                  JPG/PNG/WebP/GIF আপলোড করুন (সর্বোচ্চ ৮ MB), অথবা ছবির URL দিন। সংরক্ষণের পর লোগো হেডার ও ফুটারে দেখাবে।
+                </p>
+              </div>
+            </div>
+          </div>
+
           {/* Services Page Image */}
           <div className="md:col-span-2 pt-3 border-t border-[#EBE7DF] space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -356,7 +413,7 @@ export function SettingsManager({ token, settings, onRefresh }: SettingsManagerP
         <div className="pt-2">
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || uploadingTarget !== null}
             className="min-h-[40px] px-5 py-2 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] disabled:opacity-60 cursor-pointer"
           >
             {saving ? 'সংরক্ষণ হচ্ছে...' : 'সেটিংস সংরক্ষণ করুন'}

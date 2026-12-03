@@ -94,6 +94,7 @@ export interface SiteSettings {
   officeLocation: string;
   officeHours: string;
   issuingAuthority: string;
+  logoImageUrl: string;
   servicesImageUrl: string;
   trainingImageUrl: string;
   updatedAt: string;
@@ -129,6 +130,23 @@ export interface AboutPageData {
   officeLocation: string;
   officeHours: string;
   teamMembers: AboutTeamMember[];
+}
+
+export type JobCategory = 'Govt' | 'Non-Govt';
+
+export interface JobCircularInput {
+  title: string;
+  category: JobCategory;
+  description: string;
+  imageUrl: string;
+  sortOrder: number;
+  isPublished: boolean;
+}
+
+export interface JobCircular extends JobCircularInput {
+  id: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface BackupRecord {

@@ -433,6 +433,19 @@ describe('HTTP API Integration Tests', () => {
     const uploadedUrl = (uploadRes.body as { url: string }).url;
     assert.ok(uploadedUrl.startsWith('/uploads/services-'));
 
+    const logoUploadRes = await apiRequest('/api/admin/upload-image', {
+      method: 'POST',
+      token,
+      body: {
+        target: 'logo',
+        mimeType: 'image/png',
+        dataBase64: `data:image/png;base64,${tinyPngBase64}`,
+      },
+    });
+    assert.equal(logoUploadRes.status, 201);
+    const logoImageUrl = (logoUploadRes.body as { url: string }).url;
+    assert.ok(logoImageUrl.startsWith('/uploads/logo-'));
+
     // Reject non-image payload disguised as PNG
     const badUpload = await apiRequest('/api/admin/upload-image', {
       method: 'POST',
@@ -460,6 +473,7 @@ describe('HTTP API Integration Tests', () => {
         officeLocation: currentSettings.officeLocation,
         officeHours: currentSettings.officeHours,
         issuingAuthority: currentSettings.issuingAuthority,
+        logoImageUrl,
         servicesImageUrl: uploadedUrl,
         trainingImageUrl: 'https://example.com/training-banner.jpg',
       },
@@ -469,6 +483,7 @@ describe('HTTP API Integration Tests', () => {
     const overviewAfter = await apiRequest('/api/public/overview');
     const updatedSettings = (overviewAfter.body as { settings: Record<string, string> }).settings;
     assert.equal(updatedSettings.whatsappNumber, '+880 1811-223344');
+    assert.equal(updatedSettings.logoImageUrl, logoImageUrl);
     assert.equal(updatedSettings.servicesImageUrl, uploadedUrl);
     assert.equal(updatedSettings.trainingImageUrl, 'https://example.com/training-banner.jpg');
 

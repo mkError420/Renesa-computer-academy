@@ -129,6 +129,7 @@ export const certificateInputSchema = z.object({
 
 export const DEFAULT_SERVICES_IMAGE_URL = '/src/assets/images/classic_advisory_hall_1796272461351.jpg';
 export const DEFAULT_TRAINING_IMAGE_URL = '/src/assets/images/classic_seminar_room_1796272463110.jpg';
+export const DEFAULT_LOGO_IMAGE_URL = '';
 export const DEFAULT_WHATSAPP_NUMBER = '+880 1792-785028';
 export const DEFAULT_ABOUT_HEADING = 'আমাদের কথা';
 export const DEFAULT_ABOUT_CONTENT =
@@ -157,6 +158,13 @@ export const settingsInputSchema = z.object({
   officeLocation: z.string().trim().min(2).max(120),
   officeHours: z.string().trim().min(2).max(120),
   issuingAuthority: z.string().trim().min(2).max(140),
+  logoImageUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .default(DEFAULT_LOGO_IMAGE_URL)
+    .refine((v) => v === '' || isSafeImageUrl(v), { message: 'Logo must be a valid http(s) or relative path URL' }),
   servicesImageUrl: z
     .string()
     .trim()
@@ -198,8 +206,22 @@ export const aboutTeamMemberSchema = z.object({
   isPublished: z.boolean().default(true),
 });
 
+export const jobCircularSchema = z.object({
+  title: z.string().trim().min(2).max(180),
+  category: z.enum(['Govt', 'Non-Govt']),
+  description: z.string().trim().max(2000).optional().default(''),
+  imageUrl: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine((v) => isSafeImageUrl(v), { message: 'Circular image must be a valid http(s) or relative path URL' }),
+  sortOrder: z.number().int().min(0).max(999).default(0),
+  isPublished: z.boolean().default(true),
+});
+
 export const imageUploadSchema = z.object({
-  target: z.enum(['services', 'training', 'service', 'topic', 'about']),
+  target: z.enum(['services', 'training', 'service', 'topic', 'about', 'logo', 'jobs']),
   mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
   dataBase64: z.string().min(8).max(12_000_000),
 });
@@ -246,5 +268,6 @@ export type CertificateInput = z.infer<typeof certificateInputSchema>;
 export type SettingsInput = z.infer<typeof settingsInputSchema>;
 export type AboutPageInput = z.infer<typeof aboutPageInputSchema>;
 export type AboutTeamMemberInput = z.infer<typeof aboutTeamMemberSchema>;
+export type JobCircularInput = z.infer<typeof jobCircularSchema>;
 export type AdminCreateInput = z.infer<typeof adminCreateSchema>;
 export type AdminUpdateInput = z.infer<typeof adminUpdateSchema>;

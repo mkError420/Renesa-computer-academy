@@ -519,7 +519,7 @@ try {
         $mimeType = is_string($body['mimeType'] ?? null) ? $body['mimeType'] : '';
         $dataBase64 = is_string($body['dataBase64'] ?? null) ? $body['dataBase64'] : '';
 
-        if (!in_array($target, ['services', 'training', 'service', 'topic', 'about'], true)) {
+        if (!in_array($target, ['services', 'training', 'service', 'topic', 'about', 'logo'], true)) {
             jsonResponse(['error' => 'Invalid upload target.'], 400);
         }
         if (!in_array($mimeType, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {

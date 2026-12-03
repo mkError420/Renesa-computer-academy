@@ -45,4 +45,5 @@ Already set in `backend/config/database.php`:
   - Password: `RenesaAdmin@2026`
 - Use the separate "আমাদের কথা" sidebar section to edit the About page, cover image,
   and team members (names, roles, profile photos, biographies, order, and publish status).
+- Use "সাইট সেটিংস" to upload or set a logo URL; it appears in the site header and footer.
 - Image uploads support files up to 8 MB.

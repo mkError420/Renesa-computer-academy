@@ -146,6 +146,12 @@ try {
         jsonResponse($repo->listServices(false));
     }
 
+    if ($method === 'GET' && $path === '/api/jobs') {
+        $rawCat = isset($_GET['category']) && is_string($_GET['category']) ? trim($_GET['category']) : '';
+        $category = ($rawCat === 'Govt' || $rawCat === 'Non-Govt') ? $rawCat : null;
+        jsonResponse($repo->listJobCirculars(false, $category));
+    }
+
     if ($method === 'GET' && $path === '/api/topics') {
         $topics = $repo->listTopics(false);
         $category = isset($_GET['category']) && is_string($_GET['category']) ? trim($_GET['category']) : '';
@@ -511,6 +517,48 @@ try {
         }
     }
 
+    // Admin Job Circulars CRUD
+    if ($method === 'GET' && $path === '/api/admin/jobs') {
+        $requireAdmin();
+        jsonResponse($repo->listJobCirculars(true));
+    }
+
+    if ($method === 'POST' && $path === '/api/admin/jobs') {
+        $requireAdmin();
+        $validated = Validator::validateJobCircularInput(readJsonBody());
+        if (!$validated['ok']) {
+            jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
+        }
+        jsonResponse($repo->createJobCircular($validated['data']), 201);
+    }
+
+    if (preg_match('#^/api/admin/jobs/([^/]+)$#', $path, $matches)) {
+        $requireAdmin();
+        $id = Validator::parsePositiveIntId($matches[1]);
+        if ($id === null) {
+            jsonResponse(['error' => 'Invalid job circular ID.'], 400);
+        }
+
+        if ($method === 'PUT') {
+            $validated = Validator::validateJobCircularInput(readJsonBody());
+            if (!$validated['ok']) {
+                jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
+            }
+            $updated = $repo->updateJobCircular($id, $validated['data']);
+            if ($updated === null) {
+                jsonResponse(['error' => 'Job circular not found.'], 404);
+            }
+            jsonResponse($updated);
+        }
+
+        if ($method === 'DELETE') {
+            if (!$repo->deleteJobCircular($id)) {
+                jsonResponse(['error' => 'Job circular not found.'], 404);
+            }
+            jsonResponse(['deleted' => true, 'id' => $id]);
+        }
+    }
+
     // Admin image uploads (services, training, About page, and team members)
     if ($method === 'POST' && $path === '/api/admin/upload-image') {
         $requireAdmin();
@@ -519,7 +567,7 @@ try {
         $mimeType = is_string($body['mimeType'] ?? null) ? $body['mimeType'] : '';
         $dataBase64 = is_string($body['dataBase64'] ?? null) ? $body['dataBase64'] : '';
 
-        if (!in_array($target, ['services', 'training', 'service', 'topic', 'about'], true)) {
+        if (!in_array($target, ['services', 'training', 'service', 'topic', 'about', 'logo', 'jobs'], true)) {
             jsonResponse(['error' => 'Invalid upload target.'], 400);
         }
         if (!in_array($mimeType, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {

@@ -19,6 +19,7 @@ SET NAMES utf8mb4;
 CREATE TABLE IF NOT EXISTS `site_settings` (
   `id` TINYINT UNSIGNED NOT NULL PRIMARY KEY,
   `practice_name` VARCHAR(100) NOT NULL,
+  `logo_image_url` VARCHAR(500) NOT NULL DEFAULT '',
   `tagline` VARCHAR(180) NOT NULL,
   `hero_heading` VARCHAR(200) NOT NULL,
   `hero_summary` TEXT NOT NULL,
@@ -34,6 +35,19 @@ CREATE TABLE IF NOT EXISTS `site_settings` (
   `training_image_url` VARCHAR(500) NOT NULL DEFAULT '/src/assets/images/classic_seminar_room_1796272463110.jpg',
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @has_logo_image_col := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'site_settings' AND COLUMN_NAME = 'logo_image_url'
+);
+SET @alter_logo_image_sql := IF(
+  @has_logo_image_col = 0,
+  'ALTER TABLE `site_settings` ADD COLUMN `logo_image_url` VARCHAR(500) NOT NULL DEFAULT '''' AFTER `practice_name`',
+  'SELECT 1'
+);
+PREPARE stmt_add_logo_image FROM @alter_logo_image_sql;
+EXECUTE stmt_add_logo_image;
+DEALLOCATE PREPARE stmt_add_logo_image;
 
 SET @has_whatsapp_col := (
   SELECT COUNT(*) FROM information_schema.COLUMNS
@@ -270,6 +284,22 @@ CREATE TABLE IF NOT EXISTS `revoked_tokens` (
   `expires_at` BIGINT UNSIGNED NOT NULL,
   `revoked_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX `idx_revoked_tokens_exp` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- Table structure: job_circulars
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `job_circulars` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `title` VARCHAR(180) NOT NULL,
+  `category` ENUM('Govt', 'Non-Govt') NOT NULL DEFAULT 'Govt',
+  `description` TEXT NULL,
+  `image_url` VARCHAR(500) NOT NULL,
+  `sort_order` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `is_published` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX `idx_job_circulars_published_cat_order` (`is_published`, `category`, `sort_order`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------

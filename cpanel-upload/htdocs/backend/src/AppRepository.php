@@ -18,6 +18,7 @@ final class AppRepository
     private const DEFAULT_ABOUT_HEADING = 'আমাদের কথা';
     private const DEFAULT_ABOUT_CONTENT = 'রেনেশ কম্পিউটার বাংলাদেশের প্রতিষ্ঠান ও শিক্ষার্থীদের জন্য আধুনিক সফটওয়্যার আর্কিটেকচার, ডেটাবেস সুরক্ষা এবং হাতে-কলমে প্রযুক্তি প্রশিক্ষণ প্রদান করে। আমাদের প্রশিক্ষণ কোর্স শেষে অনলাইনে যাচাইযোগ্য সার্টিফিকেট প্রদান করা হয়।';
     private const DEFAULT_ABOUT_IMAGE = '';
+    private const DEFAULT_LOGO_IMAGE = '';
     private bool $settingsSchemaChecked = false;
     private bool $aboutTeamSchemaChecked = false;
     private bool $servicesSchemaChecked = false;
@@ -55,6 +56,9 @@ final class AppRepository
         if (!$this->pdo->query("SHOW COLUMNS FROM site_settings LIKE 'about_image_url'")->fetch()) {
             $this->pdo->exec("ALTER TABLE site_settings ADD COLUMN about_image_url VARCHAR(500) NOT NULL DEFAULT '' AFTER about_content");
         }
+        if (!$this->pdo->query("SHOW COLUMNS FROM site_settings LIKE 'logo_image_url'")->fetch()) {
+            $this->pdo->exec("ALTER TABLE site_settings ADD COLUMN logo_image_url VARCHAR(500) NOT NULL DEFAULT '' AFTER practice_name");
+        }
     }
 
     /**
@@ -74,6 +78,7 @@ final class AppRepository
                 'aboutHeading' => self::DEFAULT_ABOUT_HEADING,
                 'aboutContent' => self::DEFAULT_ABOUT_CONTENT,
                 'aboutImageUrl' => self::DEFAULT_ABOUT_IMAGE,
+                'logoImageUrl' => self::DEFAULT_LOGO_IMAGE,
                 'contactEmail' => 'inquiries@renesacomputer.example',
                 'whatsappNumber' => self::DEFAULT_WHATSAPP_NUMBER,
                 'officeLocation' => 'ঢাকা, বাংলাদেশ ও অনলাইন',
@@ -105,6 +110,7 @@ final class AppRepository
                     office_location = :office_location,
                     office_hours = :office_hours,
                     issuing_authority = :issuing_authority,
+                    logo_image_url = :logo_image_url,
                     services_image_url = :services_image_url,
                     training_image_url = :training_image_url,
                     updated_at = CURRENT_TIMESTAMP
@@ -120,6 +126,7 @@ final class AppRepository
             ':office_location' => $input['officeLocation'],
             ':office_hours' => $input['officeHours'],
             ':issuing_authority' => $input['issuingAuthority'],
+            ':logo_image_url' => $input['logoImageUrl'],
             ':services_image_url' => $input['servicesImageUrl'],
             ':training_image_url' => $input['trainingImageUrl'],
         ]);
@@ -1145,6 +1152,7 @@ final class AppRepository
             'officeLocation' => (string) $row['office_location'],
             'officeHours' => (string) $row['office_hours'],
             'issuingAuthority' => (string) $row['issuing_authority'],
+            'logoImageUrl' => (string) ($row['logo_image_url'] ?? self::DEFAULT_LOGO_IMAGE),
             'servicesImageUrl' => ((string) ($row['services_image_url'] ?? '')) ?: self::DEFAULT_SERVICES_IMAGE,
             'trainingImageUrl' => ((string) ($row['training_image_url'] ?? '')) ?: self::DEFAULT_TRAINING_IMAGE,
             'updatedAt' => (string) $row['updated_at'],

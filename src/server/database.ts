@@ -16,6 +16,8 @@ import type {
   CertificateRecord,
   CertificateStatus,
   CertificateVerificationResponse,
+  JobCategory,
+  JobCircular,
   PublicOverviewResponse,
   ServiceItem,
   SiteSettings,
@@ -27,6 +29,7 @@ import type {
   CertificateInput,
   AboutPageInput,
   AboutTeamMemberInput,
+  JobCircularInput,
   ServiceInput,
   SettingsInput,
   TopicInput,
@@ -35,6 +38,7 @@ import {
   DEFAULT_ABOUT_CONTENT,
   DEFAULT_ABOUT_HEADING,
   DEFAULT_ABOUT_IMAGE_URL,
+  DEFAULT_LOGO_IMAGE_URL,
   DEFAULT_SERVICES_IMAGE_URL,
   DEFAULT_TRAINING_IMAGE_URL,
   DEFAULT_WHATSAPP_NUMBER,
@@ -105,6 +109,7 @@ interface SettingsRow {
   office_location: string;
   office_hours: string;
   issuing_authority: string;
+  logo_image_url: string;
   services_image_url: string;
   training_image_url: string;
   updated_at: string;
@@ -115,6 +120,18 @@ interface AboutTeamMemberRow {
   name: string;
   role: string;
   bio: string;
+  image_url: string;
+  sort_order: number;
+  is_published: number;
+  created_at: string;
+  updated_at: string;
+}
+
+interface JobCircularRow {
+  id: number;
+  title: string;
+  category: JobCategory;
+  description: string;
   image_url: string;
   sort_order: number;
   is_published: number;
@@ -215,6 +232,7 @@ function mapSettingsRow(row: SettingsRow): SiteSettings {
     officeLocation: row.office_location,
     officeHours: row.office_hours,
     issuingAuthority: row.issuing_authority,
+    logoImageUrl: row.logo_image_url || DEFAULT_LOGO_IMAGE_URL,
     servicesImageUrl: row.services_image_url || DEFAULT_SERVICES_IMAGE_URL,
     trainingImageUrl: row.training_image_url || DEFAULT_TRAINING_IMAGE_URL,
     updatedAt: row.updated_at,
@@ -228,6 +246,20 @@ function mapAboutTeamMemberRow(row: AboutTeamMemberRow): AboutTeamMember {
     role: row.role,
     bio: row.bio || '',
     imageUrl: row.image_url || '',
+    sortOrder: row.sort_order,
+    isPublished: row.is_published === 1,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapJobCircularRow(row: JobCircularRow): JobCircular {
+  return {
+    id: row.id,
+    title: row.title,
+    category: row.category,
+    description: row.description || '',
+    imageUrl: row.image_url,
     sortOrder: row.sort_order,
     isPublished: row.is_published === 1,
     createdAt: row.created_at,
@@ -283,6 +315,7 @@ export function createDatabase(dbFilePath?: string) {
       office_location TEXT NOT NULL,
       office_hours TEXT NOT NULL,
       issuing_authority TEXT NOT NULL,
+      logo_image_url TEXT NOT NULL DEFAULT '',
       services_image_url TEXT NOT NULL DEFAULT '/src/assets/images/classic_advisory_hall_1796272461351.jpg',
       training_image_url TEXT NOT NULL DEFAULT '/src/assets/images/classic_seminar_room_1796272463110.jpg',
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -326,6 +359,18 @@ export function createDatabase(dbFilePath?: string) {
       role TEXT NOT NULL,
       bio TEXT NOT NULL DEFAULT '',
       image_url TEXT NOT NULL DEFAULT '',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      is_published INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS job_circulars (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'Govt' CHECK (category IN ('Govt', 'Non-Govt')),
+      description TEXT NOT NULL DEFAULT '',
+      image_url TEXT NOT NULL,
       sort_order INTEGER NOT NULL DEFAULT 0,
       is_published INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -376,6 +421,9 @@ export function createDatabase(dbFilePath?: string) {
     CREATE INDEX IF NOT EXISTS idx_about_team_published_order
       ON about_team_members(is_published, sort_order, id);
 
+    CREATE INDEX IF NOT EXISTS idx_job_circulars_published_cat_order
+      ON job_circulars(is_published, category, sort_order, id);
+
     CREATE INDEX IF NOT EXISTS idx_certificates_code
       ON certificates(certificate_code);
 
@@ -410,6 +458,9 @@ export function createDatabase(dbFilePath?: string) {
   if (!settingsCols.some((c) => c.name === 'about_image_url')) {
     sqlite.exec(`ALTER TABLE site_settings ADD COLUMN about_image_url TEXT NOT NULL DEFAULT '${DEFAULT_ABOUT_IMAGE_URL}'`);
   }
+  if (!settingsCols.some((c) => c.name === 'logo_image_url')) {
+    sqlite.exec(`ALTER TABLE site_settings ADD COLUMN logo_image_url TEXT NOT NULL DEFAULT '${DEFAULT_LOGO_IMAGE_URL}'`);
+  }
 
   const serviceCols = sqlite.prepare('PRAGMA table_info(services)').all() as Array<{ name: string }>;
   if (!serviceCols.some((c) => c.name === 'cover_image_url')) {
@@ -439,6 +490,7 @@ export function createDatabase(dbFilePath?: string) {
         office_location = ?,
         office_hours = ?,
         issuing_authority = ?,
+        logo_image_url = ?,
         services_image_url = ?,
         training_image_url = ?,
         updated_at = datetime('now')
@@ -471,6 +523,29 @@ export function createDatabase(dbFilePath?: string) {
     WHERE id = ?
   `);
   const stmtDeleteAboutTeamMember = sqlite.prepare('DELETE FROM about_team_members WHERE id = ?');
+
+  const stmtListPublishedJobs = sqlite.prepare(
+    'SELECT * FROM job_circulars WHERE is_published = 1 ORDER BY sort_order ASC, id DESC'
+  );
+  const stmtListPublishedJobsByCategory = sqlite.prepare(
+    'SELECT * FROM job_circulars WHERE is_published = 1 AND category = ? ORDER BY sort_order ASC, id DESC'
+  );
+  const stmtListAllJobs = sqlite.prepare(
+    'SELECT * FROM job_circulars ORDER BY sort_order ASC, id DESC'
+  );
+  const stmtGetJobCircular = sqlite.prepare('SELECT * FROM job_circulars WHERE id = ?');
+  const stmtInsertJobCircular = sqlite.prepare(`
+    INSERT INTO job_circulars (
+      title, category, description, image_url, sort_order, is_published, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+  `);
+  const stmtUpdateJobCircular = sqlite.prepare(`
+    UPDATE job_circulars
+    SET title = ?, category = ?, description = ?, image_url = ?, sort_order = ?,
+        is_published = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `);
+  const stmtDeleteJobCircular = sqlite.prepare('DELETE FROM job_circulars WHERE id = ?');
 
   const stmtListPublishedServices = sqlite.prepare(
     'SELECT * FROM services WHERE is_published = 1 ORDER BY sort_order ASC, id ASC'
@@ -619,6 +694,7 @@ export function createDatabase(dbFilePath?: string) {
         input.officeLocation,
         input.officeHours,
         input.issuingAuthority,
+        input.logoImageUrl,
         input.servicesImageUrl,
         input.trainingImageUrl
       );
@@ -683,6 +759,53 @@ export function createDatabase(dbFilePath?: string) {
 
     deleteAboutTeamMember(id: number): boolean {
       return stmtDeleteAboutTeamMember.run(id).changes > 0;
+    },
+
+    // Job Circulars
+    listJobCirculars(includeUnpublished: boolean, category?: JobCategory): JobCircular[] {
+      if (includeUnpublished) {
+        const rows = stmtListAllJobs.all() as JobCircularRow[];
+        return rows.map(mapJobCircularRow);
+      }
+      const rows = (category
+        ? stmtListPublishedJobsByCategory.all(category)
+        : stmtListPublishedJobs.all()) as JobCircularRow[];
+      return rows.map(mapJobCircularRow);
+    },
+
+    getJobCircular(id: number): JobCircular | null {
+      const row = stmtGetJobCircular.get(id) as JobCircularRow | undefined;
+      return row ? mapJobCircularRow(row) : null;
+    },
+
+    createJobCircular(input: JobCircularInput): JobCircular {
+      const result = stmtInsertJobCircular.run(
+        input.title,
+        input.category,
+        input.description,
+        input.imageUrl,
+        input.sortOrder,
+        input.isPublished ? 1 : 0
+      );
+      return this.getJobCircular(Number(result.lastInsertRowid))!;
+    },
+
+    updateJobCircular(id: number, input: JobCircularInput): JobCircular | null {
+      if (!this.getJobCircular(id)) return null;
+      stmtUpdateJobCircular.run(
+        input.title,
+        input.category,
+        input.description,
+        input.imageUrl,
+        input.sortOrder,
+        input.isPublished ? 1 : 0,
+        id
+      );
+      return this.getJobCircular(id);
+    },
+
+    deleteJobCircular(id: number): boolean {
+      return stmtDeleteJobCircular.run(id).changes > 0;
     },
 
     // Public Overview
@@ -1063,6 +1186,7 @@ export function createDatabase(dbFilePath?: string) {
       const topics = this.listTopics(true);
       const certificates = this.listCertificates();
       const aboutTeamMembers = this.listAboutTeamMembers(true);
+      const jobCirculars = this.listJobCirculars(true);
       const settings = this.getSettings();
 
       const payload = {
@@ -1073,6 +1197,7 @@ export function createDatabase(dbFilePath?: string) {
           topics: topics.length,
           certificates: certificates.length,
           aboutTeamMembers: aboutTeamMembers.length,
+          jobCirculars: jobCirculars.length,
         },
         data: {
           settings,
@@ -1080,6 +1205,7 @@ export function createDatabase(dbFilePath?: string) {
           trainingTopics: topics,
           certificates,
           aboutTeamMembers,
+          jobCirculars,
         },
       };
 
@@ -1172,8 +1298,8 @@ function seedInitialData(sqlite: Database.Database) {
         `INSERT INTO site_settings (
           id, practice_name, tagline, hero_heading, hero_summary,
           about_heading, about_content, contact_email, whatsapp_number, office_location, office_hours,
-          issuing_authority, services_image_url, training_image_url
-        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          issuing_authority, logo_image_url, services_image_url, training_image_url
+        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         'রেনেশ কম্পিউটার',
@@ -1187,6 +1313,7 @@ function seedInitialData(sqlite: Database.Database) {
         'ঢাকা, বাংলাদেশ ও অনলাইন',
         'শনিবার – বৃহস্পতিবার, সকাল ০৯:০০ – সন্ধ্যা ০৬:০০',
         'রেনেশ কম্পিউটার',
+        DEFAULT_LOGO_IMAGE_URL,
         DEFAULT_SERVICES_IMAGE_URL,
         DEFAULT_TRAINING_IMAGE_URL
       );

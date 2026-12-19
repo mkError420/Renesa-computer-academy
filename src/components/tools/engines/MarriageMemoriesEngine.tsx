@@ -4,11 +4,29 @@ import {
   Download,
   FileDown,
   ImagePlus,
+  LayoutGrid,
+  Palette,
   Printer,
   RotateCcw,
   Trash2,
 } from 'lucide-react';
 import { downloadBlob, imagesToA4PdfBytes } from '../toolHelpers.ts';
+import {
+  CUSTOM_CANVAS_SIZES,
+  CUSTOM_STYLE_PRESETS,
+  DEFAULT_CUSTOM_DESIGN,
+  renderCustomMarriageDesign,
+  type CustomBgMode,
+  type CustomBorder,
+  type CustomCalendarMarker,
+  type CustomCanvasSize,
+  type CustomDesignOptions,
+  type CustomFontStyle,
+  type CustomLayout,
+  type CustomMotif,
+  type CustomPattern,
+  type CustomPhotoShape,
+} from './marriageCustomRenderer.ts';
 import {
   MARRIAGE_FRAMES,
   renderMarriageFrame,
@@ -17,6 +35,7 @@ import {
 } from './marriageFrameRenderers.ts';
 
 const STORAGE_KEY = 'renesh_marriage_frames_draft_v2';
+const CUSTOM_STORAGE_KEY = 'renesh_marriage_custom_draft_v1';
 
 const FRAME_DEFAULTS: Record<MarriageFrameId, Partial<MarriageFrameData>> = {
   'butterfly-calendar': { headline: 'Happy anniversary', subtitle: '' },
@@ -154,7 +173,9 @@ function computeAnniversaryInfo(isoDate: string): { summary: string; nextCountdo
 }
 
 export function MarriageMemoriesEngine() {
+  const [studioMode, setStudioMode] = useState<'preset' | 'custom'>('preset');
   const [selectedFrame, setSelectedFrame] = useState<MarriageFrameId>('butterfly-calendar');
+  const [customTab, setCustomTab] = useState<'style' | 'layout' | 'content' | 'photo'>('style');
   const [data, setData] = useState<MarriageFrameData>(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -172,6 +193,21 @@ export function MarriageMemoriesEngine() {
     }
     return INITIAL_DATA;
   });
+  const [customOpt, setCustomOpt] = useState<CustomDesignOptions>(() => {
+    try {
+      const saved = window.localStorage.getItem(CUSTOM_STORAGE_KEY);
+      if (saved) {
+        return {
+          ...DEFAULT_CUSTOM_DESIGN,
+          ...(JSON.parse(saved) as Partial<CustomDesignOptions>),
+          couplePhoto: '',
+        };
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return DEFAULT_CUSTOM_DESIGN;
+  });
   const [exporting, setExporting] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -185,15 +221,29 @@ export function MarriageMemoriesEngine() {
     }
   }, [data]);
 
+  useEffect(() => {
+    try {
+      const { couplePhoto: _cp, ...rest } = customOpt;
+      window.localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(rest));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [customOpt]);
+
   const frameMeta = useMemo(
     () => MARRIAGE_FRAMES.find((f) => f.id === selectedFrame) || MARRIAGE_FRAMES[0],
     [selectedFrame]
   );
 
-  const anniversary = useMemo(() => computeAnniversaryInfo(data.weddingDate), [data.weddingDate]);
+  const activeDate = studioMode === 'custom' ? customOpt.weddingDate : data.weddingDate;
+  const anniversary = useMemo(() => computeAnniversaryInfo(activeDate), [activeDate]);
 
   function updateField<K extends keyof MarriageFrameData>(key: K, value: MarriageFrameData[K]) {
     setData((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function updateCustom<K extends keyof CustomDesignOptions>(key: K, value: CustomDesignOptions[K]) {
+    setCustomOpt((prev) => ({ ...prev, [key]: value }));
   }
 
   function handleSelectFrame(nextId: MarriageFrameId) {
@@ -211,6 +261,7 @@ export function MarriageMemoriesEngine() {
     if (!file) return;
     const url = await readFileAsDataUrl(file);
     updateField('couplePhoto', url);
+    updateCustom('couplePhoto', url);
     event.target.value = '';
   }
 
@@ -228,12 +279,18 @@ export function MarriageMemoriesEngine() {
 
   const draw = useCallback(async () => {
     if (!canvasRef.current) return;
-    await renderMarriageFrame(canvasRef.current, selectedFrame, data);
-  }, [selectedFrame, data]);
+    if (studioMode === 'custom') {
+      await renderCustomMarriageDesign(canvasRef.current, customOpt);
+    } else {
+      await renderMarriageFrame(canvasRef.current, selectedFrame, data);
+    }
+  }, [studioMode, selectedFrame, data, customOpt]);
 
   useEffect(() => {
     void draw();
   }, [draw]);
+
+  const exportBaseName = studioMode === 'custom' ? 'marriage-custom-design' : selectedFrame;
 
   async function handleDownload(format: 'png' | 'jpeg') {
     const canvas = canvasRef.current;
@@ -246,7 +303,7 @@ export function MarriageMemoriesEngine() {
         canvas.toBlob(resolve, mime, format === 'jpeg' ? 0.94 : undefined)
       );
       if (blob) {
-        downloadBlob(blob, `${selectedFrame}.${format === 'jpeg' ? 'jpg' : 'png'}`);
+        downloadBlob(blob, `${exportBaseName}.${format === 'jpeg' ? 'jpg' : 'png'}`);
       }
     } finally {
       setExporting(false);
@@ -262,7 +319,7 @@ export function MarriageMemoriesEngine() {
       const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
       const pdfBytes = await imagesToA4PdfBytes([dataUrl]);
       const pdfBlob = new Blob([pdfBytes.slice().buffer], { type: 'application/pdf' });
-      downloadBlob(pdfBlob, `${selectedFrame}.pdf`);
+      downloadBlob(pdfBlob, `${exportBaseName}.pdf`);
     } finally {
       setExporting(false);
     }
@@ -272,72 +329,70 @@ export function MarriageMemoriesEngine() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const dataUrl = canvas.toDataURL('image/png');
+    const title = studioMode === 'custom' ? 'Custom Marriage Design' : frameMeta.title;
     const win = window.open('', '_blank', 'width=900,height=750');
     if (!win) {
       window.print();
       return;
     }
     win.document.write(
-      `<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>${frameMeta.title}</title><style>body{margin:0;display:flex;justify-content:center;align-items:center;background:#fff}img{max-width:100%;max-height:100vh;object-fit:contain}@page{margin:5mm}</style></head><body><img src="${dataUrl}" alt="${frameMeta.title}" /><script>window.onload=()=>window.print()</script></body></html>`
+      `<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>${title}</title><style>body{margin:0;display:flex;justify-content:center;align-items:center;background:#fff}img{max-width:100%;max-height:100vh;object-fit:contain}@page{margin:5mm}</style></head><body><img src="${dataUrl}" alt="${title}" /><script>window.onload=()=>window.print()</script></body></html>`
     );
     win.document.close();
   }
 
+  const customSizeMeta = CUSTOM_CANVAS_SIZES[customOpt.canvasSize];
+
   return (
     <div className="space-y-6">
-      {/* 9-Frame Locked Design Gallery Selector */}
-      <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-semibold text-[#1A1A19]">
-            ফ্রেম নির্বাচন করুন (৯টি ফিক্সড ডিজাইন — শুধু ছবি ও লেখা পরিবর্তন হবে)
-          </p>
+      {/* Studio Mode Switcher: 9 Fixed Frames vs Custom Design */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#EBE7DF]">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() =>
+            onClick={() => setStudioMode('preset')}
+            className={`inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-xs font-semibold border cursor-pointer ${
+              studioMode === 'preset'
+                ? 'bg-[#881337] border-[#881337] text-white'
+                : 'bg-white border-[#C5BFB3] text-[#1A1A19] hover:border-[#881337]'
+            }`}
+          >
+            <LayoutGrid className="w-4 h-4" />
+            ৯টি ফিক্সড ফ্রেম (Fixed Frames)
+          </button>
+          <button
+            type="button"
+            onClick={() => setStudioMode('custom')}
+            className={`inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-xs font-semibold border cursor-pointer ${
+              studioMode === 'custom'
+                ? 'bg-[#1B365D] border-[#1B365D] text-white'
+                : 'bg-white border-[#C5BFB3] text-[#1A1A19] hover:border-[#1B365D]'
+            }`}
+          >
+            <Palette className="w-4 h-4" />
+            কাস্টম ডিজাইন (Custom Design)
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (studioMode === 'custom') {
+              setCustomOpt({ ...DEFAULT_CUSTOM_DESIGN, couplePhoto: customOpt.couplePhoto });
+            } else {
               setData({
                 ...INITIAL_DATA,
                 ...FRAME_DEFAULTS[selectedFrame],
                 couplePhoto: data.couplePhoto,
                 collagePhotos: data.collagePhotos,
-              })
+              });
             }
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] border border-[#C5BFB3] bg-white hover:border-[#1A1A19] cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-            ডিফল্ট লেখা রিসেট
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-          {MARRIAGE_FRAMES.map((frame) => {
-            const active = frame.id === selectedFrame;
-            return (
-              <button
-                key={frame.id}
-                type="button"
-                onClick={() => handleSelectFrame(frame.id)}
-                className={`p-2.5 text-left border transition-all cursor-pointer ${
-                  active
-                    ? 'border-[#881337] bg-[#FFF8F6] ring-1 ring-[#881337]'
-                    : 'border-[#DDD9D0] bg-white hover:border-[#881337]/60'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className="w-6 h-6 rounded-sm border border-black/15 shrink-0 flex items-center justify-center"
-                    style={{ backgroundColor: frame.swatchBg }}
-                  >
-                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: frame.swatchAccent }} />
-                  </span>
-                  <span className="text-[11px] font-semibold leading-tight text-[#1A1A19] truncate">
-                    {frame.title}
-                  </span>
-                </div>
-                <p className="mt-1 text-[10px] text-[#57534E] line-clamp-1">{frame.subtitle}</p>
-              </button>
-            );
-          })}
-        </div>
+          }}
+          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs border border-[#C5BFB3] bg-white hover:border-[#1A1A19] cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          ডিফল্ট রিসেট
+        </button>
       </div>
 
       {/* Anniversary Calculator Strip */}
@@ -351,8 +406,47 @@ export function MarriageMemoriesEngine() {
         </div>
       )}
 
-      {/* Main Editor + Live Preview */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      {studioMode === 'preset' ? (
+        <>
+          {/* 9-Frame Locked Design Gallery Selector */}
+          <div className="space-y-2.5">
+            <p className="text-xs font-semibold text-[#1A1A19]">
+              ফ্রেম নির্বাচন করুন (৯টি ফিক্সড ডিজাইন — শুধু ছবি ও লেখা পরিবর্তন হবে)
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+              {MARRIAGE_FRAMES.map((frame) => {
+                const active = frame.id === selectedFrame;
+                return (
+                  <button
+                    key={frame.id}
+                    type="button"
+                    onClick={() => handleSelectFrame(frame.id)}
+                    className={`p-2.5 text-left border transition-all cursor-pointer ${
+                      active
+                        ? 'border-[#881337] bg-[#FFF8F6] ring-1 ring-[#881337]'
+                        : 'border-[#DDD9D0] bg-white hover:border-[#881337]/60'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-6 h-6 rounded-sm border border-black/15 shrink-0 flex items-center justify-center"
+                        style={{ backgroundColor: frame.swatchBg }}
+                      >
+                        <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: frame.swatchAccent }} />
+                      </span>
+                      <span className="text-[11px] font-semibold leading-tight text-[#1A1A19] truncate">
+                        {frame.title}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[10px] text-[#57534E] line-clamp-1">{frame.subtitle}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Preset Editor + Live Preview */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Dynamic Content & Photo Controls */}
         <div className="xl:col-span-5 space-y-4">
           {/* Couple Photo Upload & Transform */}
@@ -678,6 +772,406 @@ export function MarriageMemoriesEngine() {
           </div>
         </div>
       </div>
+        </>
+      ) : (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          {/* Custom Design Controls */}
+          <div className="xl:col-span-5 space-y-4">
+            {/* Quick Style Presets */}
+            <div className="border border-[#DDD9D0] bg-white p-3.5 space-y-2.5">
+              <p className="text-xs font-semibold text-[#1A1A19]">কুইক স্টাইল প্রিসেট (১ ক্লিকে থিম)</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {CUSTOM_STYLE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setCustomOpt((prev) => ({ ...prev, ...preset.patch }))}
+                    className="flex items-center gap-2 px-2.5 py-2 text-[11px] font-medium border border-[#DDD9D0] bg-[#FAF9F7] hover:border-[#1B365D] cursor-pointer"
+                  >
+                    <span
+                      className="w-5 h-5 rounded-full border border-black/15 shrink-0"
+                      style={{
+                        background: `linear-gradient(135deg, ${preset.swatch1} 50%, ${preset.swatch2} 50%)`,
+                      }}
+                    />
+                    <span className="truncate">{preset.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Control Sub-Tabs */}
+            <div className="grid grid-cols-4 border border-[#DDD9D0] bg-white divide-x divide-[#EBE7DF]">
+              {([
+                { id: 'style', label: 'রঙ ও থিম' },
+                { id: 'layout', label: 'লেআউট ও ফন্ট' },
+                { id: 'content', label: 'লেখা ও ক্যালেন্ডার' },
+                { id: 'photo', label: 'ছবি ও ফ্রেম' },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setCustomTab(tab.id)}
+                  className={`py-2.5 px-1 text-[11px] font-semibold cursor-pointer ${
+                    customTab === tab.id ? 'bg-[#1B365D] text-white' : 'text-[#57534E] hover:bg-[#F8F7F4]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Tab 1: Style / Background / Border / Motifs */}
+            {customTab === 'style' && (
+              <div className="border border-[#DDD9D0] bg-white p-4 space-y-3.5">
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs font-medium">
+                    ব্যাকগ্রাউন্ড স্টাইল
+                    <select
+                      value={customOpt.bgMode}
+                      onChange={(e) => updateCustom('bgMode', e.target.value as CustomBgMode)}
+                      className="mt-1 block w-full px-2.5 py-2 border border-[#C5BFB3] bg-white text-xs"
+                    >
+                      <option value="solid">Solid Color</option>
+                      <option value="linear">Vertical Gradient</option>
+                      <option value="diagonal">Diagonal Gradient</option>
+                      <option value="radial">Radial Glow</option>
+                    </select>
+                  </label>
+                  <label className="text-xs font-medium">
+                    প্যাটার্ন ওভারলে
+                    <select
+                      value={customOpt.pattern}
+                      onChange={(e) => updateCustom('pattern', e.target.value as CustomPattern)}
+                      className="mt-1 block w-full px-2.5 py-2 border border-[#C5BFB3] bg-white text-xs"
+                    >
+                      <option value="none">কোনোটি নয় (None)</option>
+                      <option value="linen">Soft Linen</option>
+                      <option value="dots">Polka Dots</option>
+                      <option value="stripes">Diagonal Stripes</option>
+                      <option value="sparkles">Stars & Sparkles</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs font-medium">
+                    রঙ ১ (Primary BG)
+                    <input
+                      type="color"
+                      value={customOpt.bgColor1}
+                      onChange={(e) => updateCustom('bgColor1', e.target.value)}
+                      className="mt-1 block h-9 w-full border border-[#C5BFB3] p-0.5 bg-white cursor-pointer"
+                    />
+                  </label>
+                  <label className="text-xs font-medium">
+                    রঙ ২ (Secondary BG)
+                    <input
+                      type="color"
+                      value={customOpt.bgColor2}
+                      onChange={(e) => updateCustom('bgColor2', e.target.value)}
+                      className="mt-1 block h-9 w-full border border-[#C5BFB3] p-0.5 bg-white cursor-pointer"
+                    />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs font-medium">
+                    বর্ডার স্টাইল
+                    <select
+                      value={customOpt.border}
+                      onChange={(e) => updateCustom('border', e.target.value as CustomBorder)}
+                      className="mt-1 block w-full px-2.5 py-2 border border-[#C5BFB3] bg-white text-xs"
+                    >
+                      <option value="none">বর্ডার নেই</option>
+                      <option value="single">Single Line</option>
+                      <option value="double">Double Classic</option>
+                      <option value="ornate">Ornate Corners</option>
+                      <option value="dashed">Dashed Vintage</option>
+                      <option value="scalloped">Scalloped Plate</option>
+                      <option value="mat">Thick Frame Mat</option>
+                    </select>
+                  </label>
+                  <label className="text-xs font-medium">
+                    ডেকোরেটিভ মোটিফ
+                    <select
+                      value={customOpt.motif}
+                      onChange={(e) => updateCustom('motif', e.target.value as CustomMotif)}
+                      className="mt-1 block w-full px-2.5 py-2 border border-[#C5BFB3] bg-white text-xs"
+                    >
+                      <option value="none">কোনোটি নয়</option>
+                      <option value="flowers">Corner Flowers</option>
+                      <option value="butterflies">Butterflies</option>
+                      <option value="hearts">Floating Hearts</option>
+                      <option value="gold-foil">Gold Foil Flakes</option>
+                      <option value="lovebirds">Lovebirds</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs font-medium">
+                    বর্ডার রঙ
+                    <input
+                      type="color"
+                      value={customOpt.borderColor}
+                      onChange={(e) => updateCustom('borderColor', e.target.value)}
+                      className="mt-1 block h-9 w-full border border-[#C5BFB3] p-0.5 bg-white cursor-pointer"
+                    />
+                  </label>
+                  <label className="text-xs font-medium">
+                    বর্ডার পুরুত্ব ({customOpt.borderWidth}px)
+                    <input
+                      type="range"
+                      min={1}
+                      max={14}
+                      value={customOpt.borderWidth}
+                      onChange={(e) => updateCustom('borderWidth', Number(e.target.value))}
+                      className="mt-3 block w-full"
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {/* Tab 2: Layout, Canvas Size & Typography */}
+            {customTab === 'layout' && (
+              <div className="border border-[#DDD9D0] bg-white p-4 space-y-3.5">
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs font-medium">
+                    ক্যানভাস সাইজ
+                    <select
+                      value={customOpt.canvasSize}
+                      onChange={(e) => updateCustom('canvasSize', e.target.value as CustomCanvasSize)}
+                      className="mt-1 block w-full px-2.5 py-2 border border-[#C5BFB3] bg-white text-xs"
+                    >
+                      {Object.entries(CUSTOM_CANVAS_SIZES).map(([key, meta]) => (
+                        <option key={key} value={key}>{meta.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-xs font-medium">
+                    লেআউট স্টাইল
+                    <select
+                      value={customOpt.layout}
+                      onChange={(e) => updateCustom('layout', e.target.value as CustomLayout)}
+                      className="mt-1 block w-full px-2.5 py-2 border border-[#C5BFB3] bg-white text-xs"
+                    >
+                      <option value="classic">Classic Center</option>
+                      <option value="top-photo">Top Wide Photo</option>
+                      <option value="split-left">Photo Left / Text Right</option>
+                      <option value="split-right">Text Left / Photo Right</option>
+                      <option value="overlay">Full-Bleed Overlay</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs font-medium">
+                    ফন্ট স্টাইল (Typography)
+                    <select
+                      value={customOpt.fontStyle}
+                      onChange={(e) => updateCustom('fontStyle', e.target.value as CustomFontStyle)}
+                      className="mt-1 block w-full px-2.5 py-2 border border-[#C5BFB3] bg-white text-xs"
+                    >
+                      <option value="romantic">Romantic Script</option>
+                      <option value="serif">Classic Serif</option>
+                      <option value="modern">Modern Clean</option>
+                      <option value="bangla">Bangla Elegant</option>
+                    </select>
+                  </label>
+                  <label className="text-xs font-medium">
+                    ক্যালেন্ডার হার্ট স্টাইল
+                    <select
+                      value={customOpt.calendarMarker}
+                      onChange={(e) => updateCustom('calendarMarker', e.target.value as CustomCalendarMarker)}
+                      className="mt-1 block w-full px-2.5 py-2 border border-[#C5BFB3] bg-white text-xs"
+                    >
+                      <option value="red-heart">Red Heart</option>
+                      <option value="pink-heart">Pink Heart</option>
+                      <option value="gold-heart">Gold Heart</option>
+                      <option value="outline-heart">Outline Heart</option>
+                      <option value="circle">Circle Badge</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <label className="text-[11px] font-medium">
+                    শিরোনাম রঙ
+                    <input type="color" value={customOpt.titleColor} onChange={(e) => updateCustom('titleColor', e.target.value)} className="mt-1 block h-8 w-full border border-[#C5BFB3] p-0.5 cursor-pointer" />
+                  </label>
+                  <label className="text-[11px] font-medium">
+                    নামের রঙ
+                    <input type="color" value={customOpt.nameColor} onChange={(e) => updateCustom('nameColor', e.target.value)} className="mt-1 block h-8 w-full border border-[#C5BFB3] p-0.5 cursor-pointer" />
+                  </label>
+                  <label className="text-[11px] font-medium">
+                    অ্যাকসেন্ট রঙ
+                    <input type="color" value={customOpt.accentColor} onChange={(e) => updateCustom('accentColor', e.target.value)} className="mt-1 block h-8 w-full border border-[#C5BFB3] p-0.5 cursor-pointer" />
+                  </label>
+                  <label className="text-[11px] font-medium">
+                    লেখার রঙ
+                    <input type="color" value={customOpt.textColor} onChange={(e) => updateCustom('textColor', e.target.value)} className="mt-1 block h-8 w-full border border-[#C5BFB3] p-0.5 cursor-pointer" />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs font-medium">
+                    শিরোনাম সাইজ ({customOpt.titleSize}px)
+                    <input type="range" min={30} max={92} value={customOpt.titleSize} onChange={(e) => updateCustom('titleSize', Number(e.target.value))} className="mt-2 block w-full" />
+                  </label>
+                  <label className="text-xs font-medium">
+                    নামের সাইজ ({customOpt.nameSize}px)
+                    <input type="range" min={32} max={96} value={customOpt.nameSize} onChange={(e) => updateCustom('nameSize', Number(e.target.value))} className="mt-2 block w-full" />
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {/* Tab 3: Content & Visibility Toggles */}
+            {customTab === 'content' && (
+              <div className="border border-[#DDD9D0] bg-white p-4 space-y-3">
+                <div className="flex flex-wrap gap-x-4 gap-y-2 pb-3 border-b border-[#EBE7DF] text-[11px]">
+                  {([
+                    ['showBlessing', 'দোয়া'],
+                    ['showHeadline', 'শিরোনাম'],
+                    ['showNames', 'নাম'],
+                    ['showSubtitle', 'উপ-শিরোনাম'],
+                    ['showCalendar', 'ক্যালেন্ডার'],
+                    ['showMessage', 'বার্তা'],
+                    ['showHashtag', 'হ্যাশট্যাগ'],
+                    ['showVenue', 'স্থান ও সময়'],
+                  ] as const).map(([key, label]) => (
+                    <label key={key} className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={customOpt[key]}
+                        onChange={(e) => updateCustom(key, e.target.checked)}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input value={customOpt.blessing} onChange={(e) => updateCustom('blessing', e.target.value)} placeholder="উপরের দোয়া / হেডার" className="sm:col-span-2 px-3 py-2 border border-[#C5BFB3] text-xs" />
+                  <input value={customOpt.name1} onChange={(e) => updateCustom('name1', e.target.value)} placeholder="প্রথম নাম" className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                  <input value={customOpt.name2} onChange={(e) => updateCustom('name2', e.target.value)} placeholder="দ্বিতীয় নাম" className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                  <input value={customOpt.headline} onChange={(e) => updateCustom('headline', e.target.value)} placeholder="শিরোনাম" className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                  <input value={customOpt.subtitle} onChange={(e) => updateCustom('subtitle', e.target.value)} placeholder="উপ-শিরোনাম" className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                  <input type="date" value={customOpt.weddingDate} onChange={(e) => updateCustom('weddingDate', e.target.value)} className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                  <input value={customOpt.hashtag} onChange={(e) => updateCustom('hashtag', e.target.value)} placeholder="#Hashtag" className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                  <input value={customOpt.venue} onChange={(e) => updateCustom('venue', e.target.value)} placeholder="ভেন্যু / স্থান" className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                  <input value={customOpt.eventTime} onChange={(e) => updateCustom('eventTime', e.target.value)} placeholder="সময় (7:30 PM)" className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                  <textarea rows={2} value={customOpt.message} onChange={(e) => updateCustom('message', e.target.value)} placeholder="শুভেচ্ছা বার্তা..." className="sm:col-span-2 px-3 py-2 border border-[#C5BFB3] text-xs" />
+                </div>
+              </div>
+            )}
+
+            {/* Tab 4: Photo & Frame Shape */}
+            {customTab === 'photo' && (
+              <div className="border border-[#DDD9D0] bg-white p-4 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-[#1A1A19]">কাপল ছবি</p>
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#1B365D] text-white cursor-pointer">
+                      <ImagePlus className="w-3.5 h-3.5" />
+                      ছবি আপলোড
+                      <input type="file" accept="image/*" onChange={handleCouplePhoto} className="sr-only" />
+                    </label>
+                    {customOpt.couplePhoto && (
+                      <button
+                        type="button"
+                        onClick={() => updateCustom('couplePhoto', '')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs border border-[#881337]/40 text-[#881337] cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        মুছুন
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-xs font-medium">
+                    ছবির ফ্রেম আকার
+                    <select
+                      value={customOpt.photoShape}
+                      onChange={(e) => updateCustom('photoShape', e.target.value as CustomPhotoShape)}
+                      className="mt-1 block w-full px-2.5 py-2 border border-[#C5BFB3] bg-white text-xs"
+                    >
+                      <option value="arch">Arch (খিলান)</option>
+                      <option value="circle">Circle (গোল)</option>
+                      <option value="heart">Heart (হার্ট)</option>
+                      <option value="oval">Oval (ডিম্বাকার)</option>
+                      <option value="rounded">Rounded (গোল কোণা)</option>
+                      <option value="square">Square (চারকোনা)</option>
+                    </select>
+                  </label>
+                  <label className="text-xs font-medium">
+                    ফ্রেম বর্ডার রঙ
+                    <input
+                      type="color"
+                      value={customOpt.photoBorderColor}
+                      onChange={(e) => updateCustom('photoBorderColor', e.target.value)}
+                      className="mt-1 block h-9 w-full border border-[#C5BFB3] p-0.5 bg-white cursor-pointer"
+                    />
+                  </label>
+                </div>
+
+                <label className="block text-xs font-medium">
+                  ফ্রেম বর্ডার পুরুত্ব ({customOpt.photoBorderWidth}px)
+                  <input type="range" min={0} max={20} value={customOpt.photoBorderWidth} onChange={(e) => updateCustom('photoBorderWidth', Number(e.target.value))} className="mt-1.5 block w-full" />
+                </label>
+
+                <div className="grid grid-cols-3 gap-2.5 pt-2 border-t border-[#EBE7DF]">
+                  <label className="text-[11px] text-[#57534E]">
+                    জুম ({customOpt.photoZoom.toFixed(1)}x)
+                    <input type="range" min={1} max={2.6} step={0.1} value={customOpt.photoZoom} onChange={(e) => updateCustom('photoZoom', Number(e.target.value))} className="mt-1.5 block w-full" />
+                  </label>
+                  <label className="text-[11px] text-[#57534E]">
+                    ডান-বাম ({customOpt.photoOffsetX})
+                    <input type="range" min={-120} max={120} step={2} value={customOpt.photoOffsetX} onChange={(e) => updateCustom('photoOffsetX', Number(e.target.value))} className="mt-1.5 block w-full" />
+                  </label>
+                  <label className="text-[11px] text-[#57534E]">
+                    উপর-নিচ ({customOpt.photoOffsetY})
+                    <input type="range" min={-120} max={120} step={2} value={customOpt.photoOffsetY} onChange={(e) => updateCustom('photoOffsetY', Number(e.target.value))} className="mt-1.5 block w-full" />
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {/* Export Buttons */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button type="button" disabled={exporting} onClick={() => void handleDownload('png')} className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 text-xs font-medium bg-[#881337] text-white hover:bg-[#6E0F2C] cursor-pointer disabled:opacity-50">
+                <Download className="w-3.5 h-3.5" /> PNG
+              </button>
+              <button type="button" disabled={exporting} onClick={() => void handleDownload('jpeg')} className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] cursor-pointer disabled:opacity-50">
+                <Download className="w-3.5 h-3.5" /> JPG
+              </button>
+              <button type="button" disabled={exporting} onClick={() => void handleDownloadPdf()} className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 text-xs font-medium border border-[#1B365D] text-[#1B365D] bg-white hover:bg-[#F8F7F4] cursor-pointer disabled:opacity-50">
+                <FileDown className="w-3.5 h-3.5" /> A4 PDF
+              </button>
+              <button type="button" onClick={handlePrint} className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 text-xs font-medium border border-[#C5BFB3] text-[#1A1A19] bg-white hover:border-[#1A1A19] cursor-pointer">
+                <Printer className="w-3.5 h-3.5" /> প্রিন্ট
+              </button>
+            </div>
+          </div>
+
+          {/* Custom Design Live Canvas Preview */}
+          <div className="xl:col-span-7">
+            <div className="border border-[#DDD9D0] bg-[#EFECE6] p-4 flex flex-col items-center">
+              <p className="mb-3 text-xs font-medium text-[#57534E]">
+                Custom Design — {customSizeMeta.label} ({customSizeMeta.w}×{customSizeMeta.h}px)
+              </p>
+              <canvas
+                ref={canvasRef}
+                className="w-full max-w-[520px] h-auto shadow-lg border border-[#C5BFB3] bg-white"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

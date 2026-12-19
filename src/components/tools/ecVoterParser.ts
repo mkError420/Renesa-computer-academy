@@ -71,89 +71,75 @@ function banglaSerialToNumber(serial: string): number {
  * when a PDF's ToUnicode CMap produces legacy-encoded Bengali text.
  */
 function normalizeEcText(raw: string): string {
-  let text = raw
-    .replace(/\u200c|\u200d/g, '')
-    .replace(/\r/g, '');
+  let text = raw.replace(/\u200c|\u200d/g, '').replace(/\r/g, '');
 
-  // Fix common SutonnyMJ / Windows-1252 mojibake glyphs seen in EC PDFs
-  const directReplacements: [RegExp, string][] = [
-    [/Ïভাটার/g, 'ভোটার'],
-    [/Ïমাঃ/g, 'মোঃ'],
-    [/Ïমাছাঃ/g, 'মোছাঃ'],
-    [/Ïবগম/g, 'বেগম'],
-    [/Ïপশা/g, 'পেশা'],
-    [/িপতা/g, 'পিতা'],
-    [/িঠকানা/g, 'ঠিকানা'],
-    [/তািরখ/g, 'তারিখ'],
-    [/জĥ/g, 'জন্ম'],
-    [/Řিমক/g, 'শ্রমিক'],
-    [/চাƣরী/g, 'চাকুরী'],
-    [/Ïবসরকারী/g, 'বেসরকারী'],
-    [/আĺুল/g, 'আব্দুল'],
-    [/আĺুর/g, 'আব্দুর'],
-    [/আĺুস/g, 'আব্দুস'],
-    [/আĺুŌাহ/g, 'আব্দুল্লাহ'],
-    [/ƀ/g, 'সু'],
-    [/ƃ/g, 'দু'],
-    [/Ɓ/g, 'রু'],
-    [/ƣ/g, 'কু'],
-    [/ſ/g, 'নু'],
-    [/ħ/g, 'ন্দ্র'],
-    [/ė/g, 'দ্দ'],
-    [/õ/g, 'জ্জ'],
-    [/ļ/g, 'ব্ব'],
-    [/Ĩ/g, 'ন্ন'],
-    [/Ģ/g, 'ন্ত'],
-    [/Œ/g, 'ঞ্জ'],
-    [/û/g, 'ঞ্চ'],
-    [/š/g, 'ষ্ট'],
-    [/Ş/g, 'স্ট'],
-    [/ş/g, 'ষ্ঠ'],
-    [/Ĕ/g, 'ত্র'],
-    [/Č/g, 'ত্ত'],
-    [/ē/g, 'ত্ত'],
-    [/Ō/g, 'ল্ল'],
-    [/Ň/g, 'ম্ম'],
-    [/ý/g, 'ঞ্জ'],
-    [/×/g, 'ক্ত'],
-    [/Ù/g, 'ক্ষ'],
-    [/Ľ/g, 'ব্র'],
-    [/Ĵ/g, 'প্র'],
-    [/Ř/g, 'শ্রী'],
-    [/Ů/g, 'স্ব'],
-    [/Ű/g, 'স্র'],
-    [/ű/g, 'স্ত্র'],
-    [/å/g, 'গ্র'],
-    [/ı/g, 'প্ল'],
-    [/ą/g, 'ন্ট'],
-    [/ŋ/g, 'ন্ট'],
-    [/ś/g, 'শ্ব'],
-    [/Ë/g, '্য'],
-    [/Ï/g, 'ে'],
-  ];
+  const hasLegacy = /[ÏĥėĺƀƃƁƣſŘħŒ\u008CŽ\u008EƏûšŞşĔČēŌŇý×ÙĽĴŮŰűåıąŋśË]/.test(text);
+  const hasVisualOrder =
+    hasLegacy ||
+    /(?:^|[\s:：.,(])[\u09BF\u09C7\u09C8][\u0995-\u09B9]|আিম|রিশ|রিফ|মিজ|িপতা|িঠকানা|তািরখ/.test(text);
 
-  // Apply legacy glyph cleanup only when legacy markers are present
-  if (/[ÏĥėĺƀƃƁƣſŘħŒûšŞşĔČēŌŇý×ÙĽĴŮŰűåıąŋśË]/.test(text)) {
-    for (const [pattern, replacement] of directReplacements) {
+  // Step 1: Convert SutonnyMJ / Windows-1252 mojibake glyphs to visual-order Bengali
+  // (Keep Ï as \u09C7 so Step 2 reorders it uniformly in one single pass!)
+  if (hasLegacy) {
+    const glyphReplacements: [RegExp, string][] = [
+      [/গŽফার/g, 'গফ্ফার'],
+      [/Ž|\u008E/g, 'গু'],
+      [/Ə/g, 'ন্দু'],
+      [/ĥ/g, 'ন্ম'],
+      [/ė/g, 'দ্দ'],
+      [/ĺ/g, 'ব্দ'],
+      [/ƀ/g, 'সু'],
+      [/ƃ/g, 'দু'],
+      [/Ɓ/g, 'রু'],
+      [/ƣ/g, 'কু'],
+      [/ſ/g, 'নু'],
+      [/Ř/g, 'শ্র'],
+      [/ħ/g, 'ন্দ্র'],
+      [/Œ|\u008C/g, 'ঞ্জ'],
+      [/û/g, 'ঞ্চ'],
+      [/š/g, 'ষ্ট'],
+      [/Ş/g, 'স্ট'],
+      [/ş/g, 'ষ্ঠ'],
+      [/Ĕ/g, 'ত্র'],
+      [/Č/g, 'ত্ত'],
+      [/ē/g, 'ত্ত'],
+      [/Ō/g, 'ল্ল'],
+      [/Ň/g, 'ম্ম'],
+      [/õ/g, 'জ্জ'],
+      [/ļ/g, 'ব্ব'],
+      [/Ĩ/g, 'ন্ন'],
+      [/Ģ/g, 'ন্ত'],
+      [/ý/g, 'ঞ্জ'],
+      [/×/g, 'ক্ত'],
+      [/Ù/g, 'ক্ষ'],
+      [/Ľ/g, 'ব্র'],
+      [/Ĵ/g, 'প্র'],
+      [/Ů/g, 'স্ব'],
+      [/Ű/g, 'স্র'],
+      [/ű/g, 'স্ত্র'],
+      [/å/g, 'গ্র'],
+      [/ı/g, 'প্ল'],
+      [/ą/g, 'ন্ট'],
+      [/ŋ/g, 'ন্ট'],
+      [/ś/g, 'শ্ব'],
+      [/Ë/g, '্য'],
+      [/Ï/g, '\u09C7'],
+    ];
+    for (const [pattern, replacement] of glyphReplacements) {
       text = text.replace(pattern, replacement);
     }
   }
 
-  // Only reorder pre-base Bengali vowel signs (ি, ে, ৈ) when they appear at the START of a word
-  // (never inside an already-valid Unicode word like পিতা, ঠিকানা, ফিরোজ, বেগম).
-  text = text
-    .replace(
-      /(^|[\s:：.,(])([\u09BF\u09C7\u09C8])\s*([\u0995-\u09B9\u09DC-\u09DF](?:\u09CD[\u0995-\u09B9\u09DC-\u09DF])*)/g,
-      '$1$3$2'
-    )
-    .replace(/\u09C7\u09BE/g, '\u09CB');
-
-  // Normalize common label variants
-  text = text
-    .replace(/িপতা\s*[:：]/g, 'পিতা:')
-    .replace(/িঠকানা\s*[:：]/g, 'ঠিকানা:')
-    .replace(/Ïপশা\s*[:：]/g, 'পেশা:')
-    .replace(/তািরখ\s*[:：]/g, 'তারিখ:');
+  // Step 2: Reorder visual-order pre-base vowels (ি, ে, ৈ) ONCE, then collapse ে+া -> ো
+  if (hasVisualOrder) {
+    text = text
+      .replace(
+        /([\u09BF\u09C7\u09C8])\s*([\u0995-\u09B9\u09DC-\u09DF](?:\u09CD[\u0995-\u09B9\u09DC-\u09DF])*)/g,
+        '$2$1'
+      )
+      .replace(/\u09C7\u09BE/g, '\u09CB')
+      .replace(/\u09C7\u09D7/g, '\u09CC');
+  }
 
   return text;
 }
@@ -269,12 +255,17 @@ export async function parseBangladeshEcPdfFiles(files: File[]): Promise<EcPdfPar
         }
       }
 
-      // Split page into 3 vertical column bands using detected anchor X coordinates
-      const [col1End, col2End] = detectColumnBounds(items, viewport.width);
+      // Exclude page header items above the first voter serial anchor so headers never leak into voter boxes
+      const anchorItems = items.filter((i) => /^[০-৯0-9]{1,5}\./.test(i.str.trim()));
+      const maxAnchorY = anchorItems.length > 0 ? Math.max(...anchorItems.map((i) => i.y)) + 8 : viewport.height;
+      const bodyItems = items.filter((i) => i.y <= maxAnchorY);
 
-      const col1 = itemsToLines(items.filter((i) => i.x < col1End));
-      const col2 = itemsToLines(items.filter((i) => i.x >= col1End && i.x < col2End));
-      const col3 = itemsToLines(items.filter((i) => i.x >= col2End));
+      // Split page body into 3 vertical column bands using detected anchor X coordinates
+      const [col1End, col2End] = detectColumnBounds(bodyItems, viewport.width);
+
+      const col1 = itemsToLines(bodyItems.filter((i) => i.x < col1End));
+      const col2 = itemsToLines(bodyItems.filter((i) => i.x >= col1End && i.x < col2End));
+      const col3 = itemsToLines(bodyItems.filter((i) => i.x >= col2End));
 
       allColumnBlocks.push(
         normalizeEcText(col1.join('\n')),
@@ -390,12 +381,17 @@ export function parseEcVoterBlocks(text: string, defaultArea = ''): ParsedVoterR
     }
 
     // Skip page footer numbers or header lines
-    if (/^(?:[০-৯0-9]{1,4}|চূড়ান্ত ভোটার তালিকা|জেলা:|উপজেলা:|রেজিস্ট্রেশন অফিসার)/.test(line)) {
+    if (
+      /^(?:[০-৯0-9]{1,4}|চূড়ান্ত ভোটার তালিকা|ফরম-১|ছবি ছাড়া|প্রকাশের তারিখ|অঞ্চল:|জেলা:|উপজেলা|সিটি কর্পোরেশন|ইউনিয়ন|ওয়ার্ড নম্বর|ডাকঘর|পোস্টকোড|ভোটার এলাকার|রেজিস্ট্রেশন অফিসার|পুরুষ|মহিলা)/.test(
+        line
+      )
+    ) {
+      lastField = null;
       continue;
     }
 
-    // Continuation line (e.g. wrapped address)
-    if (lastField === 'address' && current.address) {
+    // Continuation line (e.g. wrapped address without colons)
+    if (lastField === 'address' && current.address && !/[:：]/.test(line)) {
       current.address = `${current.address} ${line}`.trim();
     }
   }

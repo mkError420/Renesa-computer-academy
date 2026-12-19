@@ -902,9 +902,9 @@ export function VoterSlipEngine() {
               className="w-full px-2 py-1.5 text-xs border border-[#C5BFB3] bg-white"
             >
               <option value="Hind Siliguri">হিন্দ শিলিগুড়ি</option>
-              <option value="SolaimanLipi">সোলায়মান লিপি</option>
+              <option value="SolaimanLipi, Noto Sans Bengali">সোলায়মান লিপি</option>
               <option value="Noto Sans Bengali">নোটো সান্স বাংলা</option>
-              <option value="Kalpurush">কালপুরুষ</option>
+              <option value="Kalpurush, Tiro Bangla, Noto Sans Bengali">কালপুরুষ</option>
             </select>
           </div>
           <div>

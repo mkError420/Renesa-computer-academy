@@ -1,18 +1,10 @@
 import { useMemo, useState } from 'react';
 import { downloadBlob, imagesToA4PdfBytes, printHtmlContent } from '../toolHelpers.ts';
-
-interface VoterRecord {
-  id: string;
-  serial: string;
-  voterNo: string;
-  name: string;
-  guardian: string;
-  mother: string;
-  occupation: string;
-  dob: string;
-  address: string;
-  area: string;
-}
+import {
+  parseBangladeshEcPdfFiles,
+  parseEcVoterBlocks,
+  type ParsedVoterRecord as VoterRecord,
+} from '../ecVoterParser.ts';
 
 type DesignTemplate = 'classic' | 'sidebar' | 'symbol' | 'minimal';
 type SlipMode = 'poster' | 'candidate';
@@ -39,49 +31,10 @@ function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
-/**
- * Best-effort extraction of plain text from uncompressed/deflate PDF streams in browser.
- */
-async function extractTextFromPdfFile(file: File): Promise<string> {
-  const buf = await file.arrayBuffer();
-  const bytes = new Uint8Array(buf);
-  const latin1 = new TextDecoder('latin1').decode(bytes);
-  const chunks: string[] = [];
+function parseVoterTextBlock(raw: string, defaultArea = ''): VoterRecord[] {
+  const ecParsed = parseEcVoterBlocks(raw, defaultArea);
+  if (ecParsed.length > 0) return ecParsed;
 
-  const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
-  let match: RegExpExecArray | null;
-  while ((match = streamRegex.exec(latin1)) !== null) {
-    const rawStream = match[1];
-    const rawBytes = new Uint8Array(rawStream.length);
-    for (let i = 0; i < rawStream.length; i++) rawBytes[i] = rawStream.charCodeAt(i) & 0xff;
-
-    let decodedText = '';
-    if (typeof DecompressionStream !== 'undefined') {
-      try {
-        const ds = new DecompressionStream('deflate');
-        const writer = ds.writable.getWriter();
-        writer.write(rawBytes);
-        writer.close();
-        const out = await new Response(ds.readable).arrayBuffer();
-        decodedText = new TextDecoder('utf-8', { fatal: false }).decode(out);
-      } catch {
-        decodedText = rawStream;
-      }
-    } else {
-      decodedText = rawStream;
-    }
-
-    const tjMatches = decodedText.match(/\(([^()]*)\)\s*Tj/g);
-    if (tjMatches) {
-      for (const tj of tjMatches) {
-        chunks.push(tj.replace(/^\(|\)\s*Tj$/g, ''));
-      }
-    }
-  }
-  return chunks.join(' ');
-}
-
-function parseVoterTextBlock(raw: string): VoterRecord[] {
   const lines = raw
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -107,7 +60,7 @@ function parseVoterTextBlock(raw: string): VoterRecord[] {
           occupation: parts[5] || '',
           dob: parts[6] || '',
           address: parts[7] || parts[5] || '',
-          area: parts[8] || '',
+          area: parts[8] || defaultArea,
         });
         continue;
       }
@@ -124,7 +77,7 @@ function parseVoterTextBlock(raw: string): VoterRecord[] {
       occupation: '',
       dob: '',
       address: '',
-      area: '',
+      area: defaultArea,
     });
   }
 
@@ -234,24 +187,25 @@ export function VoterSlipEngine() {
 
   async function handlePdfUpload(files: FileList | null) {
     if (!files || files.length === 0) return;
-    setPdfNotice('PDF পড়া হচ্ছে...');
+    setPdfNotice('PDF বিশ্লেষণ করা হচ্ছে...');
     try {
-      let combinedText = '';
-      for (const f of Array.from(files)) {
-        combinedText += (await extractTextFromPdfFile(f)) + '\n';
+      const { voters: parsed, voterArea } = await parseBangladeshEcPdfFiles(Array.from(files));
+      if (voterArea && !voterAreaText) {
+        setVoterAreaText(voterArea);
       }
-      const parsed = parseVoterTextBlock(combinedText).filter((v) => v.name.length > 1);
       if (parsed.length > 0) {
         setVoters(parsed);
         setCurrentPage(0);
-        setPdfNotice(`${files.length}টি PDF থেকে ${parsed.length} জন ভোটারের তথ্য পাওয়া গেছে।`);
+        setPdfNotice(
+          `${files.length}টি PDF থেকে ${parsed.length} জন ভোটারের তথ্য সঠিকভাবে লোড হয়েছে${voterArea ? ` (${voterArea})` : ''}।`
+        );
       } else {
         setPdfNotice(
-          'এই PDF-টি ইমেজ/লিগ্যাসি ফন্টে তৈরি হওয়ায় সরাসরি টেক্সট পাওয়া যায়নি। "বাল্ক/ম্যানুয়াল এন্ট্রি" থেকে কপি-পেস্ট বা ম্যানুয়ালি ভোটার যোগ করুন।'
+          'এই PDF-টি স্ক্যান করা ছবি (Image-only) হওয়ায় টেক্সট পাওয়া যায়নি। "বাল্ক টেক্সট / CSV ইমপোর্ট" থেকে কপি-পেস্ট বা ম্যানুয়ালি ভোটার যোগ করুন।'
         );
       }
     } catch {
-      setPdfNotice('PDF পড়তে সমস্যা হয়েছে। ম্যানুয়াল/বাল্ক এন্ট্রি ব্যবহার করুন।');
+      setPdfNotice('PDF পড়তে সমস্যা হয়েছে। ম্যানুয়াল বা বাল্ক এন্ট্রি ব্যবহার করুন।');
     }
   }
 
@@ -282,7 +236,7 @@ export function VoterSlipEngine() {
   }
 
   function handleBulkImport() {
-    const imported = parseVoterTextBlock(bulkText);
+    const imported = parseVoterTextBlock(bulkText, voterAreaText);
     if (imported.length > 0) {
       setVoters(imported);
       setCurrentPage(0);

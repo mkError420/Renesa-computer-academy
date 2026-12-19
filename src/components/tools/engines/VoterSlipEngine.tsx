@@ -1,0 +1,1100 @@
+import { useMemo, useState } from 'react';
+import { downloadBlob, imagesToA4PdfBytes, printHtmlContent } from '../toolHelpers.ts';
+
+interface VoterRecord {
+  id: string;
+  serial: string;
+  voterNo: string;
+  name: string;
+  guardian: string;
+  mother: string;
+  occupation: string;
+  dob: string;
+  address: string;
+  area: string;
+}
+
+type DesignTemplate = 'classic' | 'sidebar' | 'symbol' | 'minimal';
+type SlipMode = 'poster' | 'candidate';
+
+const SAMPLE_VOTERS: VoterRecord[] = Array.from({ length: 8 }, (_, idx) => ({
+  id: `sample-${idx + 1}`,
+  serial: String(idx + 1).padStart(3, '0'),
+  voterNo: `১৯৯৪০০০০০০০০${idx + 1}`,
+  name: idx === 0 ? 'মোঃ রফিকুল ইসলাম' : `ভোটারের নাম ${idx + 1}`,
+  guardian: idx === 0 ? 'মৃত আব্দুল করিম' : 'পিতার / স্বামীর নাম',
+  mother: idx === 0 ? 'মোছাঃ আমেনা বেগম' : 'মাতার নাম',
+  occupation: 'ব্যবসা',
+  dob: '০১/০১/১৯৯০',
+  address: 'গ্রাম, ইউনিয়ন, উপজেলা, জেলা',
+  area: '১নং ওয়ার্ড, সদর ইউনিয়ন',
+}));
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Best-effort extraction of plain text from uncompressed/deflate PDF streams in browser.
+ */
+async function extractTextFromPdfFile(file: File): Promise<string> {
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  const latin1 = new TextDecoder('latin1').decode(bytes);
+  const chunks: string[] = [];
+
+  const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  let match: RegExpExecArray | null;
+  while ((match = streamRegex.exec(latin1)) !== null) {
+    const rawStream = match[1];
+    const rawBytes = new Uint8Array(rawStream.length);
+    for (let i = 0; i < rawStream.length; i++) rawBytes[i] = rawStream.charCodeAt(i) & 0xff;
+
+    let decodedText = '';
+    if (typeof DecompressionStream !== 'undefined') {
+      try {
+        const ds = new DecompressionStream('deflate');
+        const writer = ds.writable.getWriter();
+        writer.write(rawBytes);
+        writer.close();
+        const out = await new Response(ds.readable).arrayBuffer();
+        decodedText = new TextDecoder('utf-8', { fatal: false }).decode(out);
+      } catch {
+        decodedText = rawStream;
+      }
+    } else {
+      decodedText = rawStream;
+    }
+
+    const tjMatches = decodedText.match(/\(([^()]*)\)\s*Tj/g);
+    if (tjMatches) {
+      for (const tj of tjMatches) {
+        chunks.push(tj.replace(/^\(|\)\s*Tj$/g, ''));
+      }
+    }
+  }
+  return chunks.join(' ');
+}
+
+function parseVoterTextBlock(raw: string): VoterRecord[] {
+  const lines = raw
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) return [];
+
+  // Support CSV / pipe / tab separated lines: serial | voterNo | name | guardian | mother | address
+  const records: VoterRecord[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const sep = line.includes('|') ? '|' : line.includes('\t') ? '\t' : line.includes(',') ? ',' : null;
+    if (sep) {
+      const parts = line.split(sep).map((p) => p.trim());
+      if (parts.length >= 2) {
+        records.push({
+          id: `imp-${Date.now()}-${i}`,
+          serial: parts[0] || String(i + 1).padStart(3, '0'),
+          voterNo: parts[1] || '',
+          name: parts[2] || parts[0] || 'ভোটার',
+          guardian: parts[3] || '',
+          mother: parts[4] || '',
+          occupation: parts[5] || '',
+          dob: parts[6] || '',
+          address: parts[7] || parts[5] || '',
+          area: parts[8] || '',
+        });
+        continue;
+      }
+    }
+
+    // Fallback: single name per line
+    records.push({
+      id: `imp-${Date.now()}-${i}`,
+      serial: String(i + 1).padStart(3, '0'),
+      voterNo: '',
+      name: line,
+      guardian: '',
+      mother: '',
+      occupation: '',
+      dob: '',
+      address: '',
+      area: '',
+    });
+  }
+
+  return records;
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] || char)
+  );
+}
+
+function SizeControl({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (next: number) => void;
+}) {
+  return (
+    <div className="inline-flex items-center border border-[#C5BFB3] bg-white text-xs shrink-0">
+      <button
+        type="button"
+        onClick={() => onChange(Math.max(60, value - 10))}
+        className="px-2 py-1.5 hover:bg-[#F1EFEA] border-r border-[#DDD9D0] cursor-pointer font-bold"
+      >
+        -
+      </button>
+      <span className="px-2 py-1.5 min-w-[46px] text-center font-medium text-[#1A1A19]">{value}%</span>
+      <button
+        type="button"
+        onClick={() => onChange(Math.min(160, value + 10))}
+        className="px-2 py-1.5 hover:bg-[#F1EFEA] border-l border-[#DDD9D0] cursor-pointer font-bold"
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
+export function VoterSlipEngine() {
+  // Voters state
+  const [voters, setVoters] = useState<VoterRecord[]>(SAMPLE_VOTERS);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
+  const [bulkText, setBulkText] = useState('');
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [currentPage, setCurrentPage] = useState(0);
+  const [exportingPdf, setExportingPdf] = useState(false);
+
+  // Mode & Media
+  const [slipMode, setSlipMode] = useState<SlipMode>('candidate');
+  const [posterUrl, setPosterUrl] = useState<string | null>(null);
+  const [candidatePhoto, setCandidatePhoto] = useState<string | null>(null);
+  const [symbolPhoto, setSymbolPhoto] = useState<string | null>(null);
+
+  // Candidate & Election Fields + Sizes
+  const [candidateName, setCandidateName] = useState('প্রার্থীর নাম');
+  const [candidateNameSize, setCandidateNameSize] = useState(100);
+  const [symbolName, setSymbolName] = useState('');
+  const [symbolNameSize, setSymbolNameSize] = useState(100);
+  const [positionTitle, setPositionTitle] = useState('চেয়ারম্যান পদপ্রার্থী');
+  const [positionSize, setPositionSize] = useState(100);
+  const [electionTitle, setElectionTitle] = useState('জাতীয় সংসদ নির্বাচন');
+  const [electionSize, setElectionSize] = useState(100);
+  const [voteDate, setVoteDate] = useState('');
+  const [voteDateSize, setVoteDateSize] = useState(100);
+  const [pollingCenter, setPollingCenter] = useState('');
+  const [pollingCenterSize, setPollingCenterSize] = useState(100);
+  const [slogan, setSlogan] = useState('সৎ, যোগ্য ও জনবান্ধব প্রার্থীকে জয়যুক্ত করুন');
+  const [sloganSize, setSloganSize] = useState(100);
+  const [appealText, setAppealText] = useState('আপনার মূল্যবান ভোট দিন');
+  const [appealSize, setAppealSize] = useState(100);
+  const [voterAreaText, setVoterAreaText] = useState('');
+  const [voterAreaSize, setVoterAreaSize] = useState(100);
+  const [printCredit, setPrintCredit] = useState('');
+  const [printCreditSize, setPrintCreditSize] = useState(90);
+
+  // Design & Page Setup
+  const [template, setTemplate] = useState<DesignTemplate>('classic');
+  const [slipsPerPage, setSlipsPerPage] = useState<4 | 6 | 8 | 10>(8);
+  const [fontFamily, setFontFamily] = useState('Hind Siliguri');
+  const [primaryColor, setPrimaryColor] = useState('#166534');
+  const [accentColor, setAccentColor] = useState('#b91c1c');
+  const [pageMarginMm, setPageMarginMm] = useState(4);
+
+  // Visible Voter Fields & Size
+  const [fields, setFields] = useState({
+    serial: true,
+    voterNo: true,
+    name: true,
+    guardian: true,
+    mother: true,
+    occupation: false,
+    dob: false,
+    address: true,
+    area: false,
+    cutMarks: true,
+  });
+  const [voterFontSize, setVoterFontSize] = useState(100);
+
+  const totalPages = Math.max(1, Math.ceil(voters.length / slipsPerPage));
+  const safePage = Math.min(currentPage, totalPages - 1);
+  const pageVoters = useMemo(
+    () => voters.slice(safePage * slipsPerPage, (safePage + 1) * slipsPerPage),
+    [voters, safePage, slipsPerPage]
+  );
+
+  async function handlePdfUpload(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setPdfNotice('PDF পড়া হচ্ছে...');
+    try {
+      let combinedText = '';
+      for (const f of Array.from(files)) {
+        combinedText += (await extractTextFromPdfFile(f)) + '\n';
+      }
+      const parsed = parseVoterTextBlock(combinedText).filter((v) => v.name.length > 1);
+      if (parsed.length > 0) {
+        setVoters(parsed);
+        setCurrentPage(0);
+        setPdfNotice(`${files.length}টি PDF থেকে ${parsed.length} জন ভোটারের তথ্য পাওয়া গেছে।`);
+      } else {
+        setPdfNotice(
+          'এই PDF-টি ইমেজ/লিগ্যাসি ফন্টে তৈরি হওয়ায় সরাসরি টেক্সট পাওয়া যায়নি। "বাল্ক/ম্যানুয়াল এন্ট্রি" থেকে কপি-পেস্ট বা ম্যানুয়ালি ভোটার যোগ করুন।'
+        );
+      }
+    } catch {
+      setPdfNotice('PDF পড়তে সমস্যা হয়েছে। ম্যানুয়াল/বাল্ক এন্ট্রি ব্যবহার করুন।');
+    }
+  }
+
+  function addManualVoter() {
+    setVoters((prev) => [
+      ...prev,
+      {
+        id: `v-${Date.now()}`,
+        serial: String(prev.length + 1).padStart(3, '0'),
+        voterNo: '',
+        name: 'নতুন ভোটার',
+        guardian: '',
+        mother: '',
+        occupation: '',
+        dob: '',
+        address: '',
+        area: voterAreaText,
+      },
+    ]);
+  }
+
+  function updateVoter(id: string, patch: Partial<VoterRecord>) {
+    setVoters((prev) => prev.map((v) => (v.id === id ? { ...v, ...patch } : v)));
+  }
+
+  function removeVoter(id: string) {
+    setVoters((prev) => prev.filter((v) => v.id !== id));
+  }
+
+  function handleBulkImport() {
+    const imported = parseVoterTextBlock(bulkText);
+    if (imported.length > 0) {
+      setVoters(imported);
+      setCurrentPage(0);
+      setShowBulkModal(false);
+      setBulkText('');
+    }
+  }
+
+  function buildSlipHtml(voter: VoterRecord): string {
+    const pCol = template === 'minimal' ? '#111827' : primaryColor;
+    const aCol = template === 'minimal' ? '#111827' : accentColor;
+    const headerBg = template === 'minimal' ? '#ffffff' : pCol;
+    const headerFg = template === 'minimal' ? '#111827' : '#ffffff';
+    const vScale = voterFontSize / 100;
+
+    const topBanner =
+      slipMode === 'poster' && posterUrl
+        ? `<div style="width:100%;height:74px;overflow:hidden;border-bottom:1px solid ${pCol};"><img src="${posterUrl}" style="width:100%;height:100%;object-fit:cover;" /></div>`
+        : template === 'sidebar'
+        ? `<div style="display:flex;align-items:center;gap:6px;padding:5px 7px;border-bottom:1.5px solid ${pCol};background:#f8fafc;">
+            ${candidatePhoto ? `<img src="${candidatePhoto}" style="width:42px;height:48px;object-fit:cover;border:1px solid #cbd5e1;" />` : ''}
+            <div style="flex:1;text-align:center;">
+              <div style="font-size:${9 * (electionSize / 100)}px;font-weight:700;color:${pCol};">${escapeHtml(electionTitle)}</div>
+              <div style="font-size:${13 * (candidateNameSize / 100)}px;font-weight:700;color:#111827;">${escapeHtml(candidateName)}</div>
+              <div style="font-size:${9.5 * (positionSize / 100)}px;color:#334155;">${escapeHtml(positionTitle)}</div>
+              <div style="font-size:${10 * (symbolNameSize / 100)}px;font-weight:700;color:${aCol};">${symbolName ? `${escapeHtml(symbolName)} মার্কায় ভোট দিন` : '... মার্কায় ভোট দিন'}</div>
+            </div>
+            ${symbolPhoto ? `<img src="${symbolPhoto}" style="width:42px;height:48px;object-fit:contain;border:1px solid #cbd5e1;background:#fff;" />` : ''}
+          </div>`
+        : `
+          <div style="background:${headerBg};color:${headerFg};text-align:center;padding:3px 6px;font-weight:700;font-size:${10.5 * (electionSize / 100)}px;${template === 'minimal' ? `border-bottom:1px solid ${pCol};` : ''}">
+            ${escapeHtml(electionTitle)}
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;padding:5px 7px;border-bottom:1px solid #cbd5e1;">
+            <div style="width:44px;height:50px;border:1px dashed #94a3b8;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;background:#fff;">
+              ${candidatePhoto ? `<img src="${candidatePhoto}" style="width:100%;height:100%;object-fit:cover;" />` : '<span style="font-size:8px;color:#64748b;text-align:center;">প্রার্থীর ছবি</span>'}
+            </div>
+            <div style="flex:1;text-align:center;line-height:1.25;">
+              <div style="font-size:${13 * (candidateNameSize / 100)}px;font-weight:700;color:${pCol};">${escapeHtml(candidateName)}</div>
+              <div style="font-size:${9.5 * (positionSize / 100)}px;font-weight:600;color:#1e293b;">${escapeHtml(positionTitle)}</div>
+              <div style="font-size:${10 * (symbolNameSize / 100)}px;font-weight:700;color:${aCol};">${symbolName ? `${escapeHtml(symbolName)} মার্কায় ভোট দিন` : '... মার্কায় ভোট দিন'}</div>
+              ${slogan ? `<div style="font-size:${8 * (sloganSize / 100)}px;color:#475569;">${escapeHtml(slogan)}</div>` : ''}
+              ${voteDate ? `<div style="font-size:${8 * (voteDateSize / 100)}px;color:#334155;">${escapeHtml(voteDate)}</div>` : ''}
+              ${pollingCenter ? `<div style="font-size:${8 * (pollingCenterSize / 100)}px;color:#334155;">কেন্দ্র: ${escapeHtml(pollingCenter)}</div>` : ''}
+            </div>
+            <div style="width:44px;height:50px;border:1px dashed #94a3b8;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;background:#fff;">
+              ${symbolPhoto ? `<img src="${symbolPhoto}" style="width:100%;height:100%;object-fit:contain;" />` : '<span style="font-size:8px;color:#64748b;text-align:center;">মার্কার ছবি</span>'}
+            </div>
+          </div>
+        `;
+
+    const voterLines: string[] = [];
+    const topMeta: string[] = [];
+    if (fields.serial) topMeta.push(`<b>ক্র. নং:</b> ${escapeHtml(voter.serial)}`);
+    if (fields.voterNo) topMeta.push(`<b>ভোটার নং:</b> ${escapeHtml(voter.voterNo || '—')}`);
+    if (topMeta.length > 0) voterLines.push(`<div>${topMeta.join(' &nbsp;|&nbsp; ')}</div>`);
+    if (fields.name) voterLines.push(`<div><b>নাম:</b> ${escapeHtml(voter.name)}</div>`);
+    if (fields.guardian) voterLines.push(`<div><b>পিতা/স্বামী:</b> ${escapeHtml(voter.guardian || '—')}</div>`);
+    if (fields.mother) voterLines.push(`<div><b>মাতা:</b> ${escapeHtml(voter.mother || '—')}</div>`);
+    if (fields.occupation && voter.occupation) voterLines.push(`<div><b>পেশা:</b> ${escapeHtml(voter.occupation)}</div>`);
+    if (fields.dob && voter.dob) voterLines.push(`<div><b>জন্ম তারিখ:</b> ${escapeHtml(voter.dob)}</div>`);
+    if (fields.address) voterLines.push(`<div><b>ঠিকানা:</b> ${escapeHtml(voter.address || '—')}</div>`);
+    if (fields.area && (voter.area || voterAreaText)) {
+      voterLines.push(`<div><b>এলাকা:</b> ${escapeHtml(voter.area || voterAreaText)}</div>`);
+    }
+
+    return `
+      <div style="border:${template === 'symbol' ? `2px solid ${aCol}` : `1.5px solid ${pCol}`};background:#fff;display:flex;flex-direction:column;justify-content:space-between;height:100%;box-sizing:border-box;overflow:hidden;${template === 'sidebar' ? `border-left:6px solid ${pCol};` : ''}">
+        <div>
+          ${topBanner}
+          <div style="padding:5px 7px;font-size:${9.5 * vScale}px;line-height:1.38;color:#111827;">
+            ${voterLines.join('')}
+          </div>
+        </div>
+        <div style="border-top:1px solid ${pCol};padding:2.5px 6px;text-align:center;font-size:${8.5 * (appealSize / 100)}px;font-weight:600;color:${pCol};display:flex;justify-content:space-between;align-items:center;">
+          <span style="flex:1;text-align:center;">${escapeHtml(appealText)}</span>
+          ${printCredit ? `<span style="font-size:${7.5 * (printCreditSize / 100)}px;color:#64748b;font-weight:400;">${escapeHtml(printCredit)}</span>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function buildAllPagesHtml(): string {
+    const pages: string[] = [];
+    const rowsPerPage = slipsPerPage / 2;
+    const slipHeightMm = Math.floor((297 - pageMarginMm * 2 - 6) / rowsPerPage);
+
+    for (let p = 0; p < totalPages; p++) {
+      const slice = voters.slice(p * slipsPerPage, (p + 1) * slipsPerPage);
+      const cells = slice
+        .map(
+          (v) => `
+          <div style="height:${slipHeightMm}mm;padding:1.5mm;${fields.cutMarks ? 'border:0.5px dashed #94a3b8;' : ''}">
+            ${buildSlipHtml(v)}
+          </div>
+        `
+        )
+        .join('');
+      pages.push(
+        `<div class="a4-page" style="display:grid;grid-template-columns:1fr 1fr;gap:0;padding:${pageMarginMm}mm;page-break-after:always;">${cells}</div>`
+      );
+    }
+    return pages.join('');
+  }
+
+  function handlePrintAll() {
+    const html = buildAllPagesHtml();
+    printHtmlContent(
+      'নির্বাচন ভোটার স্লিপ প্রিন্ট',
+      html,
+      `@page { size: A4; margin: 0; } body { margin: 0; padding: 0; font-family: '${fontFamily}', 'Hind Siliguri', sans-serif; } .a4-page { width: 210mm; min-height: 297mm; box-sizing: border-box; }`
+    );
+  }
+
+  async function handleDownloadPdf() {
+    setExportingPdf(true);
+    try {
+      const pageImages: string[] = [];
+      const rowsPerPage = slipsPerPage / 2;
+      const pCol = template === 'minimal' ? '#111827' : primaryColor;
+      const aCol = template === 'minimal' ? '#111827' : accentColor;
+
+      for (let p = 0; p < totalPages; p++) {
+        const slice = voters.slice(p * slipsPerPage, (p + 1) * slipsPerPage);
+        const canvas = document.createElement('canvas');
+        canvas.width = 1240;
+        canvas.height = 1754;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) continue;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const marginPx = (pageMarginMm / 210) * 1240;
+        const cellW = (1240 - marginPx * 2) / 2;
+        const cellH = (1754 - marginPx * 2) / rowsPerPage;
+
+        slice.forEach((v, idx) => {
+          const col = idx % 2;
+          const row = Math.floor(idx / 2);
+          const x = marginPx + col * cellW;
+          const y = marginPx + row * cellH;
+
+          if (fields.cutMarks) {
+            ctx.save();
+            ctx.setLineDash([5, 5]);
+            ctx.strokeStyle = '#94a3b8';
+            ctx.strokeRect(x, y, cellW, cellH);
+            ctx.restore();
+          }
+
+          const pad = 8;
+          const sx = x + pad;
+          const sy = y + pad;
+          const sw = cellW - pad * 2;
+          const sh = cellH - pad * 2;
+
+          ctx.strokeStyle = template === 'symbol' ? aCol : pCol;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(sx, sy, sw, sh);
+
+          // Header bar
+          if (template !== 'minimal') {
+            ctx.fillStyle = pCol;
+            ctx.fillRect(sx, sy, sw, 32);
+            ctx.fillStyle = '#ffffff';
+          } else {
+            ctx.fillStyle = '#111827';
+          }
+          ctx.font = `bold ${Math.round(16 * (electionSize / 100))}px "${fontFamily}", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText(electionTitle, sx + sw / 2, sy + 22);
+
+          // Candidate block
+          ctx.fillStyle = pCol;
+          ctx.font = `bold ${Math.round(20 * (candidateNameSize / 100))}px "${fontFamily}", sans-serif`;
+          ctx.fillText(candidateName, sx + sw / 2, sy + 58);
+
+          ctx.fillStyle = '#1e293b';
+          ctx.font = `600 ${Math.round(14 * (positionSize / 100))}px "${fontFamily}", sans-serif`;
+          ctx.fillText(positionTitle, sx + sw / 2, sy + 78);
+
+          ctx.fillStyle = aCol;
+          ctx.font = `bold ${Math.round(15 * (symbolNameSize / 100))}px "${fontFamily}", sans-serif`;
+          ctx.fillText(symbolName ? `${symbolName} মার্কায় ভোট দিন` : '... মার্কায় ভোট দিন', sx + sw / 2, sy + 98);
+
+          // Divider
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(sx + 6, sy + 112);
+          ctx.lineTo(sx + sw - 6, sy + 112);
+          ctx.stroke();
+
+          // Voter details
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#111827';
+          const vPx = Math.round(14 * (voterFontSize / 100));
+          ctx.font = `${vPx}px "${fontFamily}", sans-serif`;
+          let ly = sy + 134;
+          const step = vPx + 7;
+
+          if (fields.serial || fields.voterNo) {
+            const topParts = [];
+            if (fields.serial) topParts.push(`ক্র. নং: ${v.serial}`);
+            if (fields.voterNo) topParts.push(`ভোটার নং: ${v.voterNo || '—'}`);
+            ctx.fillText(topParts.join('  |  '), sx + 12, ly);
+            ly += step;
+          }
+          if (fields.name) {
+            ctx.fillText(`নাম: ${v.name}`, sx + 12, ly);
+            ly += step;
+          }
+          if (fields.guardian) {
+            ctx.fillText(`পিতা/স্বামী: ${v.guardian || '—'}`, sx + 12, ly);
+            ly += step;
+          }
+          if (fields.mother) {
+            ctx.fillText(`মাতা: ${v.mother || '—'}`, sx + 12, ly);
+            ly += step;
+          }
+          if (fields.address) {
+            ctx.fillText(`ঠিকানা: ${v.address || '—'}`, sx + 12, ly);
+          }
+
+          // Footer appeal
+          ctx.strokeStyle = pCol;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy + sh - 28);
+          ctx.lineTo(sx + sw, sy + sh - 28);
+          ctx.stroke();
+          ctx.textAlign = 'center';
+          ctx.fillStyle = pCol;
+          ctx.font = `600 ${Math.round(13 * (appealSize / 100))}px "${fontFamily}", sans-serif`;
+          ctx.fillText(appealText, sx + sw / 2, sy + sh - 9);
+        });
+
+        pageImages.push(canvas.toDataURL('image/jpeg', 0.94));
+      }
+
+      if (pageImages.length > 0) {
+        const bytes = await imagesToA4PdfBytes(pageImages, { marginPt: 0 });
+        downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), 'voter-slips-a4.pdf');
+      }
+    } finally {
+      setExportingPdf(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Intro */}
+      <div className="p-3 border border-[#DDD9D0] bg-[#FAF9F6] text-xs text-[#57534E] text-center">
+        যেকোনো ভোটার PDF আপলোড করুন অথবা ম্যানুয়ালি ভোটার যোগ করুন, প্রার্থীর তথ্য/কাস্টম পোস্টার, ডিজাইন ও ফন্ট বেছে নিয়ে A4 পেজে প্রিন্ট বা PDF ডাউনলোড করুন।
+      </div>
+
+      {/* Step 1: PDF Upload & Voter List Management */}
+      <div className="border border-[#DDD9D0] bg-white p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="w-6 h-6 rounded-full bg-[#166534] text-white text-xs font-bold inline-flex items-center justify-center">
+              ১
+            </span>
+            <h3 className="text-sm font-semibold text-[#1A1A19]">ভোটার তালিকা PDF আপলোড ও এন্ট্রি</h3>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowBulkModal((v) => !v)}
+              className="px-3 py-1.5 text-xs font-medium border border-[#1B365D] text-[#1B365D] bg-white hover:bg-[#F1EFEA] cursor-pointer"
+            >
+              বাল্ক টেক্সট / CSV ইমপোর্ট
+            </button>
+            <button
+              type="button"
+              onClick={addManualVoter}
+              className="px-3 py-1.5 text-xs font-medium bg-[#166534] text-white hover:bg-[#14532d] cursor-pointer"
+            >
+              + নতুন ভোটার যোগ করুন
+            </button>
+          </div>
+        </div>
+
+        <label className="block border-2 border-dashed border-[#86efac] bg-[#f0fdf4] p-5 text-center cursor-pointer hover:bg-[#dcfce7]/50 transition-colors">
+          <input
+            type="file"
+            accept=".pdf,application/pdf"
+            multiple
+            onChange={(e) => void handlePdfUpload(e.target.files)}
+            className="hidden"
+          />
+          <p className="text-sm font-semibold text-[#1A1A19]">এখানে PDF ফাইল নির্বাচন বা ড্র্যাগ করুন</p>
+          <p className="text-xs text-[#57534E] mt-1">
+            বাংলাদেশ নির্বাচন কমিশনের যেকোনো ভোটার তালিকা PDF আপলোড করুন (এক বা একাধিক ফাইল)
+          </p>
+        </label>
+
+        {pdfNotice && (
+          <div className="p-2.5 text-xs bg-[#FAF9F6] border border-[#DDD9D0] text-[#1A1A19]">
+            {pdfNotice}
+          </div>
+        )}
+
+        {showBulkModal && (
+          <div className="p-3 border border-[#C5BFB3] bg-[#FAF9F6] space-y-2">
+            <p className="text-xs text-[#57534E]">
+              প্রতি লাইনে ১ জন ভোটারের তথ্য লিখুন বা পেস্ট করুন (ফরম্যাট: <code>ক্রমিক | ভোটার নং | নাম | পিতা/স্বামী | মাতা | ঠিকানা</code> অথবা শুধু নাম):
+            </p>
+            <textarea
+              rows={4}
+              value={bulkText}
+              onChange={(e) => setBulkText(e.target.value)}
+              placeholder="001 | 19940000001 | মোঃ আব্দুল করিম | মৃত রহিম উদ্দিন | আমেনা বেগম | ১নং ওয়ার্ড, সদর"
+              className="w-full p-2 text-xs border border-[#C5BFB3] bg-white"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowBulkModal(false)}
+                className="px-3 py-1.5 text-xs border border-[#C5BFB3] bg-white cursor-pointer"
+              >
+                বাতিল
+              </button>
+              <button
+                type="button"
+                onClick={handleBulkImport}
+                className="px-3 py-1.5 text-xs bg-[#1B365D] text-white cursor-pointer"
+              >
+                তালিকায় যুক্ত করুন
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Quick editable table of loaded voters */}
+        <details className="border border-[#DDD9D0] bg-[#FAF9F6] p-2.5">
+          <summary className="text-xs font-medium text-[#1A1A19] cursor-pointer">
+            লোডকৃত ভোটার তালিকা সম্পাদনা করুন ({voters.length} জন)
+          </summary>
+          <div className="mt-2 max-h-60 overflow-auto space-y-1.5">
+            {voters.map((v) => (
+              <div key={v.id} className="grid grid-cols-12 gap-1.5 items-center bg-white p-1.5 border border-[#DDD9D0] text-xs">
+                <input
+                  value={v.serial}
+                  onChange={(e) => updateVoter(v.id, { serial: e.target.value })}
+                  placeholder="ক্র.নং"
+                  className="col-span-1 px-1.5 py-1 border border-[#C5BFB3]"
+                />
+                <input
+                  value={v.voterNo}
+                  onChange={(e) => updateVoter(v.id, { voterNo: e.target.value })}
+                  placeholder="ভোটার নং"
+                  className="col-span-2 px-1.5 py-1 border border-[#C5BFB3]"
+                />
+                <input
+                  value={v.name}
+                  onChange={(e) => updateVoter(v.id, { name: e.target.value })}
+                  placeholder="নাম"
+                  className="col-span-3 px-1.5 py-1 border border-[#C5BFB3]"
+                />
+                <input
+                  value={v.guardian}
+                  onChange={(e) => updateVoter(v.id, { guardian: e.target.value })}
+                  placeholder="পিতা/স্বামী"
+                  className="col-span-2 px-1.5 py-1 border border-[#C5BFB3]"
+                />
+                <input
+                  value={v.address}
+                  onChange={(e) => updateVoter(v.id, { address: e.target.value })}
+                  placeholder="ঠিকানা"
+                  className="col-span-3 px-1.5 py-1 border border-[#C5BFB3]"
+                />
+                <button
+                  type="button"
+                  onClick={() => removeVoter(v.id)}
+                  className="col-span-1 text-red-600 hover:underline cursor-pointer text-center"
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+        </details>
+      </div>
+
+      {/* Step 2: Candidate & Slip Details */}
+      <div className="border border-[#DDD9D0] bg-white p-4 space-y-4">
+        <div className="flex items-center gap-2">
+          <span className="w-6 h-6 rounded-full bg-[#166534] text-white text-xs font-bold inline-flex items-center justify-center">
+            ২
+          </span>
+          <h3 className="text-sm font-semibold text-[#1A1A19]">প্রার্থী ও স্লিপের তথ্য</h3>
+        </div>
+
+        {/* Mode Switch */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setSlipMode('poster')}
+            className={`py-2.5 px-3 text-xs font-semibold border cursor-pointer ${
+              slipMode === 'poster'
+                ? 'bg-[#f59e0b] text-[#1A1A19] border-[#d97706]'
+                : 'bg-[#FAF9F6] text-[#57534E] border-[#C5BFB3]'
+            }`}
+          >
+            কাস্টম পোস্টার দিয়ে স্লিপ
+          </button>
+          <button
+            type="button"
+            onClick={() => setSlipMode('candidate')}
+            className={`py-2.5 px-3 text-xs font-semibold border cursor-pointer ${
+              slipMode === 'candidate'
+                ? 'bg-[#166534] text-white border-[#14532d]'
+                : 'bg-[#FAF9F6] text-[#57534E] border-[#C5BFB3]'
+            }`}
+          >
+            প্রার্থীর তথ্য দিয়ে (পোস্টার ছাড়া)
+          </button>
+        </div>
+
+        {slipMode === 'poster' ? (
+          <div className="p-3 border border-dashed border-[#d97706] bg-[#fffbeb] space-y-2">
+            <label className="block text-xs font-medium text-[#1A1A19]">
+              স্লিপের উপরের কাস্টম পোস্টার/ব্যানার আপলোড করুন (JPG / PNG)
+            </label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (f) setPosterUrl(await fileToDataUrl(f));
+              }}
+              className="text-xs"
+            />
+            {posterUrl && (
+              <img src={posterUrl} alt="Custom Poster" className="max-h-24 border border-[#DDD9D0]" />
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="p-3 border border-dashed border-[#86efac] bg-[#f0fdf4] flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#1A1A19]">প্রার্থীর ছবি</p>
+                <p className="text-[11px] text-[#57534E]">স্পষ্ট মুখের ছবি (JPG / PNG)</p>
+                <label className="mt-1.5 inline-block px-3 py-1.5 text-xs bg-[#166534] text-white cursor-pointer">
+                  ছবি আপলোড
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (f) setCandidatePhoto(await fileToDataUrl(f));
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              {candidatePhoto && (
+                <img src={candidatePhoto} alt="Candidate" className="w-12 h-14 object-cover border border-[#C5BFB3]" />
+              )}
+            </div>
+
+            <div className="p-3 border border-dashed border-[#93c5fd] bg-[#eff6ff] flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#1A1A19]">মার্কার / প্রতীকের ছবি</p>
+                <p className="text-[11px] text-[#57534E]">সাদা ব্যাকগ্রাউন্ড বা PNG মার্কা</p>
+                <label className="mt-1.5 inline-block px-3 py-1.5 text-xs bg-[#1d4ed8] text-white cursor-pointer">
+                  মার্কা আপলোড
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (f) setSymbolPhoto(await fileToDataUrl(f));
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              {symbolPhoto && (
+                <img src={symbolPhoto} alt="Symbol" className="w-12 h-14 object-contain border border-[#C5BFB3] bg-white" />
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Candidate text fields with individual font size controls */}
+        <div className="p-3 border border-[#DDD9D0] bg-[#FAF9F6] space-y-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#1A1A19] mb-1">প্রার্থীর নাম</label>
+              <div className="flex gap-1.5">
+                <input
+                  value={candidateName}
+                  onChange={(e) => setCandidateName(e.target.value)}
+                  className="flex-1 px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+                />
+                <SizeControl value={candidateNameSize} onChange={setCandidateNameSize} />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#1A1A19] mb-1">মার্কা/প্রতীকের নাম</label>
+              <div className="flex gap-1.5">
+                <input
+                  value={symbolName}
+                  onChange={(e) => setSymbolName(e.target.value)}
+                  placeholder="যেমন: ধানের শীষ"
+                  className="flex-1 px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+                />
+                <SizeControl value={symbolNameSize} onChange={setSymbolNameSize} />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#1A1A19] mb-1">পদপ্রার্থীর ধরন</label>
+              <div className="flex gap-1.5">
+                <input
+                  value={positionTitle}
+                  onChange={(e) => setPositionTitle(e.target.value)}
+                  className="flex-1 px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+                />
+                <SizeControl value={positionSize} onChange={setPositionSize} />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#1A1A19] mb-1">নির্বাচনের শিরোনাম</label>
+              <div className="flex gap-1.5">
+                <input
+                  value={electionTitle}
+                  onChange={(e) => setElectionTitle(e.target.value)}
+                  className="flex-1 px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+                />
+                <SizeControl value={electionSize} onChange={setElectionSize} />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#1A1A19] mb-1">ভোটের তারিখ (ঐচ্ছিক)</label>
+              <div className="flex gap-1.5">
+                <input
+                  value={voteDate}
+                  onChange={(e) => setVoteDate(e.target.value)}
+                  placeholder="যেমন: ১২ ফেব্রুয়ারি ২০২৬, সকাল ৮টা-বিকাল ৪টা"
+                  className="flex-1 px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+                />
+                <SizeControl value={voteDateSize} onChange={setVoteDateSize} />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#1A1A19] mb-1">ভোটকেন্দ্রের নাম (ঐচ্ছিক)</label>
+              <div className="flex gap-1.5">
+                <input
+                  value={pollingCenter}
+                  onChange={(e) => setPollingCenter(e.target.value)}
+                  placeholder="যেমন: ১নং ওয়ার্ড সরকারি প্রাথমিক বিদ্যালয়"
+                  className="flex-1 px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+                />
+                <SizeControl value={pollingCenterSize} onChange={setPollingCenterSize} />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#1A1A19] mb-1">স্লোগান</label>
+              <div className="flex gap-1.5">
+                <input
+                  value={slogan}
+                  onChange={(e) => setSlogan(e.target.value)}
+                  className="flex-1 px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+                />
+                <SizeControl value={sloganSize} onChange={setSloganSize} />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#1A1A19] mb-1">সংক্ষিপ্ত আবেদন</label>
+              <div className="flex gap-1.5">
+                <input
+                  value={appealText}
+                  onChange={(e) => setAppealText(e.target.value)}
+                  className="flex-1 px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+                />
+                <SizeControl value={appealSize} onChange={setAppealSize} />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#1A1A19] mb-1">ভোটার এলাকার লেখা</label>
+              <div className="flex gap-1.5">
+                <input
+                  value={voterAreaText}
+                  onChange={(e) => setVoterAreaText(e.target.value)}
+                  placeholder="PDF থেকে নেওয়া বা ম্যানুয়ালি লিখুন"
+                  className="flex-1 px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+                />
+                <SizeControl value={voterAreaSize} onChange={setVoterAreaSize} />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#1A1A19] mb-1">মুদ্রণে / দোকানের নাম (ঐচ্ছিক)</label>
+              <div className="flex gap-1.5">
+                <input
+                  value={printCredit}
+                  onChange={(e) => setPrintCredit(e.target.value)}
+                  placeholder="যেমন: মুদ্রণে: রেনেসা কম্পিউটার"
+                  className="flex-1 px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+                />
+                <SizeControl value={printCreditSize} onChange={setPrintCreditSize} />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Slip Design Templates */}
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-[#1A1A19]">স্লিপের ডিজাইন</p>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ['classic', '১. ক্লাসিক'],
+                ['sidebar', '২. সাইডবার'],
+                ['symbol', '৩. প্রতীক-ফোকাস'],
+                ['minimal', '৪. মিনিমাল (কালি-সাশ্রয়ী)'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTemplate(key)}
+                className={`px-3 py-1.5 text-xs font-medium border cursor-pointer ${
+                  template === key
+                    ? 'bg-[#f0fdf4] text-[#166534] border-[#166534]'
+                    : 'bg-white text-[#1A1A19] border-[#C5BFB3]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Page Setup & Colors */}
+        <div className="p-3 border border-[#DDD9D0] bg-[#FAF9F6] grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div>
+            <label className="block text-[11px] font-medium text-[#57534E] mb-1">প্রতি পাতায় স্লিপ</label>
+            <select
+              value={slipsPerPage}
+              onChange={(e) => {
+                setSlipsPerPage(Number(e.target.value) as 4 | 6 | 8 | 10);
+                setCurrentPage(0);
+              }}
+              className="w-full px-2 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+            >
+              <option value={8}>৮টি স্লিপ (স্ট্যান্ডার্ড)</option>
+              <option value={6}>৬টি স্লিপ</option>
+              <option value={4}>৪টি স্লিপ</option>
+              <option value={10}>১০টি স্লিপ</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-medium text-[#57534E] mb-1">স্লিপের ফন্ট</label>
+            <select
+              value={fontFamily}
+              onChange={(e) => setFontFamily(e.target.value)}
+              className="w-full px-2 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+            >
+              <option value="Hind Siliguri">হিন্দ শিলিগুড়ি</option>
+              <option value="SolaimanLipi">সোলায়মান লিপি</option>
+              <option value="Noto Sans Bengali">নোটো সান্স বাংলা</option>
+              <option value="Kalpurush">কালপুরুষ</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-medium text-[#57534E] mb-1">মূল রং</label>
+            <input
+              type="color"
+              value={primaryColor}
+              onChange={(e) => setPrimaryColor(e.target.value)}
+              className="w-full h-8 border border-[#C5BFB3] bg-white p-0.5 cursor-pointer"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-medium text-[#57534E] mb-1">মার্কা-লাইনের রং</label>
+            <input
+              type="color"
+              value={accentColor}
+              onChange={(e) => setAccentColor(e.target.value)}
+              className="w-full h-8 border border-[#C5BFB3] bg-white p-0.5 cursor-pointer"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-medium text-[#57534E] mb-1">পেজ মার্জিন (মিমি)</label>
+            <input
+              type="number"
+              min={0}
+              max={20}
+              value={pageMarginMm}
+              onChange={(e) => setPageMarginMm(Math.max(0, Math.min(20, Number(e.target.value) || 0)))}
+              className="w-full px-2 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+            />
+          </div>
+        </div>
+
+        {/* Field Toggles */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#1A1A19]">স্লিপে ভোটারের যে তথ্য থাকবে</span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-[#57534E]">ভোটারের লেখার সাইজ:</span>
+              <SizeControl value={voterFontSize} onChange={setVoterFontSize} />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-[#1A1A19]">
+            {(
+              [
+                ['serial', 'ক্রমিক নং'],
+                ['voterNo', 'ভোটার নং'],
+                ['name', 'নাম'],
+                ['guardian', 'পিতা/স্বামী'],
+                ['mother', 'মাতা'],
+                ['occupation', 'পেশা'],
+                ['dob', 'জন্ম তারিখ'],
+                ['address', 'ঠিকানা'],
+                ['area', 'ভোটার এলাকা'],
+                ['cutMarks', 'কাটার দাগ'],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key} className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={fields[key]}
+                  onChange={(e) => setFields((prev) => ({ ...prev, [key]: e.target.checked }))}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Step 3: Live A4 Preview, Print & PDF Download */}
+      <div className="border border-[#DDD9D0] bg-white p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="w-6 h-6 rounded-full bg-[#166534] text-white text-xs font-bold inline-flex items-center justify-center">
+              ৩
+            </span>
+            <h3 className="text-sm font-semibold text-[#1A1A19]">
+              লাইভ প্রিভিউ, প্রিন্ট ও PDF ডাউনলোড (প্রতি পাতায় {slipsPerPage}টি স্লিপ)
+            </h3>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1.5 text-xs">
+                <button
+                  type="button"
+                  disabled={safePage === 0}
+                  onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
+                  className="px-2.5 py-1.5 border border-[#C5BFB3] bg-white disabled:opacity-40 cursor-pointer"
+                >
+                  পূর্বের পাতা
+                </button>
+                <span className="px-2">
+                  পাতা {safePage + 1} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages - 1}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
+                  className="px-2.5 py-1.5 border border-[#C5BFB3] bg-white disabled:opacity-40 cursor-pointer"
+                >
+                  পরের পাতা
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handlePrintAll}
+              className="px-4 py-2 text-xs font-medium border border-[#1B365D] text-[#1B365D] bg-white hover:bg-[#F1EFEA] cursor-pointer"
+            >
+              A4 প্রিন্ট করুন
+            </button>
+            <button
+              type="button"
+              disabled={exportingPdf}
+              onClick={() => void handleDownloadPdf()}
+              className="px-4 py-2 text-xs font-medium bg-[#166534] text-white hover:bg-[#14532d] disabled:opacity-50 cursor-pointer"
+            >
+              {exportingPdf ? 'PDF তৈরি হচ্ছে...' : 'PDF ডাউনলোড করুন'}
+            </button>
+          </div>
+        </div>
+
+        {/* Live A4 Sheet Preview */}
+        <div className="bg-[#334155] p-3 sm:p-5 overflow-auto">
+          <div
+            style={{
+              fontFamily: `'${fontFamily}', 'Hind Siliguri', sans-serif`,
+              padding: `${pageMarginMm}mm`,
+            }}
+            className="bg-white mx-auto max-w-[794px] shadow-md grid grid-cols-1 sm:grid-cols-2"
+          >
+            {pageVoters.map((v) => (
+              <div
+                key={v.id}
+                style={{ minHeight: slipsPerPage <= 4 ? '260px' : slipsPerPage <= 6 ? '205px' : '165px' }}
+                className={`p-1.5 ${fields.cutMarks ? 'border border-dashed border-[#94a3b8]' : ''}`}
+                dangerouslySetInnerHTML={{ __html: buildSlipHtml(v) }}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

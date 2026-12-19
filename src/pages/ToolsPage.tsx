@@ -11,6 +11,7 @@ import { ToolIcon } from '../components/tools/toolIcons.tsx';
 import { CalculatorsEngine } from '../components/tools/engines/CalculatorsEngine.tsx';
 import { IdAndDocScannerEngine } from '../components/tools/engines/IdAndDocScannerEngine.tsx';
 import { ImageEditorEngine } from '../components/tools/engines/ImageEditorEngine.tsx';
+import { MarriageMemoriesEngine } from '../components/tools/engines/MarriageMemoriesEngine.tsx';
 import { PdfSuiteEngine } from '../components/tools/engines/PdfSuiteEngine.tsx';
 import { PhotoStudioEngine } from '../components/tools/engines/PhotoStudioEngine.tsx';
 import { QrBarcodeSignEngine } from '../components/tools/engines/QrBarcodeSignEngine.tsx';
@@ -53,6 +54,7 @@ function ToolRunner({ tool }: { tool: ToolItem }) {
   if (PDF_TOOLS.has(tool.slug)) return <PdfSuiteEngine slug={tool.slug} />;
   if (QR_TOOLS.has(tool.slug)) return <QrBarcodeSignEngine slug={tool.slug} />;
   if (CALCULATOR_TOOLS.has(tool.slug)) return <CalculatorsEngine slug={tool.slug} />;
+  if (tool.slug === 'marriage-memories') return <MarriageMemoriesEngine />;
   if (tool.slug === 'voter-slip') return <VoterSlipEngine />;
   return <DocumentToolsEngine tool={tool} />;
 }

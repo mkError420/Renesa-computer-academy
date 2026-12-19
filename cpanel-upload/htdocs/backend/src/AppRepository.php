@@ -625,6 +625,30 @@ final class AppRepository
 
         $count = (int) $this->pdo->query('SELECT COUNT(*) FROM tools')->fetchColumn();
         if ($count !== 0) {
+            // Ensure newly added popular tools are available in existing databases without overwriting customizations
+            $this->pdo->prepare(
+                'INSERT IGNORE INTO tools (
+                    slug, title, category, section_name, description, icon, accent_color, badge,
+                    tool_type, external_url, sort_order, is_featured, is_published
+                 ) VALUES (
+                    :slug, :title, :category, :section_name, :description, :icon, :accent_color, :badge,
+                    :tool_type, :external_url, :sort_order, :is_featured, :is_published
+                 )'
+            )->execute([
+                ':slug' => 'marriage-memories',
+                ':title' => 'Marriage memories',
+                ':category' => 'ID & Photo Studio',
+                ':section_name' => 'Popular',
+                ':description' => 'বিবাহের স্মারক কার্ড, কাপল ফটো ফ্রেম, মেমোরি কোলাজ অ্যালবাম ও বিবাহবার্ষিকী হিসাবসহ প্রিন্ট-রেডি PNG/PDF তৈরি করুন।',
+                ':icon' => 'heart-handshake',
+                ':accent_color' => '#be123c',
+                ':badge' => 'Popular',
+                ':tool_type' => 'builtin',
+                ':external_url' => '',
+                ':sort_order' => 5,
+                ':is_featured' => 1,
+                ':is_published' => 1,
+            ]);
             return;
         }
 

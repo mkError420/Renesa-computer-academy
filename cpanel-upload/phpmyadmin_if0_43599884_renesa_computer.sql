@@ -339,6 +339,26 @@ CREATE TABLE IF NOT EXISTS `tool_access_users` (
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Ensure "Marriage memories" tool is present in the Popular section
+INSERT IGNORE INTO `tools` (
+  `slug`, `title`, `category`, `section_name`, `description`, `icon`, `accent_color`,
+  `badge`, `tool_type`, `external_url`, `sort_order`, `is_featured`, `is_published`
+) VALUES (
+  'marriage-memories',
+  'Marriage memories',
+  'ID & Photo Studio',
+  'Popular',
+  'বিবাহের স্মারক কার্ড, কাপল ফটো ফ্রেম, মেমোরি কোলাজ অ্যালবাম ও বিবাহবার্ষিকী হিসাবসহ প্রিন্ট-রেডি PNG/PDF তৈরি করুন।',
+  'heart-handshake',
+  '#be123c',
+  'Popular',
+  'builtin',
+  '',
+  5,
+  1,
+  1
+);
+
 -- ----------------------------------------------------------------------------
 -- Seed data: site_settings
 -- ----------------------------------------------------------------------------

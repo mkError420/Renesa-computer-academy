@@ -306,6 +306,42 @@ export const toolInputSchema = z.object({
   path: ['externalUrl'],
 });
 
+export const toolAccessLoginSchema = z.object({
+  username: z.string().trim().min(1, 'ইউজারনেম দিন').max(100),
+  password: z.string().min(1, 'পাসওয়ার্ড দিন').max(128),
+});
+
+export const toolAccessUserCreateSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(2, 'ইউজারনেম কমপক্ষে ২ অক্ষরের হতে হবে')
+    .max(100, 'ইউজারনেম সর্বোচ্চ ১০০ অক্ষরের হতে পারবে'),
+  password: z
+    .string()
+    .min(4, 'পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে')
+    .max(128, 'পাসওয়ার্ড অনেক বড়'),
+  isActive: z.boolean().optional().default(true),
+  notes: z.string().trim().max(255).optional().default(''),
+});
+
+export const toolAccessUserUpdateSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(2, 'ইউজারনেম কমপক্ষে ২ অক্ষরের হতে হবে')
+    .max(100, 'ইউজারনেম সর্বোচ্চ ১০০ অক্ষরের হতে পারবে'),
+  password: z
+    .string()
+    .max(128, 'পাসওয়ার্ড অনেক বড়')
+    .refine((val) => val.length === 0 || val.length >= 4, {
+      message: 'নতুন পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে',
+    })
+    .optional(),
+  isActive: z.boolean().default(true),
+  notes: z.string().trim().max(255).optional().default(''),
+});
+
 export type ServiceInput = z.infer<typeof serviceInputSchema>;
 export type TopicInput = z.infer<typeof topicInputSchema>;
 export type CertificateInput = z.infer<typeof certificateInputSchema>;
@@ -314,5 +350,7 @@ export type AboutPageInput = z.infer<typeof aboutPageInputSchema>;
 export type AboutTeamMemberInput = z.infer<typeof aboutTeamMemberSchema>;
 export type JobCircularInput = z.infer<typeof jobCircularSchema>;
 export type ToolInput = z.infer<typeof toolInputSchema>;
+export type ToolAccessUserCreateInput = z.infer<typeof toolAccessUserCreateSchema>;
+export type ToolAccessUserUpdateInput = z.infer<typeof toolAccessUserUpdateSchema>;
 export type AdminCreateInput = z.infer<typeof adminCreateSchema>;
 export type AdminUpdateInput = z.infer<typeof adminUpdateSchema>;

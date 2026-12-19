@@ -98,10 +98,30 @@ try {
             jsonResponse(['error' => 'Authentication required.'], 401);
         }
         $claims = $auth->verify($token);
-        if ($claims === null) {
+        if ($claims === null || str_starts_with((string) ($claims['sub'] ?? ''), 'tool-user:')) {
             jsonResponse(['error' => 'Session expired or invalid. Please sign in again.'], 401);
         }
         return $claims;
+    };
+
+    $verifyToolAccess = static function () use ($auth, $repo): ?array {
+        $token = Auth::extractBearerToken();
+        if ($token === null) {
+            return null;
+        }
+        $claims = $auth->verify($token);
+        if ($claims === null || !str_starts_with((string) ($claims['sub'] ?? ''), 'tool-user:')) {
+            return null;
+        }
+        $id = Validator::parsePositiveIntId(substr((string) $claims['sub'], strlen('tool-user:')));
+        if ($id === null) {
+            return null;
+        }
+        $user = $repo->getToolAccessUserById($id);
+        if ($user === null || !$user['isActive']) {
+            return null;
+        }
+        return ['id' => $user['id'], 'username' => $user['username']];
     };
 
     // -------------------------------------------------------------------------
@@ -156,6 +176,43 @@ try {
         $category = isset($_GET['category']) && is_string($_GET['category']) ? trim($_GET['category']) : null;
         $query = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : null;
         jsonResponse($repo->listTools(false, $category, $query));
+    }
+
+    // Tool Access Authentication (separate from Admin auth)
+    if ($method === 'GET' && $path === '/api/tools/auth/status') {
+        $verified = $verifyToolAccess();
+        jsonResponse([
+            'authenticated' => $verified !== null,
+            'username' => $verified !== null ? $verified['username'] : null,
+        ]);
+    }
+
+    if ($method === 'POST' && $path === '/api/tools/auth/login') {
+        $validated = Validator::validateToolAccessLogin(readJsonBody());
+        if (!$validated['ok']) {
+            jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
+        }
+        $user = $repo->findToolAccessUserByUsername($validated['data']['username']);
+        if ($user === null || !Auth::verifyPassword($validated['data']['password'], (string) $user['password_hash'])) {
+            jsonResponse(['error' => 'ইউজারনেম বা পাসওয়ার্ড সঠিক নয়।'], 401);
+        }
+        if (((int) $user['is_active']) !== 1) {
+            jsonResponse(['error' => 'এই অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে। অ্যাডমিনের সাথে যোগাযোগ করুন।'], 403);
+        }
+        $session = $auth->sign('tool-user:' . $user['id'], (string) $user['username']);
+        jsonResponse([
+            'token' => $session['token'],
+            'expiresAt' => $session['expiresAt'],
+            'username' => (string) $user['username'],
+        ]);
+    }
+
+    if ($method === 'POST' && $path === '/api/tools/auth/logout') {
+        $token = Auth::extractBearerToken();
+        if ($token !== null) {
+            $auth->revoke($token);
+        }
+        jsonResponse(['ok' => true]);
     }
 
     if ($method === 'GET' && $path === '/api/topics') {
@@ -397,6 +454,78 @@ try {
         if ($method === 'DELETE') {
             if (!$repo->deleteTool($id)) {
                 jsonResponse(['error' => 'Tool not found.'], 404);
+            }
+            jsonResponse(['deleted' => true, 'id' => $id]);
+        }
+    }
+
+    // Admin Tool Access Users CRUD (Online Tools lock)
+    if ($method === 'GET' && $path === '/api/admin/tool-users') {
+        $requireAdmin();
+        jsonResponse($repo->listToolAccessUsers());
+    }
+
+    if ($method === 'POST' && $path === '/api/admin/tool-users') {
+        $requireAdmin();
+        $validated = Validator::validateToolAccessUserCreate(readJsonBody());
+        if (!$validated['ok']) {
+            jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
+        }
+        try {
+            $hash = Auth::hashPassword($validated['data']['password']);
+            $created = $repo->createToolAccessUser(
+                $validated['data']['username'],
+                $hash,
+                $validated['data']['isActive'],
+                $validated['data']['notes']
+            );
+            jsonResponse($created, 201);
+        } catch (PDOException $e) {
+            if (isDuplicateKeyException($e)) {
+                jsonResponse(['error' => 'এই ইউজারনেমটি আগে থেকেই আছে।'], 409);
+            }
+            throw $e;
+        }
+    }
+
+    if (preg_match('#^/api/admin/tool-users/([^/]+)$#', $path, $matches)) {
+        $requireAdmin();
+        $id = Validator::parsePositiveIntId($matches[1]);
+        if ($id === null) {
+            jsonResponse(['error' => 'অবৈধ ইউজার আইডি।'], 400);
+        }
+
+        if ($method === 'PUT') {
+            $validated = Validator::validateToolAccessUserUpdate(readJsonBody());
+            if (!$validated['ok']) {
+                jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
+            }
+            try {
+                $hash = $validated['data']['password'] !== null
+                    ? Auth::hashPassword($validated['data']['password'])
+                    : null;
+                $updated = $repo->updateToolAccessUser(
+                    $id,
+                    $validated['data']['username'],
+                    $hash,
+                    $validated['data']['isActive'],
+                    $validated['data']['notes']
+                );
+                if ($updated === null) {
+                    jsonResponse(['error' => 'ইউজার খুঁজে পাওয়া যায়নি।'], 404);
+                }
+                jsonResponse($updated);
+            } catch (PDOException $e) {
+                if (isDuplicateKeyException($e)) {
+                    jsonResponse(['error' => 'অন্য একটি অ্যাকাউন্টে এই ইউজারনেমটি ব্যবহৃত হচ্ছে।'], 409);
+                }
+                throw $e;
+            }
+        }
+
+        if ($method === 'DELETE') {
+            if (!$repo->deleteToolAccessUser($id)) {
+                jsonResponse(['error' => 'ইউজার খুঁজে পাওয়া যায়নি।'], 404);
             }
             jsonResponse(['deleted' => true, 'id' => $id]);
         }

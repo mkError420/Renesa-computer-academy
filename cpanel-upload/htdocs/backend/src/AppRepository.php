@@ -27,6 +27,7 @@ final class AppRepository
     private bool $servicesSchemaChecked = false;
     private bool $topicsSchemaChecked = false;
     private bool $toolsSchemaChecked = false;
+    private bool $toolAccessUsersSchemaChecked = false;
 
     public function __construct(private readonly PDO $pdo)
     {
@@ -1547,6 +1548,154 @@ final class AppRepository
             'imageUrl' => (string) ($row['image_url'] ?? ''),
             'sortOrder' => (int) $row['sort_order'],
             'isPublished' => ((int) $row['is_published']) === 1,
+            'createdAt' => (string) $row['created_at'],
+            'updatedAt' => (string) $row['updated_at'],
+        ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Tool Access Users (Online Tools lock)
+    // -------------------------------------------------------------------------
+
+    private function ensureToolAccessUsersSchema(): void
+    {
+        if ($this->toolAccessUsersSchemaChecked) {
+            return;
+        }
+        $this->pdo->exec(
+            "CREATE TABLE IF NOT EXISTS tool_access_users (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                username VARCHAR(100) NOT NULL UNIQUE,
+                password_hash VARCHAR(255) NOT NULL,
+                is_active TINYINT(1) NOT NULL DEFAULT 1,
+                notes VARCHAR(255) NOT NULL DEFAULT '',
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+        $this->toolAccessUsersSchemaChecked = true;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listToolAccessUsers(): array
+    {
+        $this->ensureToolAccessUsersSchema();
+        $rows = $this->pdo->query(
+            'SELECT id, username, is_active, notes, created_at, updated_at FROM tool_access_users ORDER BY id DESC'
+        )->fetchAll();
+        return array_map([$this, 'mapToolAccessUserRow'], $rows);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getToolAccessUserById(int $id): ?array
+    {
+        $this->ensureToolAccessUsersSchema();
+        $stmt = $this->pdo->prepare(
+            'SELECT id, username, is_active, notes, created_at, updated_at FROM tool_access_users WHERE id = :id LIMIT 1'
+        );
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+        return $row ? $this->mapToolAccessUserRow($row) : null;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function findToolAccessUserByUsername(string $username): ?array
+    {
+        $this->ensureToolAccessUsersSchema();
+        $stmt = $this->pdo->prepare(
+            'SELECT id, username, password_hash, is_active, notes, created_at, updated_at FROM tool_access_users WHERE LOWER(username) = LOWER(:username) LIMIT 1'
+        );
+        $stmt->execute([':username' => trim($username)]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function createToolAccessUser(string $username, string $passwordHash, bool $isActive, string $notes): array
+    {
+        $this->ensureToolAccessUsersSchema();
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO tool_access_users (username, password_hash, is_active, notes)
+             VALUES (:username, :password_hash, :is_active, :notes)'
+        );
+        $stmt->execute([
+            ':username' => trim($username),
+            ':password_hash' => $passwordHash,
+            ':is_active' => $isActive ? 1 : 0,
+            ':notes' => trim($notes),
+        ]);
+        return $this->getToolAccessUserById((int) $this->pdo->lastInsertId()) ?? [];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function updateToolAccessUser(int $id, string $username, ?string $passwordHash, bool $isActive, string $notes): ?array
+    {
+        if ($this->getToolAccessUserById($id) === null) {
+            return null;
+        }
+        if ($passwordHash !== null) {
+            $stmt = $this->pdo->prepare(
+                'UPDATE tool_access_users
+                    SET username = :username,
+                        password_hash = :password_hash,
+                        is_active = :is_active,
+                        notes = :notes
+                  WHERE id = :id'
+            );
+            $stmt->execute([
+                ':username' => trim($username),
+                ':password_hash' => $passwordHash,
+                ':is_active' => $isActive ? 1 : 0,
+                ':notes' => trim($notes),
+                ':id' => $id,
+            ]);
+        } else {
+            $stmt = $this->pdo->prepare(
+                'UPDATE tool_access_users
+                    SET username = :username,
+                        is_active = :is_active,
+                        notes = :notes
+                  WHERE id = :id'
+            );
+            $stmt->execute([
+                ':username' => trim($username),
+                ':is_active' => $isActive ? 1 : 0,
+                ':notes' => trim($notes),
+                ':id' => $id,
+            ]);
+        }
+        return $this->getToolAccessUserById($id);
+    }
+
+    public function deleteToolAccessUser(int $id): bool
+    {
+        $this->ensureToolAccessUsersSchema();
+        $stmt = $this->pdo->prepare('DELETE FROM tool_access_users WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function mapToolAccessUserRow(array $row): array
+    {
+        return [
+            'id' => (int) $row['id'],
+            'username' => (string) $row['username'],
+            'isActive' => ((int) $row['is_active']) === 1,
+            'notes' => (string) ($row['notes'] ?? ''),
             'createdAt' => (string) $row['created_at'],
             'updatedAt' => (string) $row['updated_at'],
         ];

@@ -666,6 +666,115 @@ describe('HTTP API Integration Tests', () => {
       'রেনেশ কম্পিউটার সম্পর্কে হালনাগাদ পরিচিতি।\n\nদ্বিতীয় অনুচ্ছেদটি অ্যাডমিন ড্যাশবোর্ড থেকে সংরক্ষিত হয়েছে।'
     );
 
+    // 9b. Tool access users CRUD & separate authentication lock
+    const initialToolAuth = await apiRequest('/api/tools/auth/status');
+    assert.equal(initialToolAuth.status, 200);
+    assert.deepEqual(initialToolAuth.body, { authenticated: false, username: null });
+
+    const createToolUserRes = await apiRequest('/api/admin/tool-users', {
+      method: 'POST',
+      token,
+      body: {
+        username: 'staff01',
+        password: 'tool-password-1',
+        isActive: true,
+        notes: 'Front desk operator',
+      },
+    });
+    assert.equal(createToolUserRes.status, 201);
+    const toolUserId = (createToolUserRes.body as { id: number }).id;
+
+    // Duplicate username should be rejected with 409
+    const dupToolUserRes = await apiRequest('/api/admin/tool-users', {
+      method: 'POST',
+      token,
+      body: {
+        username: 'staff01',
+        password: 'other-password',
+        isActive: true,
+        notes: '',
+      },
+    });
+    assert.equal(dupToolUserRes.status, 409);
+
+    // Wrong password rejected
+    const badToolLogin = await apiRequest('/api/tools/auth/login', {
+      method: 'POST',
+      body: { username: 'staff01', password: 'wrong' },
+    });
+    assert.equal(badToolLogin.status, 401);
+
+    // Valid login succeeds
+    const goodToolLogin = await apiRequest('/api/tools/auth/login', {
+      method: 'POST',
+      body: { username: 'staff01', password: 'tool-password-1' },
+    });
+    assert.equal(goodToolLogin.status, 200);
+    const toolToken = (goodToolLogin.body as { token: string }).token;
+    assert.equal((goodToolLogin.body as { username: string }).username, 'staff01');
+
+    // Status reflects authenticated tool user
+    const activeToolAuth = await apiRequest('/api/tools/auth/status', { token: toolToken });
+    assert.equal(activeToolAuth.status, 200);
+    assert.deepEqual(activeToolAuth.body, { authenticated: true, username: 'staff01' });
+
+    // Tool user token must NOT grant access to admin endpoints
+    const toolAsAdmin = await apiRequest('/api/admin/dashboard', { token: toolToken });
+    assert.equal(toolAsAdmin.status, 401);
+
+    // Disabling user immediately invalidates session and blocks login
+    const disableRes = await apiRequest(`/api/admin/tool-users/${toolUserId}`, {
+      method: 'PUT',
+      token,
+      body: {
+        username: 'staff01',
+        isActive: false,
+        notes: 'Suspended',
+      },
+    });
+    assert.equal(disableRes.status, 200);
+
+    const disabledStatus = await apiRequest('/api/tools/auth/status', { token: toolToken });
+    assert.deepEqual(disabledStatus.body, { authenticated: false, username: null });
+
+    const disabledLogin = await apiRequest('/api/tools/auth/login', {
+      method: 'POST',
+      body: { username: 'staff01', password: 'tool-password-1' },
+    });
+    assert.equal(disabledLogin.status, 403);
+
+    // Re-enable with new password, login, logout, and delete
+    const resetRes = await apiRequest(`/api/admin/tool-users/${toolUserId}`, {
+      method: 'PUT',
+      token,
+      body: {
+        username: 'staff01',
+        password: 'tool-password-2',
+        isActive: true,
+        notes: 'Reactivated',
+      },
+    });
+    assert.equal(resetRes.status, 200);
+
+    const newToolLogin = await apiRequest('/api/tools/auth/login', {
+      method: 'POST',
+      body: { username: 'staff01', password: 'tool-password-2' },
+    });
+    assert.equal(newToolLogin.status, 200);
+    const newToolToken = (newToolLogin.body as { token: string }).token;
+
+    const toolLogout = await apiRequest('/api/tools/auth/logout', { method: 'POST', token: newToolToken });
+    assert.equal(toolLogout.status, 200);
+
+    const afterToolLogout = await apiRequest('/api/tools/auth/status', { token: newToolToken });
+    assert.deepEqual(afterToolLogout.body, { authenticated: false, username: null });
+
+    const deleteToolUserRes = await apiRequest(`/api/admin/tool-users/${toolUserId}`, {
+      method: 'DELETE',
+      token,
+    });
+    assert.equal(deleteToolUserRes.status, 200);
+
     // 10. Logout revokes Bearer token
     const logoutRes = await apiRequest('/api/admin/auth/logout', { method: 'POST', token });
     assert.equal(logoutRes.status, 200);

@@ -727,6 +727,99 @@ final class Validator
         ];
     }
 
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array{username: string, password: string}}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateToolAccessLogin(array $input): array
+    {
+        $details = [];
+        $username = self::cleanStr($input['username'] ?? '');
+        $password = is_string($input['password'] ?? null) ? (string) $input['password'] : '';
+
+        if ($username === '' || mb_strlen($username) > 100) {
+            $details[] = 'username: ইউজারনেম দিন';
+        }
+        if ($password === '' || strlen($password) > 128) {
+            $details[] = 'password: পাসওয়ার্ড দিন';
+        }
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+        return ['ok' => true, 'data' => ['username' => $username, 'password' => $password]];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array{username: string, password: string, isActive: bool, notes: string}}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateToolAccessUserCreate(array $input): array
+    {
+        $details = [];
+        $username = self::cleanStr($input['username'] ?? '');
+        $password = is_string($input['password'] ?? null) ? (string) $input['password'] : '';
+        $isActive = array_key_exists('isActive', $input) ? (bool) $input['isActive'] : true;
+        $notes = self::cleanStr($input['notes'] ?? '');
+
+        if (mb_strlen($username) < 2 || mb_strlen($username) > 100) {
+            $details[] = 'username: ইউজারনেম কমপক্ষে ২ অক্ষরের হতে হবে';
+        }
+        if (strlen($password) < 4 || strlen($password) > 128) {
+            $details[] = 'password: পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে';
+        }
+        if (mb_strlen($notes) > 255) {
+            $details[] = 'notes: নোট সর্বোচ্চ ২৫৫ অক্ষরের হতে পারবে';
+        }
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+        return [
+            'ok' => true,
+            'data' => [
+                'username' => $username,
+                'password' => $password,
+                'isActive' => $isActive,
+                'notes' => $notes,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array{username: string, password: string|null, isActive: bool, notes: string}}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateToolAccessUserUpdate(array $input): array
+    {
+        $details = [];
+        $username = self::cleanStr($input['username'] ?? '');
+        $passwordRaw = is_string($input['password'] ?? null) ? (string) $input['password'] : '';
+        $password = $passwordRaw === '' ? null : $passwordRaw;
+        $isActive = array_key_exists('isActive', $input) ? (bool) $input['isActive'] : true;
+        $notes = self::cleanStr($input['notes'] ?? '');
+
+        if (mb_strlen($username) < 2 || mb_strlen($username) > 100) {
+            $details[] = 'username: ইউজারনেম কমপক্ষে ২ অক্ষরের হতে হবে';
+        }
+        if ($password !== null && (strlen($password) < 4 || strlen($password) > 128)) {
+            $details[] = 'password: নতুন পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে';
+        }
+        if (mb_strlen($notes) > 255) {
+            $details[] = 'notes: নোট সর্বোচ্চ ২৫৫ অক্ষরের হতে পারবে';
+        }
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+        return [
+            'ok' => true,
+            'data' => [
+                'username' => $username,
+                'password' => $password,
+                'isActive' => $isActive,
+                'notes' => $notes,
+            ],
+        ];
+    }
+
     private static function cleanStr(mixed $val): string
     {
         return is_string($val) ? trim($val) : '';

@@ -21,6 +21,8 @@ import type {
   ServiceItem,
   SiteSettings,
   SiteSettingsInput,
+  ToolAccessUser,
+  ToolAuthStatus,
   ToolInput,
   ToolItem,
   TrainingTopic,
@@ -103,6 +105,24 @@ export function fetchPublicTools(filters?: { category?: string; q?: string }): P
   if (filters?.q) params.set('q', filters.q);
   const qs = params.toString() ? `?${params.toString()}` : '';
   return requestJson(`/api/tools${qs}`);
+}
+
+export function fetchToolAuthStatus(token?: string | null): Promise<ToolAuthStatus> {
+  return requestJson('/api/tools/auth/status', {}, token);
+}
+
+export function loginToolAccess(payload: {
+  username: string;
+  password: string;
+}): Promise<{ token: string; expiresAt: string; username: string }> {
+  return requestJson('/api/tools/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function logoutToolAccess(token: string): Promise<{ ok: boolean }> {
+  return requestJson('/api/tools/auth/logout', { method: 'POST' }, token);
 }
 
 export function fetchPublicTopics(filters?: {
@@ -357,6 +377,29 @@ export function updateAdminTool(token: string, id: number, payload: ToolInput): 
 
 export function deleteAdminTool(token: string, id: number): Promise<{ deleted: boolean; id: number }> {
   return requestJson(`/api/admin/tools/${id}`, { method: 'DELETE' }, token);
+}
+
+export function fetchAdminToolUsers(token: string): Promise<ToolAccessUser[]> {
+  return requestJson('/api/admin/tool-users', {}, token);
+}
+
+export function createAdminToolUser(
+  token: string,
+  payload: { username: string; password: string; isActive: boolean; notes: string }
+): Promise<ToolAccessUser> {
+  return requestJson('/api/admin/tool-users', { method: 'POST', body: JSON.stringify(payload) }, token);
+}
+
+export function updateAdminToolUser(
+  token: string,
+  id: number,
+  payload: { username: string; password?: string; isActive: boolean; notes: string }
+): Promise<ToolAccessUser> {
+  return requestJson(`/api/admin/tool-users/${id}`, { method: 'PUT', body: JSON.stringify(payload) }, token);
+}
+
+export function deleteAdminToolUser(token: string, id: number): Promise<{ deleted: boolean; id: number }> {
+  return requestJson(`/api/admin/tool-users/${id}`, { method: 'DELETE' }, token);
 }
 
 export function fetchAdminBackups(token: string): Promise<BackupRecord[]> {

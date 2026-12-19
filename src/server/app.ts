@@ -35,6 +35,9 @@ import {
   parsePositiveIntId,
   serviceInputSchema,
   settingsInputSchema,
+  toolAccessLoginSchema,
+  toolAccessUserCreateSchema,
+  toolAccessUserUpdateSchema,
   toolInputSchema,
   topicInputSchema,
 } from './validation.ts';
@@ -146,12 +149,24 @@ export function createApiApp(options: ApiAppOptions = {}): {
       return;
     }
     const claims = tokens.verify(rawToken);
-    if (!claims) {
+    if (!claims || claims.sub.startsWith('tool-user:')) {
       res.status(401).json({ error: 'Session expired or invalid. Please sign in again.' });
       return;
     }
     req.admin = claims;
     next();
+  }
+
+  function verifyToolAccessClaims(authHeader?: string): { id: number; username: string; jti: string } | null {
+    const rawToken = extractBearerToken(authHeader);
+    if (!rawToken) return null;
+    const claims = tokens.verify(rawToken);
+    if (!claims || !claims.sub.startsWith('tool-user:')) return null;
+    const id = parsePositiveIntId(claims.sub.slice('tool-user:'.length));
+    if (!id) return null;
+    const user = db.getToolAccessUserById(id);
+    if (!user || !user.isActive) return null;
+    return { id: user.id, username: user.username, jti: claims.jti };
   }
 
   // ---------------------------------------------------------------------------
@@ -217,6 +232,46 @@ export function createApiApp(options: ApiAppOptions = {}): {
       console.error('Tools query error:', err);
       res.status(500).json({ error: 'Unable to load tools.' });
     }
+  });
+
+  // Tool Access Authentication (separate from Admin auth)
+  app.get('/api/tools/auth/status', (req, res) => {
+    const verified = verifyToolAccessClaims(req.headers.authorization);
+    res.json({
+      authenticated: verified !== null,
+      username: verified ? verified.username : null,
+    });
+  });
+
+  app.post('/api/tools/auth/login', authLimiter, (req, res) => {
+    const parsed = toolAccessLoginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    const user = db.findToolAccessUserByUsername(parsed.data.username);
+    if (!user || !verifyPassword(parsed.data.password, user.password_hash)) {
+      res.status(401).json({ error: 'ইউজারনেম বা পাসওয়ার্ড সঠিক নয়।' });
+      return;
+    }
+    if (user.is_active !== 1) {
+      res.status(403).json({ error: 'এই অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে। অ্যাডমিনের সাথে যোগাযোগ করুন।' });
+      return;
+    }
+    const session = tokens.sign(`tool-user:${user.id}`, user.username);
+    res.json({
+      token: session.token,
+      expiresAt: session.expiresAt,
+      username: user.username,
+    });
+  });
+
+  app.post('/api/tools/auth/logout', (req, res) => {
+    const rawToken = extractBearerToken(req.headers.authorization);
+    if (rawToken) {
+      tokens.revoke(rawToken);
+    }
+    res.json({ ok: true });
   });
 
   app.get('/api/topics', (req, res) => {
@@ -737,6 +792,86 @@ export function createApiApp(options: ApiAppOptions = {}): {
     }
     if (!db.deleteTool(id)) {
       res.status(404).json({ error: 'Tool not found.' });
+      return;
+    }
+    res.json({ deleted: true, id });
+  });
+
+  // Admin Tool Access Users CRUD (for locking Online Tools section)
+  app.get('/api/admin/tool-users', requireAdmin, (_req, res) => {
+    res.json(db.listToolAccessUsers());
+  });
+
+  app.post('/api/admin/tool-users', requireAdmin, (req, res) => {
+    const parsed = toolAccessUserCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    try {
+      const passwordHash = hashPassword(parsed.data.password);
+      const created = db.createToolAccessUser({
+        username: parsed.data.username,
+        passwordHash,
+        isActive: parsed.data.isActive,
+        notes: parsed.data.notes,
+      });
+      res.status(201).json(created);
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        res.status(409).json({ error: 'এই ইউজারনেমটি আগে থেকেই আছে।' });
+        return;
+      }
+      console.error('Create tool access user error:', err);
+      res.status(500).json({ error: 'টুল ইউজার তৈরি করা যায়নি।' });
+    }
+  });
+
+  app.put('/api/admin/tool-users/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id || ''));
+    if (!id) {
+      res.status(400).json({ error: 'অবৈধ ইউজার আইডি।' });
+      return;
+    }
+    const parsed = toolAccessUserUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    try {
+      const passwordHash =
+        parsed.data.password && parsed.data.password.length >= 4
+          ? hashPassword(parsed.data.password)
+          : undefined;
+      const updated = db.updateToolAccessUser(id, {
+        username: parsed.data.username,
+        passwordHash,
+        isActive: parsed.data.isActive,
+        notes: parsed.data.notes,
+      });
+      if (!updated) {
+        res.status(404).json({ error: 'ইউজার খুঁজে পাওয়া যায়নি।' });
+        return;
+      }
+      res.json(updated);
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        res.status(409).json({ error: 'অন্য একটি অ্যাকাউন্টে এই ইউজারনেমটি ব্যবহৃত হচ্ছে।' });
+        return;
+      }
+      console.error('Update tool access user error:', err);
+      res.status(500).json({ error: 'ইউজারের তথ্য হালনাগাদ করা যায়নি।' });
+    }
+  });
+
+  app.delete('/api/admin/tool-users/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id || ''));
+    if (!id) {
+      res.status(400).json({ error: 'অবৈধ ইউজার আইডি।' });
+      return;
+    }
+    if (!db.deleteToolAccessUser(id)) {
+      res.status(404).json({ error: 'ইউজার খুঁজে পাওয়া যায়নি।' });
       return;
     }
     res.json({ deleted: true, id });

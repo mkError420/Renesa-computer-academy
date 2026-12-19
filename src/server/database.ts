@@ -21,6 +21,7 @@ import type {
   PublicOverviewResponse,
   ServiceItem,
   SiteSettings,
+  ToolAccessUser,
   ToolItem,
   ToolType,
   TopicLevel,
@@ -172,6 +173,27 @@ interface AdminUserRow {
   role: AdminRole;
   password_hash: string;
   created_at: string;
+}
+
+interface ToolAccessUserRow {
+  id: number;
+  username: string;
+  password_hash: string;
+  is_active: number;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapToolAccessUserRow(row: ToolAccessUserRow): ToolAccessUser {
+  return {
+    id: row.id,
+    username: row.username,
+    isActive: row.is_active === 1,
+    notes: row.notes || '',
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
 }
 
 interface VerificationLogRow {
@@ -471,6 +493,16 @@ export function createDatabase(dbFilePath?: string) {
       role TEXT NOT NULL DEFAULT 'Super Admin',
       password_hash TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS tool_access_users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     CREATE TABLE IF NOT EXISTS verification_logs (
@@ -774,6 +806,31 @@ export function createDatabase(dbFilePath?: string) {
     UPDATE admin_users SET email = ?, role = ? WHERE id = ?
   `);
   const stmtDeleteAdmin = sqlite.prepare('DELETE FROM admin_users WHERE id = ?');
+
+  const stmtListToolAccessUsers = sqlite.prepare(
+    'SELECT * FROM tool_access_users ORDER BY id DESC'
+  );
+  const stmtGetToolAccessUserById = sqlite.prepare(
+    'SELECT * FROM tool_access_users WHERE id = ?'
+  );
+  const stmtGetToolAccessUserByUsername = sqlite.prepare(
+    'SELECT * FROM tool_access_users WHERE lower(username) = lower(?)'
+  );
+  const stmtInsertToolAccessUser = sqlite.prepare(`
+    INSERT INTO tool_access_users (username, password_hash, is_active, notes, created_at, updated_at)
+    VALUES (?, ?, ?, ?, datetime('now'), datetime('now'))
+  `);
+  const stmtUpdateToolAccessUserWithPassword = sqlite.prepare(`
+    UPDATE tool_access_users
+    SET username = ?, password_hash = ?, is_active = ?, notes = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `);
+  const stmtUpdateToolAccessUserWithoutPassword = sqlite.prepare(`
+    UPDATE tool_access_users
+    SET username = ?, is_active = ?, notes = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `);
+  const stmtDeleteToolAccessUser = sqlite.prepare('DELETE FROM tool_access_users WHERE id = ?');
 
   const claimInitialAdminTx = sqlite.transaction((email: string, passwordHash: string) => {
     const existing = stmtCountAdmins.get() as { count: number };
@@ -1303,6 +1360,74 @@ export function createDatabase(dbFilePath?: string) {
 
     deleteAdmin(id: number): boolean {
       const result = stmtDeleteAdmin.run(id);
+      return result.changes > 0;
+    },
+
+    // Tool Access Users (separate credentials for Online Tools section)
+    listToolAccessUsers(): ToolAccessUser[] {
+      const rows = stmtListToolAccessUsers.all() as ToolAccessUserRow[];
+      return rows.map(mapToolAccessUserRow);
+    },
+
+    getToolAccessUserById(id: number): ToolAccessUser | null {
+      const row = stmtGetToolAccessUserById.get(id) as ToolAccessUserRow | undefined;
+      return row ? mapToolAccessUserRow(row) : null;
+    },
+
+    findToolAccessUserByUsername(username: string): ToolAccessUserRow | null {
+      return (
+        (stmtGetToolAccessUserByUsername.get(username.trim()) as ToolAccessUserRow | undefined) ||
+        null
+      );
+    },
+
+    createToolAccessUser(input: {
+      username: string;
+      passwordHash: string;
+      isActive: boolean;
+      notes: string;
+    }): ToolAccessUser {
+      const result = stmtInsertToolAccessUser.run(
+        input.username.trim(),
+        input.passwordHash,
+        input.isActive ? 1 : 0,
+        input.notes.trim()
+      );
+      return this.getToolAccessUserById(Number(result.lastInsertRowid))!;
+    },
+
+    updateToolAccessUser(
+      id: number,
+      input: {
+        username: string;
+        passwordHash?: string;
+        isActive: boolean;
+        notes: string;
+      }
+    ): ToolAccessUser | null {
+      const existing = this.getToolAccessUserById(id);
+      if (!existing) return null;
+      if (input.passwordHash) {
+        stmtUpdateToolAccessUserWithPassword.run(
+          input.username.trim(),
+          input.passwordHash,
+          input.isActive ? 1 : 0,
+          input.notes.trim(),
+          id
+        );
+      } else {
+        stmtUpdateToolAccessUserWithoutPassword.run(
+          input.username.trim(),
+          input.isActive ? 1 : 0,
+          input.notes.trim(),
+          id
+        );
+      }
+      return this.getToolAccessUserById(id);
+    },
+
+    deleteToolAccessUser(id: number): boolean {
+      const result = stmtDeleteToolAccessUser.run(id);
       return result.changes > 0;
     },
 

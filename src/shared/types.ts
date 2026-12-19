@@ -226,6 +226,20 @@ export interface ToolItem extends ToolInput {
   updatedAt: string;
 }
 
+export interface ToolAccessUser {
+  id: number;
+  username: string;
+  isActive: boolean;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ToolAuthStatus {
+  authenticated: boolean;
+  username: string | null;
+}
+
 export interface AdminAuthStatus {
   mode: 'env_passcode' | 'database_admin' | 'setup_required';
   authenticated: boolean;

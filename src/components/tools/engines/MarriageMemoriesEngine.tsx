@@ -9,7 +9,18 @@ import {
   Printer,
   RotateCcw,
   Trash2,
+  Upload,
+  Wand2,
 } from 'lucide-react';
+import {
+  analyzeUploadedDesign,
+  DEFAULT_UPLOAD_DESIGN,
+  renderUploadedDesign,
+  UPLOAD_LAYOUT_PRESETS,
+  type AnalyzedDesignTheme,
+  type UploadDesignOptions,
+  type UploadScrimMode,
+} from './marriageUploadRenderer.ts';
 import { downloadBlob, imagesToA4PdfBytes } from '../toolHelpers.ts';
 import {
   CUSTOM_CANVAS_SIZES,
@@ -173,9 +184,11 @@ function computeAnniversaryInfo(isoDate: string): { summary: string; nextCountdo
 }
 
 export function MarriageMemoriesEngine() {
-  const [studioMode, setStudioMode] = useState<'preset' | 'custom'>('preset');
+  const [studioMode, setStudioMode] = useState<'preset' | 'custom' | 'upload'>('preset');
   const [selectedFrame, setSelectedFrame] = useState<MarriageFrameId>('butterfly-calendar');
   const [customTab, setCustomTab] = useState<'style' | 'layout' | 'content' | 'photo'>('style');
+  const [uploadOpt, setUploadOpt] = useState<UploadDesignOptions>(DEFAULT_UPLOAD_DESIGN);
+  const [analyzedTheme, setAnalyzedTheme] = useState<AnalyzedDesignTheme | null>(null);
   const [data, setData] = useState<MarriageFrameData>(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -235,7 +248,12 @@ export function MarriageMemoriesEngine() {
     [selectedFrame]
   );
 
-  const activeDate = studioMode === 'custom' ? customOpt.weddingDate : data.weddingDate;
+  const activeDate =
+    studioMode === 'custom'
+      ? customOpt.weddingDate
+      : studioMode === 'upload'
+        ? uploadOpt.weddingDate
+        : data.weddingDate;
   const anniversary = useMemo(() => computeAnniversaryInfo(activeDate), [activeDate]);
 
   function updateField<K extends keyof MarriageFrameData>(key: K, value: MarriageFrameData[K]) {
@@ -244,6 +262,46 @@ export function MarriageMemoriesEngine() {
 
   function updateCustom<K extends keyof CustomDesignOptions>(key: K, value: CustomDesignOptions[K]) {
     setCustomOpt((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function updateUpload<K extends keyof UploadDesignOptions>(key: K, value: UploadDesignOptions[K]) {
+    setUploadOpt((prev) => ({ ...prev, [key]: value }));
+  }
+
+  async function handleDesignImageUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const url = await readFileAsDataUrl(file);
+    const theme = await analyzeUploadedDesign(url);
+    setAnalyzedTheme(theme);
+    setUploadOpt((prev) => ({
+      ...prev,
+      designImage: url,
+      designWidth: theme ? theme.width : prev.designWidth,
+      designHeight: theme ? theme.height : prev.designHeight,
+      titleColor: theme ? theme.recommendedTitleColor : prev.titleColor,
+      nameColor: theme ? theme.recommendedTextColor : prev.nameColor,
+      textColor: theme ? theme.recommendedTextColor : prev.textColor,
+      accentColor: theme ? theme.accentHex : prev.accentColor,
+      scrimColor: theme ? theme.recommendedScrimColor : prev.scrimColor,
+      scrimOpacity: theme ? (theme.isDark ? 0.36 : 0.42) : prev.scrimOpacity,
+      photoBorderColor: theme ? theme.accentHex : prev.photoBorderColor,
+    }));
+    event.target.value = '';
+  }
+
+  function applyAutoThemeColors() {
+    if (!analyzedTheme) return;
+    setUploadOpt((prev) => ({
+      ...prev,
+      titleColor: analyzedTheme.recommendedTitleColor,
+      nameColor: analyzedTheme.recommendedTextColor,
+      textColor: analyzedTheme.recommendedTextColor,
+      accentColor: analyzedTheme.accentHex,
+      scrimColor: analyzedTheme.recommendedScrimColor,
+      scrimOpacity: analyzedTheme.isDark ? 0.36 : 0.42,
+      photoBorderColor: analyzedTheme.accentHex,
+    }));
   }
 
   function handleSelectFrame(nextId: MarriageFrameId) {
@@ -262,6 +320,7 @@ export function MarriageMemoriesEngine() {
     const url = await readFileAsDataUrl(file);
     updateField('couplePhoto', url);
     updateCustom('couplePhoto', url);
+    updateUpload('couplePhoto', url);
     event.target.value = '';
   }
 
@@ -281,16 +340,23 @@ export function MarriageMemoriesEngine() {
     if (!canvasRef.current) return;
     if (studioMode === 'custom') {
       await renderCustomMarriageDesign(canvasRef.current, customOpt);
+    } else if (studioMode === 'upload') {
+      await renderUploadedDesign(canvasRef.current, uploadOpt);
     } else {
       await renderMarriageFrame(canvasRef.current, selectedFrame, data);
     }
-  }, [studioMode, selectedFrame, data, customOpt]);
+  }, [studioMode, selectedFrame, data, customOpt, uploadOpt]);
 
   useEffect(() => {
     void draw();
   }, [draw]);
 
-  const exportBaseName = studioMode === 'custom' ? 'marriage-custom-design' : selectedFrame;
+  const exportBaseName =
+    studioMode === 'custom'
+      ? 'marriage-custom-design'
+      : studioMode === 'upload'
+        ? 'marriage-uploaded-design'
+        : selectedFrame;
 
   async function handleDownload(format: 'png' | 'jpeg') {
     const canvas = canvasRef.current;
@@ -372,6 +438,18 @@ export function MarriageMemoriesEngine() {
             <Palette className="w-4 h-4" />
             কাস্টম ডিজাইন (Custom Design)
           </button>
+          <button
+            type="button"
+            onClick={() => setStudioMode('upload')}
+            className={`inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-xs font-semibold border cursor-pointer ${
+              studioMode === 'upload'
+                ? 'bg-[#0F766E] border-[#0F766E] text-white'
+                : 'bg-white border-[#C5BFB3] text-[#1A1A19] hover:border-[#0F766E]'
+            }`}
+          >
+            <Upload className="w-4 h-4" />
+            আপলোড ডিজাইন (Auto Customize)
+          </button>
         </div>
 
         <button
@@ -379,6 +457,9 @@ export function MarriageMemoriesEngine() {
           onClick={() => {
             if (studioMode === 'custom') {
               setCustomOpt({ ...DEFAULT_CUSTOM_DESIGN, couplePhoto: customOpt.couplePhoto });
+            } else if (studioMode === 'upload') {
+              setUploadOpt({ ...DEFAULT_UPLOAD_DESIGN });
+              setAnalyzedTheme(null);
             } else {
               setData({
                 ...INITIAL_DATA,
@@ -406,7 +487,222 @@ export function MarriageMemoriesEngine() {
         </div>
       )}
 
-      {studioMode === 'preset' ? (
+      {studioMode === 'upload' ? (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          {/* Upload Design Auto-Customizer Controls */}
+          <div className="xl:col-span-5 space-y-4">
+            {/* Step 1: Upload Design Image */}
+            <div className="border border-[#0F766E]/40 bg-[#F0FDFA] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-[#0F766E]">১. ডিজাইন ইমেজ আপলোড করুন</p>
+                  <p className="text-[11px] text-[#475569]">আপলোড করলেই রঙ, কনট্রাস্ট ও সাইজ অটো সেট হবে।</p>
+                </div>
+                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-[#0F766E] text-white hover:bg-[#115E59] cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  {uploadOpt.designImage ? 'অন্য ডিজাইন' : 'ডিজাইন আপলোড'}
+                  <input type="file" accept="image/*" onChange={handleDesignImageUpload} className="sr-only" />
+                </label>
+              </div>
+
+              {analyzedTheme && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#0F766E]/20 text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 text-[#115E59]">
+                    <span className="w-3.5 h-3.5 rounded-full border border-black/15" style={{ backgroundColor: analyzedTheme.dominantHex }} />
+                    <span className="w-3.5 h-3.5 rounded-full border border-black/15" style={{ backgroundColor: analyzedTheme.accentHex }} />
+                    অটো থিম: {analyzedTheme.isDark ? 'Dark' : 'Light'} ({analyzedTheme.width}×{analyzedTheme.height}px)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={applyAutoThemeColors}
+                    className="inline-flex items-center gap-1 px-2 py-1 border border-[#0F766E]/40 bg-white text-[#0F766E] cursor-pointer hover:bg-[#CCFBF1]"
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    অটো কালার রি-সেট
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Smart Layout Presets */}
+            <div className="border border-[#DDD9D0] bg-white p-3.5 space-y-2">
+              <p className="text-xs font-semibold text-[#1A1A19]">স্মার্ট অটো লেআউট</p>
+              <div className="grid grid-cols-2 gap-2">
+                {UPLOAD_LAYOUT_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setUploadOpt((prev) => ({ ...prev, ...preset.patch }))}
+                    className="px-2.5 py-2 text-[11px] font-medium border border-[#C5BFB3] bg-[#FAF9F7] hover:border-[#0F766E] cursor-pointer text-left"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Dynamic Content & Visibility */}
+            <div className="border border-[#DDD9D0] bg-white p-4 space-y-3">
+              <div className="flex flex-wrap gap-x-3.5 gap-y-2 pb-2.5 border-b border-[#EBE7DF] text-[11px]">
+                {([
+                  ['showPhoto', 'কাপল ছবি'],
+                  ['showHeadline', 'শিরোনাম'],
+                  ['showNames', 'নাম'],
+                  ['showSubtitle', 'উপ-শিরোনাম'],
+                  ['showCalendar', 'ক্যালেন্ডার'],
+                  ['showMessage', 'বার্তা'],
+                  ['showVenue', 'স্থান'],
+                ] as const).map(([key, label]) => (
+                  <label key={key} className="inline-flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={uploadOpt[key]}
+                      onChange={(e) => updateUpload(key, e.target.checked)}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input value={uploadOpt.name1} onChange={(e) => updateUpload('name1', e.target.value)} placeholder="প্রথম নাম" className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                <input value={uploadOpt.name2} onChange={(e) => updateUpload('name2', e.target.value)} placeholder="দ্বিতীয় নাম" className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                <input value={uploadOpt.headline} onChange={(e) => updateUpload('headline', e.target.value)} placeholder="শিরোনাম" className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                <input value={uploadOpt.subtitle} onChange={(e) => updateUpload('subtitle', e.target.value)} placeholder="উপ-শিরোনাম" className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                <input type="date" value={uploadOpt.weddingDate} onChange={(e) => updateUpload('weddingDate', e.target.value)} className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                <select value={uploadOpt.fontStyle} onChange={(e) => updateUpload('fontStyle', e.target.value as CustomFontStyle)} className="px-2.5 py-2 border border-[#C5BFB3] bg-white text-xs">
+                  <option value="romantic">Romantic Script</option>
+                  <option value="serif">Classic Serif</option>
+                  <option value="modern">Modern Clean</option>
+                  <option value="bangla">Bangla Elegant</option>
+                </select>
+                {uploadOpt.showMessage && (
+                  <input value={uploadOpt.message} onChange={(e) => updateUpload('message', e.target.value)} placeholder="শুভেচ্ছা বার্তা" className="sm:col-span-2 px-3 py-2 border border-[#C5BFB3] text-xs" />
+                )}
+                {uploadOpt.showVenue && (
+                  <>
+                    <input value={uploadOpt.venue} onChange={(e) => updateUpload('venue', e.target.value)} placeholder="স্থান / ভেন্যু" className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                    <input value={uploadOpt.eventTime} onChange={(e) => updateUpload('eventTime', e.target.value)} placeholder="সময় (7:30 PM)" className="px-3 py-2 border border-[#C5BFB3] text-xs" />
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Optional Couple Photo Controls */}
+            {uploadOpt.showPhoto && (
+              <div className="border border-[#DDD9D0] bg-white p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-[#1A1A19]">কাপল ছবি (ওভারলে)</p>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#1B365D] text-white cursor-pointer">
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    ছবি আপলোড
+                    <input type="file" accept="image/*" onChange={handleCouplePhoto} className="sr-only" />
+                  </label>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                  <label>আকার
+                    <select value={uploadOpt.photoShape} onChange={(e) => updateUpload('photoShape', e.target.value as CustomPhotoShape)} className="mt-1 block w-full px-1.5 py-1 border border-[#C5BFB3] bg-white">
+                      <option value="circle">Circle</option>
+                      <option value="arch">Arch</option>
+                      <option value="heart">Heart</option>
+                      <option value="rounded">Rounded</option>
+                      <option value="oval">Oval</option>
+                      <option value="square">Square</option>
+                    </select>
+                  </label>
+                  <label>সাইজ ({uploadOpt.photoSize}%)
+                    <input type="range" min={18} max={62} value={uploadOpt.photoSize} onChange={(e) => updateUpload('photoSize', Number(e.target.value))} className="mt-2 block w-full" />
+                  </label>
+                  <label>X ({uploadOpt.photoX}%)
+                    <input type="range" min={15} max={85} value={uploadOpt.photoX} onChange={(e) => updateUpload('photoX', Number(e.target.value))} className="mt-2 block w-full" />
+                  </label>
+                  <label>Y ({uploadOpt.photoY}%)
+                    <input type="range" min={15} max={85} value={uploadOpt.photoY} onChange={(e) => updateUpload('photoY', Number(e.target.value))} className="mt-2 block w-full" />
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {/* Readability, Overlay & Fine Position Controls */}
+            <div className="border border-[#DDD9D0] bg-white p-4 space-y-3">
+              <p className="text-xs font-semibold text-[#1A1A19]">পজিশন, কালার ও রিডেবিলিটি</p>
+              <div className="grid grid-cols-2 gap-2.5 text-[11px]">
+                <label>ওভারলে স্টাইল (Scrim)
+                  <select value={uploadOpt.scrimMode} onChange={(e) => updateUpload('scrimMode', e.target.value as UploadScrimMode)} className="mt-1 block w-full px-2 py-1.5 border border-[#C5BFB3] bg-white">
+                    <option value="none">None</option>
+                    <option value="bottom">Bottom Fade</option>
+                    <option value="center">Center Soft Box</option>
+                    <option value="full">Full Tint</option>
+                  </select>
+                </label>
+                <label>ওভারলে গাঢ়ত্ব ({Math.round(uploadOpt.scrimOpacity * 100)}%)
+                  <input type="range" min={0} max={85} value={Math.round(uploadOpt.scrimOpacity * 100)} onChange={(e) => updateUpload('scrimOpacity', Number(e.target.value) / 100)} className="mt-2.5 block w-full" />
+                </label>
+                <label>শিরোনাম Y ({uploadOpt.headlineY}%)
+                  <input type="range" min={8} max={90} value={uploadOpt.headlineY} onChange={(e) => updateUpload('headlineY', Number(e.target.value))} className="mt-2 block w-full" />
+                </label>
+                <label>নাম Y ({uploadOpt.namesY}%)
+                  <input type="range" min={10} max={92} value={uploadOpt.namesY} onChange={(e) => updateUpload('namesY', Number(e.target.value))} className="mt-2 block w-full" />
+                </label>
+                {uploadOpt.showCalendar && (
+                  <>
+                    <label>ক্যালেন্ডার X ({uploadOpt.calendarX}%)
+                      <input type="range" min={18} max={82} value={uploadOpt.calendarX} onChange={(e) => updateUpload('calendarX', Number(e.target.value))} className="mt-2 block w-full" />
+                    </label>
+                    <label>ক্যালেন্ডার Y ({uploadOpt.calendarY}%)
+                      <input type="range" min={15} max={92} value={uploadOpt.calendarY} onChange={(e) => updateUpload('calendarY', Number(e.target.value))} className="mt-2 block w-full" />
+                    </label>
+                  </>
+                )}
+              </div>
+
+              <div className="grid grid-cols-4 gap-2 text-[10px]">
+                <label>শিরোনাম
+                  <input type="color" value={uploadOpt.titleColor} onChange={(e) => updateUpload('titleColor', e.target.value)} className="mt-1 block h-7 w-full border border-[#C5BFB3] p-0.5 cursor-pointer" />
+                </label>
+                <label>নাম
+                  <input type="color" value={uploadOpt.nameColor} onChange={(e) => updateUpload('nameColor', e.target.value)} className="mt-1 block h-7 w-full border border-[#C5BFB3] p-0.5 cursor-pointer" />
+                </label>
+                <label>অ্যাকসেন্ট
+                  <input type="color" value={uploadOpt.accentColor} onChange={(e) => updateUpload('accentColor', e.target.value)} className="mt-1 block h-7 w-full border border-[#C5BFB3] p-0.5 cursor-pointer" />
+                </label>
+                <label>লেখা
+                  <input type="color" value={uploadOpt.textColor} onChange={(e) => updateUpload('textColor', e.target.value)} className="mt-1 block h-7 w-full border border-[#C5BFB3] p-0.5 cursor-pointer" />
+                </label>
+              </div>
+            </div>
+
+            {/* Export Buttons */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button type="button" disabled={exporting} onClick={() => void handleDownload('png')} className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 text-xs font-medium bg-[#881337] text-white hover:bg-[#6E0F2C] cursor-pointer disabled:opacity-50">
+                <Download className="w-3.5 h-3.5" /> PNG
+              </button>
+              <button type="button" disabled={exporting} onClick={() => void handleDownload('jpeg')} className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 text-xs font-medium bg-[#1B365D] text-white hover:bg-[#132744] cursor-pointer disabled:opacity-50">
+                <Download className="w-3.5 h-3.5" /> JPG
+              </button>
+              <button type="button" disabled={exporting} onClick={() => void handleDownloadPdf()} className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 text-xs font-medium border border-[#1B365D] text-[#1B365D] bg-white hover:bg-[#F8F7F4] cursor-pointer disabled:opacity-50">
+                <FileDown className="w-3.5 h-3.5" /> A4 PDF
+              </button>
+              <button type="button" onClick={handlePrint} className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 text-xs font-medium border border-[#C5BFB3] text-[#1A1A19] bg-white hover:border-[#1A1A19] cursor-pointer">
+                <Printer className="w-3.5 h-3.5" /> প্রিন্ট
+              </button>
+            </div>
+          </div>
+
+          {/* Live Preview */}
+          <div className="xl:col-span-7">
+            <div className="border border-[#DDD9D0] bg-[#EFECE6] p-4 flex flex-col items-center">
+              <p className="mb-3 text-xs font-medium text-[#57534E]">
+                Upload Design Auto-Customizer ({uploadOpt.designWidth}×{uploadOpt.designHeight}px)
+              </p>
+              <canvas
+                ref={canvasRef}
+                className="w-full max-w-[520px] h-auto shadow-lg border border-[#C5BFB3] bg-white"
+              />
+            </div>
+          </div>
+        </div>
+      ) : studioMode === 'preset' ? (
         <>
           {/* 9-Frame Locked Design Gallery Selector */}
           <div className="space-y-2.5">

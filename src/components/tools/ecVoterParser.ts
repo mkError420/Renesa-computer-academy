@@ -114,7 +114,6 @@ function normalizeEcText(raw: string): string {
     [/ē/g, 'ত্ত'],
     [/Ō/g, 'ল্ল'],
     [/Ň/g, 'ম্ম'],
-    [/ļ/g, 'ব্ব'],
     [/ý/g, 'ঞ্জ'],
     [/×/g, 'ক্ত'],
     [/Ù/g, 'ক্ষ'],
@@ -122,24 +121,34 @@ function normalizeEcText(raw: string): string {
     [/Ĵ/g, 'প্র'],
     [/Ř/g, 'শ্রী'],
     [/Ů/g, 'স্ব'],
+    [/Ű/g, 'স্র'],
+    [/ű/g, 'স্ত্র'],
+    [/å/g, 'গ্র'],
+    [/ı/g, 'প্ল'],
+    [/ą/g, 'ন্ট'],
+    [/ŋ/g, 'ন্ট'],
+    [/ś/g, 'শ্ব'],
     [/Ë/g, '্য'],
     [/Ï/g, 'ে'],
   ];
 
-  // Always apply legacy glyph cleanup if any legacy markers are present
-  if (/[ÏĥėĺƁƣŘħŒûŞşĔēŌŇ×ÙĽĴŮË]/.test(text)) {
+  // Apply legacy glyph cleanup only when legacy markers are present
+  if (/[ÏĥėĺƀƃƁƣſŘħŒûšŞşĔČēŌŇý×ÙĽĴŮŰűåıąŋśË]/.test(text)) {
     for (const [pattern, replacement] of directReplacements) {
       text = text.replace(pattern, replacement);
     }
   }
 
-  // Always fix pre-base Bengali vowel signs (ি, ে, ৈ) that appear before a consonant/conjunct
-  text = text.replace(
-    /([\u09BF\u09C7\u09C8])\s*([\u0995-\u09B9\u09DC-\u09DF](?:\u09CD[\u0995-\u09B9\u09DC-\u09DF])*)/g,
-    '$2$1'
-  );
+  // Only reorder pre-base Bengali vowel signs (ি, ে, ৈ) when they appear at the START of a word
+  // (never inside an already-valid Unicode word like পিতা, ঠিকানা, ফিরোজ, বেগম).
+  text = text
+    .replace(
+      /(^|[\s:：.,(])([\u09BF\u09C7\u09C8])\s*([\u0995-\u09B9\u09DC-\u09DF](?:\u09CD[\u0995-\u09B9\u09DC-\u09DF])*)/g,
+      '$1$3$2'
+    )
+    .replace(/\u09C7\u09BE/g, '\u09CB');
 
-  // Normalize common label variants after reordering
+  // Normalize common label variants
   text = text
     .replace(/িপতা\s*[:：]/g, 'পিতা:')
     .replace(/িঠকানা\s*[:：]/g, 'ঠিকানা:')

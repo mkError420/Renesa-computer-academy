@@ -6,12 +6,77 @@ import {
   loadImageFromFile,
   printHtmlContent,
 } from '../toolHelpers.ts';
+import { CropRect, ManualCropModal } from '../ManualCropModal.tsx';
 
 interface IdAndDocScannerEngineProps {
   slug: string;
 }
 
 type FilterMode = 'original' | 'magic' | 'bw' | 'contrast';
+
+const FULL_CROP: CropRect = { x: 0, y: 0, w: 1, h: 1 };
+
+function isCropped(crop: CropRect): boolean {
+  return crop.x > 0.001 || crop.y > 0.001 || crop.w < 0.999 || crop.h < 0.999;
+}
+
+function rotateCrop90(c: CropRect): CropRect {
+  return {
+    x: Math.max(0, Math.min(1, 1 - c.y - c.h)),
+    y: c.x,
+    w: c.h,
+    h: c.w,
+  };
+}
+
+function applyPixelFilters(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  brightness: number,
+  contrast: number,
+  filterMode: FilterMode
+) {
+  const bBoost = filterMode === 'bw' ? 8 : filterMode === 'magic' ? 10 : 0;
+  const cBoost =
+    filterMode === 'bw' ? 35 : filterMode === 'magic' ? 20 : filterMode === 'contrast' ? 25 : 0;
+
+  const bMul = Math.max(0, (brightness + bBoost) / 100);
+  const cMul = Math.max(0, (contrast + cBoost) / 100);
+  const sMul = filterMode === 'bw' ? 0 : filterMode === 'magic' ? 1.18 : 1;
+
+  if (bMul === 1 && cMul === 1 && sMul === 1) return;
+
+  const imgData = ctx.getImageData(0, 0, width, height);
+  const d = imgData.data;
+
+  for (let i = 0; i < d.length; i += 4) {
+    let r = d[i];
+    let g = d[i + 1];
+    let b = d[i + 2];
+
+    if (sMul !== 1) {
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      r = lum + (r - lum) * sMul;
+      g = lum + (g - lum) * sMul;
+      b = lum + (b - lum) * sMul;
+    }
+
+    r *= bMul;
+    g *= bMul;
+    b *= bMul;
+
+    r = (r - 128) * cMul + 128;
+    g = (g - 128) * cMul + 128;
+    b = (b - 128) * cMul + 128;
+
+    d[i] = r < 0 ? 0 : r > 255 ? 255 : r;
+    d[i + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+    d[i + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+}
 
 export function IdAndDocScannerEngine({ slug }: IdAndDocScannerEngineProps) {
   const isSingleSide = slug === 'passport-pdf' || slug === 'a4-doc-scan';
@@ -21,8 +86,11 @@ export function IdAndDocScannerEngine({ slug }: IdAndDocScannerEngineProps) {
   const [backImg, setBackImg] = useState<HTMLImageElement | null>(null);
   const [frontRotate, setFrontRotate] = useState(0);
   const [backRotate, setBackRotate] = useState(0);
-  const [brightness, setBrightness] = useState(105);
-  const [contrast, setContrast] = useState(112);
+  const [frontCrop, setFrontCrop] = useState<CropRect>(FULL_CROP);
+  const [backCrop, setBackCrop] = useState<CropRect>(FULL_CROP);
+  const [cropTarget, setCropTarget] = useState<'front' | 'back' | null>(null);
+  const [brightness, setBrightness] = useState(100);
+  const [contrast, setContrast] = useState(100);
   const [filterMode, setFilterMode] = useState<FilterMode>(slug === 'a4-doc-scan' ? 'magic' : 'original');
   const [layout, setLayout] = useState<'vertical' | 'horizontal'>('vertical');
   const [exporting, setExporting] = useState(false);
@@ -32,8 +100,15 @@ export function IdAndDocScannerEngine({ slug }: IdAndDocScannerEngineProps) {
   async function handleFile(side: 'front' | 'back', file: File | undefined) {
     if (!file) return;
     const img = await loadImageFromFile(file);
-    if (side === 'front') setFrontImg(img);
-    else setBackImg(img);
+    if (side === 'front') {
+      setFrontImg(img);
+      setFrontRotate(0);
+      setFrontCrop(FULL_CROP);
+    } else {
+      setBackImg(img);
+      setBackRotate(0);
+      setBackCrop(FULL_CROP);
+    }
   }
 
   useEffect(() => {
@@ -54,34 +129,52 @@ export function IdAndDocScannerEngine({ slug }: IdAndDocScannerEngineProps) {
     const drawCard = (
       img: HTMLImageElement,
       rotDeg: number,
+      crop: CropRect,
       boxX: number,
       boxY: number,
       boxW: number,
       boxH: number
     ) => {
-      ctx.save();
-      const filterStr =
-        filterMode === 'bw'
-          ? `grayscale(100%) contrast(${contrast + 35}%) brightness(${brightness + 8}%)`
-          : filterMode === 'magic'
-          ? `contrast(${contrast + 20}%) brightness(${brightness + 10}%) saturate(118%)`
-          : filterMode === 'contrast'
-          ? `contrast(${contrast + 25}%) brightness(${brightness}%)`
-          : `contrast(${contrast}%) brightness(${brightness}%)`;
-      ctx.filter = filterStr;
-
-      const rad = (rotDeg * Math.PI) / 180;
       const rotated = rotDeg % 180 !== 0;
-      const srcW = rotated ? img.height : img.width;
-      const srcH = rotated ? img.width : img.height;
-      const scale = Math.min(boxW / srcW, boxH / srcH);
-      const drawW = img.width * scale;
-      const drawH = img.height * scale;
+      const rotW = rotated ? img.height : img.width;
+      const rotH = rotated ? img.width : img.height;
 
-      ctx.translate(boxX + boxW / 2, boxY + boxH / 2);
-      ctx.rotate(rad);
-      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
-      ctx.restore();
+      // 1. Render rotated full image to offscreen canvas so crop coordinates align with display
+      const rotCanvas = document.createElement('canvas');
+      rotCanvas.width = rotW;
+      rotCanvas.height = rotH;
+      const rotCtx = rotCanvas.getContext('2d');
+      if (!rotCtx) return;
+
+      rotCtx.save();
+      rotCtx.translate(rotW / 2, rotH / 2);
+      rotCtx.rotate((rotDeg * Math.PI) / 180);
+      rotCtx.drawImage(img, -img.width / 2, -img.height / 2);
+      rotCtx.restore();
+
+      // 2. Compute cropped source rectangle
+      const sx = Math.max(0, Math.round(crop.x * rotW));
+      const sy = Math.max(0, Math.round(crop.y * rotH));
+      const sw = Math.max(1, Math.min(rotW - sx, Math.round(crop.w * rotW)));
+      const sh = Math.max(1, Math.min(rotH - sy, Math.round(crop.h * rotH)));
+
+      // 3. Scale cropped region to target box and apply pixel-level brightness/contrast/filter
+      const scale = Math.min(boxW / sw, boxH / sh);
+      const drawW = Math.max(1, Math.round(sw * scale));
+      const drawH = Math.max(1, Math.round(sh * scale));
+
+      const cardCanvas = document.createElement('canvas');
+      cardCanvas.width = drawW;
+      cardCanvas.height = drawH;
+      const cardCtx = cardCanvas.getContext('2d');
+      if (!cardCtx) return;
+
+      cardCtx.drawImage(rotCanvas, sx, sy, sw, sh, 0, 0, drawW, drawH);
+      applyPixelFilters(cardCtx, drawW, drawH, brightness, contrast, filterMode);
+
+      const destX = Math.round(boxX + (boxW - drawW) / 2);
+      const destY = Math.round(boxY + (boxH - drawH) / 2);
+      ctx.drawImage(cardCanvas, destX, destY);
 
       if (slug === 'id-card-pdf' || isJoiner) {
         ctx.save();
@@ -95,22 +188,36 @@ export function IdAndDocScannerEngine({ slug }: IdAndDocScannerEngineProps) {
     const pad = 70;
     if (isSingleSide) {
       if (frontImg) {
-        drawCard(frontImg, frontRotate, pad, pad, W - pad * 2, H - pad * 2);
+        drawCard(frontImg, frontRotate, frontCrop, pad, pad, W - pad * 2, H - pad * 2);
       }
     } else if (layout === 'vertical') {
       const cardW = isJoiner ? 760 : 680;
       const cardH = isJoiner ? 480 : 440;
       const x = (W - cardW) / 2;
-      if (frontImg) drawCard(frontImg, frontRotate, x, 140, cardW, cardH);
-      if (backImg) drawCard(backImg, backRotate, x, 720, cardW, cardH);
+      if (frontImg) drawCard(frontImg, frontRotate, frontCrop, x, 140, cardW, cardH);
+      if (backImg) drawCard(backImg, backRotate, backCrop, x, 720, cardW, cardH);
     } else {
       const cardW = 740;
       const cardH = 470;
       const y = (H - cardH) / 2;
-      if (frontImg) drawCard(frontImg, frontRotate, 90, y, cardW, cardH);
-      if (backImg) drawCard(backImg, backRotate, W - cardW - 90, y, cardW, cardH);
+      if (frontImg) drawCard(frontImg, frontRotate, frontCrop, 90, y, cardW, cardH);
+      if (backImg) drawCard(backImg, backRotate, backCrop, W - cardW - 90, y, cardW, cardH);
     }
-  }, [frontImg, backImg, frontRotate, backRotate, brightness, contrast, filterMode, layout, isSingleSide, isJoiner, slug]);
+  }, [
+    frontImg,
+    backImg,
+    frontRotate,
+    backRotate,
+    frontCrop,
+    backCrop,
+    brightness,
+    contrast,
+    filterMode,
+    layout,
+    isSingleSide,
+    isJoiner,
+    slug,
+  ]);
 
   async function handleExportPdf() {
     const canvas = canvasRef.current;
@@ -164,13 +271,38 @@ export function IdAndDocScannerEngine({ slug }: IdAndDocScannerEngineProps) {
               className="block w-full text-xs file:mr-3 file:py-2 file:px-3 file:border file:border-[#C5BFB3] file:bg-white file:text-xs file:font-medium hover:file:bg-[#F1EFEA]"
             />
             {frontImg && (
-              <button
-                type="button"
-                onClick={() => setFrontRotate((r) => (r + 90) % 360)}
-                className="mt-1.5 text-xs px-2.5 py-1 border border-[#C5BFB3] bg-white hover:bg-[#F1EFEA] cursor-pointer"
-              >
-                Rotate Front 90° ({frontRotate}°)
-              </button>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFrontRotate((r) => (r + 90) % 360);
+                    setFrontCrop((c) => rotateCrop90(c));
+                  }}
+                  className="text-xs px-2.5 py-1 border border-[#C5BFB3] bg-white hover:bg-[#F1EFEA] cursor-pointer"
+                >
+                  Rotate 90° ({frontRotate}°)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCropTarget('front')}
+                  className={`text-xs px-2.5 py-1 border cursor-pointer ${
+                    isCropped(frontCrop)
+                      ? 'border-[#1B365D] bg-[#1B365D] text-white'
+                      : 'border-[#C5BFB3] bg-white hover:bg-[#F1EFEA] text-[#1A1A19]'
+                  }`}
+                >
+                  {isCropped(frontCrop) ? 'Edit Crop' : 'Manual Crop'}
+                </button>
+                {isCropped(frontCrop) && (
+                  <button
+                    type="button"
+                    onClick={() => setFrontCrop(FULL_CROP)}
+                    className="text-xs px-2.5 py-1 border border-[#C5BFB3] bg-white hover:bg-[#F1EFEA] text-[#57534E] cursor-pointer"
+                  >
+                    Reset Crop
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
@@ -186,13 +318,38 @@ export function IdAndDocScannerEngine({ slug }: IdAndDocScannerEngineProps) {
                 className="block w-full text-xs file:mr-3 file:py-2 file:px-3 file:border file:border-[#C5BFB3] file:bg-white file:text-xs file:font-medium hover:file:bg-[#F1EFEA]"
               />
               {backImg && (
-                <button
-                  type="button"
-                  onClick={() => setBackRotate((r) => (r + 90) % 360)}
-                  className="mt-1.5 text-xs px-2.5 py-1 border border-[#C5BFB3] bg-white hover:bg-[#F1EFEA] cursor-pointer"
-                >
-                  Rotate Back 90° ({backRotate}°)
-                </button>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBackRotate((r) => (r + 90) % 360);
+                      setBackCrop((c) => rotateCrop90(c));
+                    }}
+                    className="text-xs px-2.5 py-1 border border-[#C5BFB3] bg-white hover:bg-[#F1EFEA] cursor-pointer"
+                  >
+                    Rotate 90° ({backRotate}°)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCropTarget('back')}
+                    className={`text-xs px-2.5 py-1 border cursor-pointer ${
+                      isCropped(backCrop)
+                        ? 'border-[#1B365D] bg-[#1B365D] text-white'
+                        : 'border-[#C5BFB3] bg-white hover:bg-[#F1EFEA] text-[#1A1A19]'
+                    }`}
+                  >
+                    {isCropped(backCrop) ? 'Edit Crop' : 'Manual Crop'}
+                  </button>
+                  {isCropped(backCrop) && (
+                    <button
+                      type="button"
+                      onClick={() => setBackCrop(FULL_CROP)}
+                      className="text-xs px-2.5 py-1 border border-[#C5BFB3] bg-white hover:bg-[#F1EFEA] text-[#57534E] cursor-pointer"
+                    >
+                      Reset Crop
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -255,14 +412,28 @@ export function IdAndDocScannerEngine({ slug }: IdAndDocScannerEngineProps) {
           )}
 
           <div>
-            <label className="flex justify-between text-xs text-[#57534E]">
+            <div className="flex items-center justify-between text-xs text-[#57534E] mb-1">
               <span>Brightness</span>
-              <span>{brightness}%</span>
-            </label>
+              <div className="flex items-center gap-2">
+                <span>{brightness}%</span>
+                {(brightness !== 100 || contrast !== 100) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBrightness(100);
+                      setContrast(100);
+                    }}
+                    className="text-[11px] underline text-[#1B365D] cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
             <input
               type="range"
-              min={60}
-              max={160}
+              min={20}
+              max={200}
               value={brightness}
               onChange={(e) => setBrightness(Number(e.target.value))}
               className="w-full"
@@ -276,8 +447,8 @@ export function IdAndDocScannerEngine({ slug }: IdAndDocScannerEngineProps) {
             </label>
             <input
               type="range"
-              min={60}
-              max={180}
+              min={20}
+              max={200}
               value={contrast}
               onChange={(e) => setContrast(Number(e.target.value))}
               className="w-full"
@@ -325,6 +496,34 @@ export function IdAndDocScannerEngine({ slug }: IdAndDocScannerEngineProps) {
           />
         )}
       </div>
+
+      {cropTarget === 'front' && frontImg && (
+        <ManualCropModal
+          img={frontImg}
+          rotation={frontRotate}
+          initialCrop={frontCrop}
+          title={isSingleSide ? 'Manual Crop Document' : 'Manual Crop — Front Side'}
+          onApply={(next) => {
+            setFrontCrop(next);
+            setCropTarget(null);
+          }}
+          onCancel={() => setCropTarget(null)}
+        />
+      )}
+
+      {cropTarget === 'back' && backImg && (
+        <ManualCropModal
+          img={backImg}
+          rotation={backRotate}
+          initialCrop={backCrop}
+          title="Manual Crop — Back Side"
+          onApply={(next) => {
+            setBackCrop(next);
+            setCropTarget(null);
+          }}
+          onCancel={() => setCropTarget(null)}
+        />
+      )}
     </div>
   );
 }

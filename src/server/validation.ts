@@ -266,6 +266,46 @@ export const adminUpdateSchema = z.object({
     .optional(),
 });
 
+const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,59}$/;
+
+export const toolInputSchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .refine((v) => SLUG_PATTERN.test(v), {
+      message: 'Slug must be 2–60 lowercase letters, numbers, or hyphens',
+    }),
+  title: z.string().trim().min(2, 'Title must be at least 2 characters').max(140),
+  category: z.string().trim().min(2, 'Category is required').max(80),
+  sectionName: z.string().trim().max(80).optional().default('All Tools'),
+  description: z.string().trim().max(500).optional().default(''),
+  icon: z.string().trim().min(1).max(40).optional().default('wrench'),
+  accentColor: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Accent color must be a valid 6-digit hex color')
+    .optional()
+    .default('#4f46e5'),
+  badge: z.string().trim().max(30).optional().default(''),
+  toolType: z.enum(['builtin', 'external']).default('builtin'),
+  externalUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .default('')
+    .refine((v) => v === '' || isSafeImageUrl(v), {
+      message: 'External URL must be a valid http(s) or relative path URL',
+    }),
+  sortOrder: z.number().int().min(0).max(9999).default(0),
+  isFeatured: z.boolean().default(false),
+  isPublished: z.boolean().default(true),
+}).refine((tool) => tool.toolType !== 'external' || tool.externalUrl.trim() !== '', {
+  message: 'External tools require a URL',
+  path: ['externalUrl'],
+});
+
 export type ServiceInput = z.infer<typeof serviceInputSchema>;
 export type TopicInput = z.infer<typeof topicInputSchema>;
 export type CertificateInput = z.infer<typeof certificateInputSchema>;
@@ -273,5 +313,6 @@ export type SettingsInput = z.infer<typeof settingsInputSchema>;
 export type AboutPageInput = z.infer<typeof aboutPageInputSchema>;
 export type AboutTeamMemberInput = z.infer<typeof aboutTeamMemberSchema>;
 export type JobCircularInput = z.infer<typeof jobCircularSchema>;
+export type ToolInput = z.infer<typeof toolInputSchema>;
 export type AdminCreateInput = z.infer<typeof adminCreateSchema>;
 export type AdminUpdateInput = z.infer<typeof adminUpdateSchema>;

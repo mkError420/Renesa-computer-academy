@@ -100,6 +100,23 @@ describe('HTTP API Integration Tests', () => {
     assert.ok(Array.isArray(securityTopics.body) && securityTopics.body.length >= 1);
   });
 
+  it('serves the complete published tools catalog with category and text filters', async () => {
+    const tools = await apiRequest('/api/tools');
+    assert.equal(tools.status, 200);
+    assert.ok(Array.isArray(tools.body) && tools.body.length >= 95);
+
+    const imageTools = await apiRequest(`/api/tools?category=${encodeURIComponent('Image & BG Tools')}`);
+    assert.equal(imageTools.status, 200);
+    assert.ok(Array.isArray(imageTools.body) && imageTools.body.length > 0);
+    assert.ok((imageTools.body as Array<{ category: string }>).every((tool) => tool.category === 'Image & BG Tools'));
+
+    const searched = await apiRequest('/api/tools?q=passport');
+    assert.equal(searched.status, 200);
+    assert.ok((searched.body as Array<{ title: string; description: string; slug: string }>).every((tool) =>
+      `${tool.title} ${tool.description} ${tool.slug}`.toLowerCase().includes('passport')
+    ));
+  });
+
   it('verifies valid, expired, revoked, missing, and malformed certificates without leaking PII', async () => {
     const valid = await apiRequest('/api/certificates/verify/CERT-2026-001');
     assert.equal(valid.status, 200);
@@ -163,6 +180,72 @@ describe('HTTP API Integration Tests', () => {
     assert.equal(loginRes.status, 200);
     const token = (loginRes.body as { token: string }).token;
     assert.ok(token.length > 20);
+    const unauthTools = await apiRequest('/api/admin/tools');
+    assert.equal(unauthTools.status, 401);
+
+    const addedTool = await apiRequest('/api/admin/tools', {
+      method: 'POST',
+      token,
+      body: {
+        slug: 'integration-tool',
+        title: 'Integration Tool',
+        category: 'Testing',
+        sectionName: 'Tests',
+        description: 'Tool added by API integration test.',
+        icon: 'wrench',
+        accentColor: '#4f46e5',
+        badge: '',
+        toolType: 'builtin',
+        externalUrl: '',
+        sortOrder: 999,
+        isFeatured: false,
+        isPublished: true,
+      },
+    });
+    assert.equal(addedTool.status, 201);
+    const addedToolId = (addedTool.body as { id: number }).id;
+    const visibleTool = await apiRequest('/api/tools?category=Testing');
+    assert.equal(visibleTool.status, 200);
+    assert.equal((visibleTool.body as Array<{ id: number }>)[0]?.id, addedToolId);
+
+    const invalidExternal = await apiRequest('/api/admin/tools', {
+      method: 'POST',
+      token,
+      body: {
+        slug: 'missing-external-url',
+        title: 'Missing URL',
+        category: 'Testing',
+        toolType: 'external',
+      },
+    });
+    assert.equal(invalidExternal.status, 400);
+
+    const unpublishedTool = await apiRequest(`/api/admin/tools/${addedToolId}`, {
+      method: 'PUT',
+      token,
+      body: {
+        slug: 'integration-tool',
+        title: 'Integration Tool',
+        category: 'Testing',
+        sectionName: 'Tests',
+        description: 'Tool added by API integration test.',
+        icon: 'wrench',
+        accentColor: '#4f46e5',
+        badge: '',
+        toolType: 'builtin',
+        externalUrl: '',
+        sortOrder: 999,
+        isFeatured: false,
+        isPublished: false,
+      },
+    });
+    assert.equal(unpublishedTool.status, 200);
+    assert.equal((unpublishedTool.body as { isPublished: boolean }).isPublished, false);
+    const hiddenTools = await apiRequest('/api/tools?category=Testing');
+    assert.deepEqual(hiddenTools.body, []);
+
+    const removedTool = await apiRequest(`/api/admin/tools/${addedToolId}`, { method: 'DELETE', token });
+    assert.equal(removedTool.status, 200);
 
     const maxSizeImage = Buffer.alloc(8 * 1024 * 1024);
     maxSizeImage.set([0xff, 0xd8, 0xff]);

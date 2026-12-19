@@ -152,6 +152,12 @@ try {
         jsonResponse($repo->listJobCirculars(false, $category));
     }
 
+    if ($method === 'GET' && $path === '/api/tools') {
+        $category = isset($_GET['category']) && is_string($_GET['category']) ? trim($_GET['category']) : null;
+        $query = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : null;
+        jsonResponse($repo->listTools(false, $category, $query));
+    }
+
     if ($method === 'GET' && $path === '/api/topics') {
         $topics = $repo->listTopics(false);
         $category = isset($_GET['category']) && is_string($_GET['category']) ? trim($_GET['category']) : '';
@@ -318,6 +324,62 @@ try {
         $id = Validator::parsePositiveIntId($matches[1]);
         if ($id === null) {
             jsonResponse(['error' => 'Invalid service ID.'], 400);
+        }
+
+        // Admin Tools CRUD
+        if ($method === 'GET' && $path === '/api/admin/tools') {
+            $requireAdmin();
+            jsonResponse($repo->listTools(true));
+        }
+
+        if ($method === 'POST' && $path === '/api/admin/tools') {
+            $requireAdmin();
+            $validated = Validator::validateToolInput(readJsonBody());
+            if (!$validated['ok']) {
+                jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
+            }
+            try {
+                jsonResponse($repo->createTool($validated['data']), 201);
+            } catch (PDOException $e) {
+                if (isDuplicateKeyException($e)) {
+                    jsonResponse(['error' => 'A tool with this slug already exists.'], 409);
+                }
+                throw $e;
+            }
+        }
+
+        if (preg_match('#^/api/admin/tools/([^/]+)$#', $path, $matches)) {
+            $requireAdmin();
+            $id = Validator::parsePositiveIntId($matches[1]);
+            if ($id === null) {
+                jsonResponse(['error' => 'Invalid tool ID.'], 400);
+            }
+
+            if ($method === 'PUT') {
+                $validated = Validator::validateToolInput(readJsonBody());
+                if (!$validated['ok']) {
+                    jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
+                }
+                try {
+                    $updated = $repo->updateTool($id, $validated['data']);
+                    if ($updated === null) {
+                        jsonResponse(['error' => 'Tool not found.'], 404);
+                    }
+                    jsonResponse($updated);
+                } catch (PDOException $e) {
+                    if (isDuplicateKeyException($e)) {
+                        jsonResponse(['error' => 'A tool with this slug already exists.'], 409);
+                    }
+                    throw $e;
+                }
+            }
+
+            if ($method === 'DELETE') {
+                if (!$repo->deleteTool($id)) {
+                    jsonResponse(['error' => 'Tool not found.'], 404);
+                }
+                jsonResponse(['deleted' => true, 'id' => $id]);
+            }
         }
 
         if ($method === 'PUT') {

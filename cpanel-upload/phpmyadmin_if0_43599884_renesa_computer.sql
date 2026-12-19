@@ -303,6 +303,30 @@ CREATE TABLE IF NOT EXISTS `job_circulars` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
+-- Table structure: tools
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `tools` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `slug` VARCHAR(60) NOT NULL UNIQUE,
+  `title` VARCHAR(140) NOT NULL,
+  `category` VARCHAR(80) NOT NULL,
+  `section_name` VARCHAR(80) NOT NULL DEFAULT 'All Tools',
+  `description` VARCHAR(500) NOT NULL DEFAULT '',
+  `icon` VARCHAR(40) NOT NULL DEFAULT 'wrench',
+  `accent_color` CHAR(7) NOT NULL DEFAULT '#4f46e5',
+  `badge` VARCHAR(30) NOT NULL DEFAULT '',
+  `tool_type` ENUM('builtin', 'external') NOT NULL DEFAULT 'builtin',
+  `external_url` VARCHAR(500) NOT NULL DEFAULT '',
+  `sort_order` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `is_featured` TINYINT(1) NOT NULL DEFAULT 0,
+  `is_published` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX `idx_tools_published_order` (`is_published`, `sort_order`, `id`),
+  INDEX `idx_tools_category` (`category`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
 -- Seed data: site_settings
 -- ----------------------------------------------------------------------------
 INSERT IGNORE INTO `site_settings` (

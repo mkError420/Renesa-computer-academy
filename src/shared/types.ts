@@ -202,6 +202,30 @@ export interface AdminUserRecord {
   createdAt: string;
 }
 
+export type ToolType = 'builtin' | 'external';
+
+export interface ToolInput {
+  slug: string;
+  title: string;
+  category: string;
+  sectionName: string;
+  description: string;
+  icon: string;
+  accentColor: string;
+  badge: string;
+  toolType: ToolType;
+  externalUrl: string;
+  sortOrder: number;
+  isFeatured: boolean;
+  isPublished: boolean;
+}
+
+export interface ToolItem extends ToolInput {
+  id: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AdminAuthStatus {
   mode: 'env_passcode' | 'database_admin' | 'setup_required';
   authenticated: boolean;

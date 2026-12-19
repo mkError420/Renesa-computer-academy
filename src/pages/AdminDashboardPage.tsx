@@ -15,6 +15,7 @@ import {
   fetchAdminServices,
   fetchAdminSettings,
   fetchAdminTopics,
+  fetchAdminTools,
   fetchAdminUsers,
   logoutAdmin,
 } from '../client/api.ts';
@@ -29,6 +30,7 @@ import type {
   ServiceItem,
   SiteSettings,
   TrainingTopic,
+  ToolItem,
 } from '../shared/types.ts';
 import { AdminAuthGate } from './admin/AdminAuthGate.tsx';
 import { AboutManager } from './admin/AboutManager.tsx';
@@ -38,8 +40,9 @@ import { JobsManager } from './admin/JobsManager.tsx';
 import { ServicesManager } from './admin/ServicesManager.tsx';
 import { BackupsManager, SettingsManager } from './admin/SettingsAndBackups.tsx';
 import { TopicsManager } from './admin/TopicsManager.tsx';
+import { ToolsManager } from './admin/ToolsManager.tsx';
 
-type AdminTab = 'overview' | 'services' | 'topics' | 'certificates' | 'jobs' | 'about' | 'admins' | 'settings' | 'backups';
+type AdminTab = 'overview' | 'services' | 'tools' | 'topics' | 'certificates' | 'jobs' | 'about' | 'admins' | 'settings' | 'backups';
 
 interface AdminDashboardPageProps {
   token: string | null;
@@ -51,6 +54,7 @@ interface AdminDashboardPageProps {
 const SIDEBAR_TABS: Array<{ id: AdminTab; label: string }> = [
   { id: 'overview', label: 'একনজরে' },
   { id: 'services', label: 'সেবাসমূহ' },
+  { id: 'tools', label: 'অনলাইন টুলস' },
   { id: 'topics', label: 'প্রশিক্ষণ কোর্স' },
   { id: 'certificates', label: 'সার্টিফিকেট' },
   { id: 'jobs', label: 'চাকুরী' },
@@ -80,6 +84,7 @@ export function AdminDashboardPage({
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [topics, setTopics] = useState<TrainingTopic[]>([]);
+  const [tools, setTools] = useState<ToolItem[]>([]);
   const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
   const [jobs, setJobs] = useState<JobCircular[]>([]);
   const [aboutTeamMembers, setAboutTeamMembers] = useState<AboutTeamMember[]>([]);
@@ -113,11 +118,12 @@ export function AdminDashboardPage({
     setDataLoading(true);
     setDataError(null);
     try {
-      const [dashData, svcData, topicData, certData, jobsData, aboutTeamData, usersData, settingsData, backupData] =
+      const [dashData, svcData, topicData, toolData, certData, jobsData, aboutTeamData, usersData, settingsData, backupData] =
         await Promise.all([
         fetchAdminDashboard(token),
         fetchAdminServices(token),
         fetchAdminTopics(token),
+        fetchAdminTools(token),
         fetchAdminCertificates(token),
         fetchAdminJobs(token),
         fetchAdminAboutTeam(token),
@@ -128,6 +134,7 @@ export function AdminDashboardPage({
       setStats(dashData);
       setServices(svcData);
       setTopics(topicData);
+      setTools(toolData);
       setCertificates(certData);
       setJobs(jobsData);
       setAboutTeamMembers(aboutTeamData);
@@ -373,6 +380,12 @@ export function AdminDashboardPage({
             <TopicsManager
               token={token}
               topics={topics}
+              onRefresh={handleRefreshAfterMutation}
+            />
+          ) : activeTab === 'tools' ? (
+            <ToolsManager
+              token={token}
+              tools={tools}
               onRefresh={handleRefreshAfterMutation}
             />
           ) : activeTab === 'certificates' ? (

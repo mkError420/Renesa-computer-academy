@@ -21,6 +21,8 @@ import type {
   PublicOverviewResponse,
   ServiceItem,
   SiteSettings,
+  ToolItem,
+  ToolType,
   TopicLevel,
   TrainingTopic,
   VerificationLogItem,
@@ -32,8 +34,10 @@ import type {
   JobCircularInput,
   ServiceInput,
   SettingsInput,
+  ToolInput,
   TopicInput,
 } from './validation.ts';
+import { DEFAULT_TOOLS_SEED } from './toolsSeed.ts';
 import {
   DEFAULT_ABOUT_CONTENT,
   DEFAULT_ABOUT_HEADING,
@@ -138,6 +142,25 @@ interface JobCircularRow {
   description: string;
   image_url: string;
   sort_order: number;
+  is_published: number;
+  created_at: string;
+  updated_at: string;
+}
+
+interface ToolRow {
+  id: number;
+  slug: string;
+  title: string;
+  category: string;
+  section_name: string;
+  description: string;
+  icon: string;
+  accent_color: string;
+  badge: string;
+  tool_type: ToolType;
+  external_url: string;
+  sort_order: number;
+  is_featured: number;
   is_published: number;
   created_at: string;
   updated_at: string;
@@ -253,6 +276,27 @@ function mapAboutTeamMemberRow(row: AboutTeamMemberRow): AboutTeamMember {
     bio: row.bio || '',
     imageUrl: row.image_url || '',
     sortOrder: row.sort_order,
+    isPublished: row.is_published === 1,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapToolRow(row: ToolRow): ToolItem {
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    category: row.category,
+    sectionName: row.section_name || 'All Tools',
+    description: row.description || '',
+    icon: row.icon || 'wrench',
+    accentColor: row.accent_color || '#4f46e5',
+    badge: row.badge || '',
+    toolType: row.tool_type === 'external' ? 'external' : 'builtin',
+    externalUrl: row.external_url || '',
+    sortOrder: row.sort_order,
+    isFeatured: row.is_featured === 1,
     isPublished: row.is_published === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -385,6 +429,25 @@ export function createDatabase(dbFilePath?: string) {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS tools (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL,
+      section_name TEXT NOT NULL DEFAULT 'All Tools',
+      description TEXT NOT NULL DEFAULT '',
+      icon TEXT NOT NULL DEFAULT 'wrench',
+      accent_color TEXT NOT NULL DEFAULT '#4f46e5',
+      badge TEXT NOT NULL DEFAULT '',
+      tool_type TEXT NOT NULL DEFAULT 'builtin' CHECK (tool_type IN ('builtin', 'external')),
+      external_url TEXT NOT NULL DEFAULT '',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      is_featured INTEGER NOT NULL DEFAULT 0,
+      is_published INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS certificates (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       certificate_code TEXT NOT NULL UNIQUE,
@@ -431,6 +494,12 @@ export function createDatabase(dbFilePath?: string) {
 
     CREATE INDEX IF NOT EXISTS idx_job_circulars_published_cat_order
       ON job_circulars(is_published, category, sort_order, id);
+
+    CREATE INDEX IF NOT EXISTS idx_tools_published_order
+      ON tools(is_published, sort_order, id);
+
+    CREATE INDEX IF NOT EXISTS idx_tools_category
+      ON tools(category);
 
     CREATE INDEX IF NOT EXISTS idx_certificates_code
       ON certificates(certificate_code);
@@ -562,6 +631,29 @@ export function createDatabase(dbFilePath?: string) {
     WHERE id = ?
   `);
   const stmtDeleteJobCircular = sqlite.prepare('DELETE FROM job_circulars WHERE id = ?');
+
+  const stmtListPublishedTools = sqlite.prepare(
+    'SELECT * FROM tools WHERE is_published = 1 ORDER BY sort_order ASC, id ASC'
+  );
+  const stmtListAllTools = sqlite.prepare(
+    'SELECT * FROM tools ORDER BY sort_order ASC, id ASC'
+  );
+  const stmtGetToolById = sqlite.prepare('SELECT * FROM tools WHERE id = ?');
+  const stmtInsertTool = sqlite.prepare(`
+    INSERT INTO tools (
+      slug, title, category, section_name, description, icon, accent_color,
+      badge, tool_type, external_url, sort_order, is_featured, is_published,
+      created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+  `);
+  const stmtUpdateTool = sqlite.prepare(`
+    UPDATE tools
+    SET slug = ?, title = ?, category = ?, section_name = ?, description = ?,
+        icon = ?, accent_color = ?, badge = ?, tool_type = ?, external_url = ?,
+        sort_order = ?, is_featured = ?, is_published = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `);
+  const stmtDeleteTool = sqlite.prepare('DELETE FROM tools WHERE id = ?');
 
   const stmtListPublishedServices = sqlite.prepare(
     'SELECT * FROM services WHERE is_published = 1 ORDER BY sort_order ASC, id ASC'
@@ -824,6 +916,76 @@ export function createDatabase(dbFilePath?: string) {
 
     deleteJobCircular(id: number): boolean {
       return stmtDeleteJobCircular.run(id).changes > 0;
+    },
+
+    // Tools Catalog
+    listTools(includeUnpublished = false, filters?: { category?: string; q?: string }): ToolItem[] {
+      const rows = (includeUnpublished ? stmtListAllTools.all() : stmtListPublishedTools.all()) as ToolRow[];
+      let items = rows.map(mapToolRow);
+      if (filters?.category && filters.category.trim() !== '' && filters.category !== 'All') {
+        const cat = filters.category.trim().toLowerCase();
+        items = items.filter((t) => t.category.toLowerCase() === cat);
+      }
+      if (filters?.q && filters.q.trim() !== '') {
+        const q = filters.q.trim().toLowerCase();
+        items = items.filter(
+          (t) =>
+            t.title.toLowerCase().includes(q) ||
+            t.description.toLowerCase().includes(q) ||
+            t.category.toLowerCase().includes(q) ||
+            t.slug.toLowerCase().includes(q)
+        );
+      }
+      return items;
+    },
+
+    getToolById(id: number): ToolItem | null {
+      const row = stmtGetToolById.get(id) as ToolRow | undefined;
+      return row ? mapToolRow(row) : null;
+    },
+
+    createTool(input: ToolInput): ToolItem {
+      const result = stmtInsertTool.run(
+        input.slug,
+        input.title,
+        input.category,
+        input.sectionName,
+        input.description,
+        input.icon,
+        input.accentColor,
+        input.badge,
+        input.toolType,
+        input.externalUrl,
+        input.sortOrder,
+        input.isFeatured ? 1 : 0,
+        input.isPublished ? 1 : 0
+      );
+      return this.getToolById(Number(result.lastInsertRowid))!;
+    },
+
+    updateTool(id: number, input: ToolInput): ToolItem | null {
+      if (!this.getToolById(id)) return null;
+      stmtUpdateTool.run(
+        input.slug,
+        input.title,
+        input.category,
+        input.sectionName,
+        input.description,
+        input.icon,
+        input.accentColor,
+        input.badge,
+        input.toolType,
+        input.externalUrl,
+        input.sortOrder,
+        input.isFeatured ? 1 : 0,
+        input.isPublished ? 1 : 0,
+        id
+      );
+      return this.getToolById(id);
+    },
+
+    deleteTool(id: number): boolean {
+      return stmtDeleteTool.run(id).changes > 0;
     },
 
     // Public Overview
@@ -1647,6 +1809,33 @@ function seedInitialData(sqlite: Database.Database) {
     sqlite
       .prepare("INSERT INTO admin_users (email, role, password_hash) VALUES (?, 'Super Admin', ?)")
       .run('admin@renesacomputer.com', hashPassword('RenesaAdmin@2026'));
+  }
+
+  const toolsCount = (sqlite.prepare('SELECT COUNT(*) AS c FROM tools').get() as { c: number }).c;
+  if (toolsCount === 0) {
+    const insertTool = sqlite.prepare(`
+      INSERT INTO tools (
+        slug, title, category, section_name, description, icon, accent_color,
+        badge, tool_type, external_url, sort_order, is_featured, is_published
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const tool of DEFAULT_TOOLS_SEED) {
+      insertTool.run(
+        tool.slug,
+        tool.title,
+        tool.category,
+        tool.sectionName,
+        tool.description,
+        tool.icon,
+        tool.accentColor,
+        tool.badge,
+        tool.toolType,
+        tool.externalUrl,
+        tool.sortOrder,
+        tool.isFeatured ? 1 : 0,
+        tool.isPublished ? 1 : 0
+      );
+    }
   }
 }
 

@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 
-export type PageRoute = 'services' | 'about' | 'training' | 'verify' | 'jobs' | 'docs' | 'admin';
+export type PageRoute = 'services' | 'tools' | 'about' | 'training' | 'verify' | 'jobs' | 'docs' | 'admin';
 
 interface HeaderProps {
   practiceName: string;
@@ -17,6 +17,7 @@ interface HeaderProps {
 
 const NAV_ITEMS: Array<{ route: PageRoute; label: string }> = [
   { route: 'services', label: 'সেবাসমূহ' },
+  { route: 'tools', label: 'অনলাইন টুলস' },
   { route: 'training', label: 'প্রশিক্ষণ' },
   { route: 'verify', label: 'সার্টিফিকেট যাচাই' },
   { route: 'about', label: 'আমাদের কথা' },

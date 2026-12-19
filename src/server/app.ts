@@ -35,6 +35,7 @@ import {
   parsePositiveIntId,
   serviceInputSchema,
   settingsInputSchema,
+  toolInputSchema,
   topicInputSchema,
 } from './validation.ts';
 
@@ -204,6 +205,17 @@ export function createApiApp(options: ApiAppOptions = {}): {
     } catch (err) {
       console.error('Job circulars query error:', err);
       res.status(500).json({ error: 'Unable to load job circulars.' });
+    }
+  });
+
+  app.get('/api/tools', (req, res) => {
+    try {
+      const category = typeof req.query.category === 'string' ? req.query.category.trim() : undefined;
+      const q = typeof req.query.q === 'string' ? req.query.q.trim() : undefined;
+      res.json(db.listTools(false, { category, q }));
+    } catch (err) {
+      console.error('Tools query error:', err);
+      res.status(500).json({ error: 'Unable to load tools.' });
     }
   });
 
@@ -663,6 +675,68 @@ export function createApiApp(options: ApiAppOptions = {}): {
     }
     if (!db.deleteJobCircular(id)) {
       res.status(404).json({ error: 'Job circular not found.' });
+      return;
+    }
+    res.json({ deleted: true, id });
+  });
+
+  // Admin Tools CRUD
+  app.get('/api/admin/tools', requireAdmin, (_req, res) => {
+    res.json(db.listTools(true));
+  });
+
+  app.post('/api/admin/tools', requireAdmin, (req, res) => {
+    const parsed = toolInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    try {
+      res.status(201).json(db.createTool(parsed.data));
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        res.status(409).json({ error: 'A tool with this slug already exists.' });
+        return;
+      }
+      throw err;
+    }
+  });
+
+  app.put('/api/admin/tools/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id || ''));
+    if (!id) {
+      res.status(400).json({ error: 'Invalid tool ID.' });
+      return;
+    }
+    const parsed = toolInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    try {
+      const updated = db.updateTool(id, parsed.data);
+      if (!updated) {
+        res.status(404).json({ error: 'Tool not found.' });
+        return;
+      }
+      res.json(updated);
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        res.status(409).json({ error: 'A tool with this slug already exists.' });
+        return;
+      }
+      throw err;
+    }
+  });
+
+  app.delete('/api/admin/tools/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id || ''));
+    if (!id) {
+      res.status(400).json({ error: 'Invalid tool ID.' });
+      return;
+    }
+    if (!db.deleteTool(id)) {
+      res.status(404).json({ error: 'Tool not found.' });
       return;
     }
     res.json({ deleted: true, id });

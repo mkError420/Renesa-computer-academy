@@ -66,6 +66,7 @@ final class Validator
         if (mb_strlen($title) < 3 || mb_strlen($title) > 140) {
             $details[] = 'title: Title must be between 3 and 140 characters';
         }
+
         if (mb_strlen($category) < 2 || mb_strlen($category) > 60) {
             $details[] = 'category: Category is required';
         }
@@ -107,6 +108,88 @@ final class Validator
                 'deliverables' => $deliverables,
                 'coverImageUrl' => $coverImageUrl,
                 'sortOrder' => $sortOrder,
+                'isPublished' => $isPublished,
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array<string, mixed>}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateToolInput(array $input): array
+    {
+        $details = [];
+        $slug = strtolower(self::cleanStr($input['slug'] ?? ''));
+        $title = self::cleanStr($input['title'] ?? '');
+        $category = self::cleanStr($input['category'] ?? '');
+        $sectionName = self::cleanStr($input['sectionName'] ?? 'All Tools') ?: 'All Tools';
+        $description = self::cleanStr($input['description'] ?? '');
+        $icon = self::cleanStr($input['icon'] ?? 'wrench') ?: 'wrench';
+        $accentColor = self::cleanStr($input['accentColor'] ?? '#4f46e5');
+        $badge = self::cleanStr($input['badge'] ?? '');
+        $toolType = self::cleanStr($input['toolType'] ?? 'builtin');
+        $externalUrl = self::cleanStr($input['externalUrl'] ?? '');
+        $sortOrder = filter_var($input['sortOrder'] ?? 0, FILTER_VALIDATE_INT);
+        $isFeatured = filter_var($input['isFeatured'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $isPublished = filter_var($input['isPublished'] ?? true, FILTER_VALIDATE_BOOLEAN);
+
+        if (preg_match('/^[a-z0-9][a-z0-9-]{1,59}$/', $slug) !== 1) {
+            $details[] = 'slug: Slug must be 2–60 lowercase letters, numbers, or hyphens';
+        }
+        if (mb_strlen($title) < 2 || mb_strlen($title) > 140) {
+            $details[] = 'title: Title must be between 2 and 140 characters';
+        }
+        if (mb_strlen($category) < 2 || mb_strlen($category) > 80) {
+            $details[] = 'category: Category must be between 2 and 80 characters';
+        }
+        if (mb_strlen($sectionName) > 80) {
+            $details[] = 'sectionName: Section name must be at most 80 characters';
+        }
+        if (mb_strlen($description) > 500) {
+            $details[] = 'description: Description must be at most 500 characters';
+        }
+        if (mb_strlen($icon) < 1 || mb_strlen($icon) > 40) {
+            $details[] = 'icon: Icon must be between 1 and 40 characters';
+        }
+        if (preg_match('/^#[0-9a-fA-F]{6}$/', $accentColor) !== 1) {
+            $details[] = 'accentColor: Accent color must be a valid 6-digit hex color';
+        }
+        if (mb_strlen($badge) > 30) {
+            $details[] = 'badge: Badge must be at most 30 characters';
+        }
+        if (!in_array($toolType, ['builtin', 'external'], true)) {
+            $details[] = 'toolType: Tool type must be builtin or external';
+        }
+        if ($externalUrl !== '' && !self::isSafeImageUrl($externalUrl)) {
+            $details[] = 'externalUrl: External URL must be a valid http(s) or relative path URL';
+        }
+        if ($toolType === 'external' && $externalUrl === '') {
+            $details[] = 'externalUrl: External tools require a URL';
+        }
+        if ($sortOrder === false || $sortOrder < 0 || $sortOrder > 9999) {
+            $details[] = 'sortOrder: Sort order must be between 0 and 9999';
+        }
+
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+
+        return [
+            'ok' => true,
+            'data' => [
+                'slug' => $slug,
+                'title' => $title,
+                'category' => $category,
+                'sectionName' => $sectionName,
+                'description' => $description,
+                'icon' => $icon,
+                'accentColor' => $accentColor,
+                'badge' => $badge,
+                'toolType' => $toolType,
+                'externalUrl' => $externalUrl,
+                'sortOrder' => (int) $sortOrder,
+                'isFeatured' => $isFeatured,
                 'isPublished' => $isPublished,
             ],
         ];

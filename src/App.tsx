@@ -17,12 +17,14 @@ import { AboutPage } from './pages/AboutPage.tsx';
 import { ApiDocsPage } from './pages/ApiDocsPage.tsx';
 import { JobsPage } from './pages/JobsPage.tsx';
 import { ServicesPage } from './pages/ServicesPage.tsx';
+import { ToolsPage } from './pages/ToolsPage.tsx';
 import { TrainingAndVerifyPage } from './pages/TrainingAndVerifyPage.tsx';
 import type { PublicOverviewResponse, ServiceItem, TrainingTopic } from './shared/types.ts';
 
 function resolveRouteFromPath(pathname: string): PageRoute {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/about') return 'about';
+  if (clean === '/tools') return 'tools';
   if (clean === '/training') return 'training';
   if (clean === '/verify') return 'verify';
   if (clean === '/jobs') return 'jobs';
@@ -35,6 +37,8 @@ function pathForRoute(route: PageRoute): string {
   switch (route) {
     case 'about':
       return '/about';
+    case 'tools':
+      return '/tools';
     case 'training':
       return '/training';
     case 'verify':
@@ -169,6 +173,8 @@ export default function App() {
         )}
 
         {route === 'about' && <AboutPage />}
+
+        {route === 'tools' && <ToolsPage />}
 
         {(route === 'training' || route === 'verify') && (
           <TrainingAndVerifyPage

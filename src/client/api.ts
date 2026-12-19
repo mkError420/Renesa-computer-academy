@@ -21,6 +21,8 @@ import type {
   ServiceItem,
   SiteSettings,
   SiteSettingsInput,
+  ToolInput,
+  ToolItem,
   TrainingTopic,
 } from '../shared/types.ts';
 
@@ -93,6 +95,14 @@ export function fetchPublicServices(): Promise<ServiceItem[]> {
 export function fetchPublicJobs(category?: JobCategory): Promise<JobCircular[]> {
   const qs = category ? `?category=${encodeURIComponent(category)}` : '';
   return requestJson(`/api/jobs${qs}`);
+}
+
+export function fetchPublicTools(filters?: { category?: string; q?: string }): Promise<ToolItem[]> {
+  const params = new URLSearchParams();
+  if (filters?.category) params.set('category', filters.category);
+  if (filters?.q) params.set('q', filters.q);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  return requestJson(`/api/tools${qs}`);
 }
 
 export function fetchPublicTopics(filters?: {
@@ -331,6 +341,22 @@ export function updateAdminUser(
 
 export function deleteAdminUser(token: string, id: number): Promise<{ deleted: boolean; id: number }> {
   return requestJson(`/api/admin/users/${id}`, { method: 'DELETE' }, token);
+}
+
+export function fetchAdminTools(token: string): Promise<ToolItem[]> {
+  return requestJson('/api/admin/tools', {}, token);
+}
+
+export function createAdminTool(token: string, payload: ToolInput): Promise<ToolItem> {
+  return requestJson('/api/admin/tools', { method: 'POST', body: JSON.stringify(payload) }, token);
+}
+
+export function updateAdminTool(token: string, id: number, payload: ToolInput): Promise<ToolItem> {
+  return requestJson(`/api/admin/tools/${id}`, { method: 'PUT', body: JSON.stringify(payload) }, token);
+}
+
+export function deleteAdminTool(token: string, id: number): Promise<{ deleted: boolean; id: number }> {
+  return requestJson(`/api/admin/tools/${id}`, { method: 'DELETE' }, token);
 }
 
 export function fetchAdminBackups(token: string): Promise<BackupRecord[]> {

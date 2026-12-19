@@ -26,6 +26,7 @@ final class AppRepository
     private bool $jobCircularsSchemaChecked = false;
     private bool $servicesSchemaChecked = false;
     private bool $topicsSchemaChecked = false;
+    private bool $toolsSchemaChecked = false;
 
     public function __construct(private readonly PDO $pdo)
     {
@@ -586,6 +587,198 @@ final class AppRepository
         $stmt = $this->pdo->prepare('DELETE FROM services WHERE id = :id');
         $stmt->execute([':id' => $id]);
         return $stmt->rowCount() > 0;
+    }
+
+    // -------------------------------------------------------------------------
+    // Online Tools
+    // -------------------------------------------------------------------------
+
+    private function ensureToolsSchema(): void
+    {
+        if ($this->toolsSchemaChecked) {
+            return;
+        }
+        $this->toolsSchemaChecked = true;
+        $this->pdo->exec(
+            "CREATE TABLE IF NOT EXISTS tools (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                slug VARCHAR(60) NOT NULL UNIQUE,
+                title VARCHAR(140) NOT NULL,
+                category VARCHAR(80) NOT NULL,
+                section_name VARCHAR(80) NOT NULL DEFAULT 'All Tools',
+                description VARCHAR(500) NOT NULL DEFAULT '',
+                icon VARCHAR(40) NOT NULL DEFAULT 'wrench',
+                accent_color CHAR(7) NOT NULL DEFAULT '#4f46e5',
+                badge VARCHAR(30) NOT NULL DEFAULT '',
+                tool_type ENUM('builtin', 'external') NOT NULL DEFAULT 'builtin',
+                external_url VARCHAR(500) NOT NULL DEFAULT '',
+                sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+                is_featured TINYINT(1) NOT NULL DEFAULT 0,
+                is_published TINYINT(1) NOT NULL DEFAULT 1,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_tools_published_order (is_published, sort_order, id),
+                INDEX idx_tools_category (category)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        $count = (int) $this->pdo->query('SELECT COUNT(*) FROM tools')->fetchColumn();
+        if ($count !== 0) {
+            return;
+        }
+
+        $seedFile = __DIR__ . '/../config/tools.json';
+        $seedContent = is_file($seedFile) ? file_get_contents($seedFile) : false;
+        $tools = is_string($seedContent) ? json_decode($seedContent, true) : null;
+        if (!is_array($tools)) {
+            throw new RuntimeException('Default tools catalog is missing or invalid.');
+        }
+
+        $insert = $this->pdo->prepare(
+            'INSERT INTO tools (
+                slug, title, category, section_name, description, icon, accent_color, badge,
+                tool_type, external_url, sort_order, is_featured, is_published
+             ) VALUES (
+                :slug, :title, :category, :section_name, :description, :icon, :accent_color, :badge,
+                :tool_type, :external_url, :sort_order, :is_featured, :is_published
+             )'
+        );
+        foreach ($tools as $tool) {
+            if (!is_array($tool)) {
+                throw new RuntimeException('Default tools catalog contains an invalid entry.');
+            }
+            $insert->execute([
+                ':slug' => (string) ($tool['slug'] ?? ''),
+                ':title' => (string) ($tool['title'] ?? ''),
+                ':category' => (string) ($tool['category'] ?? ''),
+                ':section_name' => (string) ($tool['sectionName'] ?? 'All Tools'),
+                ':description' => (string) ($tool['description'] ?? ''),
+                ':icon' => (string) ($tool['icon'] ?? 'wrench'),
+                ':accent_color' => (string) ($tool['accentColor'] ?? '#4f46e5'),
+                ':badge' => (string) ($tool['badge'] ?? ''),
+                ':tool_type' => (string) ($tool['toolType'] ?? 'builtin'),
+                ':external_url' => (string) ($tool['externalUrl'] ?? ''),
+                ':sort_order' => (int) ($tool['sortOrder'] ?? 0),
+                ':is_featured' => !empty($tool['isFeatured']) ? 1 : 0,
+                ':is_published' => !empty($tool['isPublished']) ? 1 : 0,
+            ]);
+        }
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listTools(bool $includeUnpublished, ?string $category = null, ?string $query = null): array
+    {
+        $this->ensureToolsSchema();
+        $sql = $includeUnpublished
+            ? 'SELECT * FROM tools ORDER BY sort_order ASC, id ASC'
+            : 'SELECT * FROM tools WHERE is_published = 1 ORDER BY sort_order ASC, id ASC';
+        $tools = array_map([$this, 'mapToolRow'], $this->pdo->query($sql)->fetchAll());
+        if ($category !== null && trim($category) !== '' && $category !== 'All') {
+            $tools = array_values(array_filter(
+                $tools,
+                static fn (array $tool): bool => strcasecmp($tool['category'], trim($category)) === 0
+            ));
+        }
+        $query = mb_strtolower(trim((string) $query));
+        if ($query !== '') {
+            $tools = array_values(array_filter(
+                $tools,
+                static fn (array $tool): bool => str_contains(
+                    mb_strtolower($tool['title'] . ' ' . $tool['description'] . ' ' . $tool['category'] . ' ' . $tool['slug']),
+                    $query
+                )
+            ));
+        }
+        return $tools;
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    public function createTool(array $input): array
+    {
+        $this->ensureToolsSchema();
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO tools (
+                slug, title, category, section_name, description, icon, accent_color, badge,
+                tool_type, external_url, sort_order, is_featured, is_published
+             ) VALUES (
+                :slug, :title, :category, :section_name, :description, :icon, :accent_color, :badge,
+                :tool_type, :external_url, :sort_order, :is_featured, :is_published
+             )'
+        );
+        $stmt->execute($this->toolParams($input));
+        $created = $this->getToolById((int) $this->pdo->lastInsertId());
+        if ($created === null) {
+            throw new RuntimeException('Created tool could not be reloaded.');
+        }
+        return $created;
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>|null
+     */
+    public function updateTool(int $id, array $input): ?array
+    {
+        if ($this->getToolById($id) === null) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'UPDATE tools SET
+                slug = :slug, title = :title, category = :category, section_name = :section_name,
+                description = :description, icon = :icon, accent_color = :accent_color, badge = :badge,
+                tool_type = :tool_type, external_url = :external_url, sort_order = :sort_order,
+                is_featured = :is_featured, is_published = :is_published
+             WHERE id = :id'
+        );
+        $params = $this->toolParams($input);
+        $params[':id'] = $id;
+        $stmt->execute($params);
+        return $this->getToolById($id);
+    }
+
+    public function getToolById(int $id): ?array
+    {
+        $this->ensureToolsSchema();
+        $stmt = $this->pdo->prepare('SELECT * FROM tools WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+        return $row ? $this->mapToolRow($row) : null;
+    }
+
+    public function deleteTool(int $id): bool
+    {
+        $this->ensureToolsSchema();
+        $stmt = $this->pdo->prepare('DELETE FROM tools WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function toolParams(array $input): array
+    {
+        return [
+            ':slug' => $input['slug'],
+            ':title' => $input['title'],
+            ':category' => $input['category'],
+            ':section_name' => $input['sectionName'],
+            ':description' => $input['description'],
+            ':icon' => $input['icon'],
+            ':accent_color' => $input['accentColor'],
+            ':badge' => $input['badge'],
+            ':tool_type' => $input['toolType'],
+            ':external_url' => $input['externalUrl'],
+            ':sort_order' => $input['sortOrder'],
+            ':is_featured' => $input['isFeatured'] ? 1 : 0,
+            ':is_published' => $input['isPublished'] ? 1 : 0,
+        ];
     }
 
     // -------------------------------------------------------------------------
@@ -1205,6 +1398,28 @@ final class AppRepository
      * @param array<string, mixed> $row
      * @return array<string, mixed>
      */
+    private function mapToolRow(array $row): array
+    {
+        return [
+            'id' => (int) $row['id'],
+            'slug' => (string) $row['slug'],
+            'title' => (string) $row['title'],
+            'category' => (string) $row['category'],
+            'sectionName' => (string) $row['section_name'],
+            'description' => (string) $row['description'],
+            'icon' => (string) $row['icon'],
+            'accentColor' => (string) $row['accent_color'],
+            'badge' => (string) $row['badge'],
+            'toolType' => (string) $row['tool_type'],
+            'externalUrl' => (string) $row['external_url'],
+            'sortOrder' => (int) $row['sort_order'],
+            'isFeatured' => (bool) $row['is_featured'],
+            'isPublished' => (bool) $row['is_published'],
+            'createdAt' => (string) $row['created_at'],
+            'updatedAt' => (string) $row['updated_at'],
+        ];
+    }
+
     private function mapServiceRow(array $row): array
     {
         return [

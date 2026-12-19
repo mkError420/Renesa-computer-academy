@@ -20,6 +20,7 @@ import {
   normalizeCertificateCode,
   parsePositiveIntId,
   serviceInputSchema,
+  toolInputSchema,
   topicInputSchema,
 } from '../src/server/validation.ts';
 
@@ -109,6 +110,25 @@ describe('Validation & Input Sanitization Unit Tests', () => {
       password: '123',
     });
     assert.equal(updateShortPass.success, false);
+  });
+
+  it('requires safe external URLs for externally hosted tools', () => {
+    const externalWithoutUrl = toolInputSchema.safeParse({
+      slug: 'external-tool',
+      title: 'External Tool',
+      category: 'Utilities',
+      toolType: 'external',
+    });
+    assert.equal(externalWithoutUrl.success, false);
+
+    const externalWithUrl = toolInputSchema.safeParse({
+      slug: 'external-tool',
+      title: 'External Tool',
+      category: 'Utilities',
+      toolType: 'external',
+      externalUrl: 'https://example.com/tool',
+    });
+    assert.equal(externalWithUrl.success, true);
   });
 });
 

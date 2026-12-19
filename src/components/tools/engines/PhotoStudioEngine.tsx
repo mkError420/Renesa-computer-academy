@@ -162,9 +162,10 @@ export function PhotoStudioEngine({ slug }: PhotoStudioEngineProps) {
   const [saturate, setSaturate] = useState(100);
 
   // Sheet & Illustrator options
-  const [copies, setCopies] = useState(isSheet ? 12 : 6);
-  const [gapMm, setGapMm] = useState(3);
-  const [cutMarks, setCutMarks] = useState(true);
+  const [copies, setCopies] = useState(isSheet ? 28 : 6);
+  const [gapMm, setGapMm] = useState(isSheet ? 3.5 : 3);
+  const [rotateOnSheet, setRotateOnSheet] = useState(isSheet);
+  const [cutMarks, setCutMarks] = useState(false);
   const [personName, setPersonName] = useState('');
   const [photoDate, setPhotoDate] = useState(new Date().toISOString().slice(0, 10));
   const [borderWidth, setBorderWidth] = useState(2);
@@ -339,19 +340,39 @@ export function PhotoStudioEngine({ slug }: PhotoStudioEngineProps) {
         sctx.fillRect(0, 0, sheet.width, sheet.height);
 
         const pxPerMm = 1240 / 210;
-        const marginPx = 10 * pxPerMm;
+        const minMarginMm = 8;
+        const cellMmW = rotateOnSheet ? preset.mmH : preset.mmW;
+        const cellMmH = rotateOnSheet ? preset.mmW : preset.mmH;
+        const cols = Math.max(1, Math.floor((210 - minMarginMm * 2 + gapMm) / (cellMmW + gapMm)));
+        const maxRows = Math.max(1, Math.floor((297 - minMarginMm * 2 + gapMm) / (cellMmH + gapMm)));
+        const usedCols = Math.min(cols, Math.max(1, copies));
+        const usedRows = Math.min(maxRows, Math.ceil(copies / cols));
+
+        const totalGridW = usedCols * cellMmW + (usedCols - 1) * gapMm;
+        const totalGridH = usedRows * cellMmH + (usedRows - 1) * gapMm;
+        const startX = ((210 - totalGridW) / 2) * pxPerMm;
+        const startY = Math.max(minMarginMm, (297 - totalGridH) / 2) * pxPerMm;
+
+        const thumbW = cellMmW * pxPerMm;
+        const thumbH = cellMmH * pxPerMm;
         const gapPx = gapMm * pxPerMm;
-        const thumbW = Math.min(preset.mmW * pxPerMm, sheet.width - marginPx * 2);
-        const thumbH = (thumbW * preset.h) / preset.w;
-        const cols = Math.max(1, Math.floor((sheet.width - marginPx * 2 + gapPx) / (thumbW + gapPx)));
 
         for (let i = 0; i < copies; i++) {
           const col = i % cols;
           const row = Math.floor(i / cols);
-          const x = marginPx + col * (thumbW + gapPx);
-          const y = marginPx + row * (thumbH + gapPx);
-          if (y + thumbH > sheet.height - marginPx) break;
-          sctx.drawImage(canvas, x, y, thumbW, thumbH);
+          if (row >= maxRows) break;
+          const x = startX + col * (thumbW + gapPx);
+          const y = startY + row * (thumbH + gapPx);
+
+          if (rotateOnSheet) {
+            sctx.save();
+            sctx.translate(x + thumbW / 2, y + thumbH / 2);
+            sctx.rotate(-Math.PI / 2);
+            sctx.drawImage(canvas, -thumbH / 2, -thumbW / 2, thumbH, thumbW);
+            sctx.restore();
+          } else {
+            sctx.drawImage(canvas, x, y, thumbW, thumbH);
+          }
 
           if (cutMarks) {
             const m = 6;
@@ -404,6 +425,7 @@ export function PhotoStudioEngine({ slug }: PhotoStudioEngineProps) {
     saturate,
     copies,
     gapMm,
+    rotateOnSheet,
     cutMarks,
     personName,
     photoDate,
@@ -440,10 +462,15 @@ export function PhotoStudioEngine({ slug }: PhotoStudioEngineProps) {
     if (!canvas) return;
     const dataUrl = canvas.toDataURL('image/png');
 
-    const marginMm = 10;
-    const wMm = preset.mmW;
-    const hMm = preset.mmH;
-    const cols = Math.max(1, Math.floor((210 - marginMm * 2 + gapMm) / (wMm + gapMm)));
+    const minMarginMm = 8;
+    const cellMmW = rotateOnSheet ? preset.mmH : preset.mmW;
+    const cellMmH = rotateOnSheet ? preset.mmW : preset.mmH;
+    const cols = Math.max(1, Math.floor((210 - minMarginMm * 2 + gapMm) / (cellMmW + gapMm)));
+    const maxRows = Math.max(1, Math.floor((297 - minMarginMm * 2 + gapMm) / (cellMmH + gapMm)));
+    const usedCols = Math.min(cols, Math.max(1, copies));
+    const usedRows = Math.min(maxRows, Math.ceil(copies / cols));
+    const startX = (210 - (usedCols * cellMmW + (usedCols - 1) * gapMm)) / 2;
+    const startY = Math.max(minMarginMm, (297 - (usedRows * cellMmH + (usedRows - 1) * gapMm)) / 2);
 
     const imagesSvg: string[] = [];
     const marksSvg: string[] = [];
@@ -451,25 +478,35 @@ export function PhotoStudioEngine({ slug }: PhotoStudioEngineProps) {
     for (let i = 0; i < copies; i++) {
       const col = i % cols;
       const row = Math.floor(i / cols);
-      const x = +(marginMm + col * (wMm + gapMm)).toFixed(2);
-      const y = +(marginMm + row * (hMm + gapMm)).toFixed(2);
-      if (y + hMm > 297 - marginMm) break;
+      if (row >= maxRows) break;
+      const x = +(startX + col * (cellMmW + gapMm)).toFixed(2);
+      const y = +(startY + row * (cellMmH + gapMm)).toFixed(2);
 
-      imagesSvg.push(
-        `    <image x="${x}" y="${y}" width="${wMm}" height="${hMm}" preserveAspectRatio="none" href="${dataUrl}" />`
-      );
+      if (rotateOnSheet) {
+        const cx = +(x + cellMmW / 2).toFixed(2);
+        const cy = +(y + cellMmH / 2).toFixed(2);
+        const imgX = +(cx - preset.mmW / 2).toFixed(2);
+        const imgY = +(cy - preset.mmH / 2).toFixed(2);
+        imagesSvg.push(
+          `    <image x="${imgX}" y="${imgY}" width="${preset.mmW}" height="${preset.mmH}" preserveAspectRatio="none" transform="rotate(-90 ${cx} ${cy})" href="${dataUrl}" />`
+        );
+      } else {
+        imagesSvg.push(
+          `    <image x="${x}" y="${y}" width="${cellMmW}" height="${cellMmH}" preserveAspectRatio="none" href="${dataUrl}" />`
+        );
+      }
 
       if (cutMarks) {
         const m = 1.5;
         marksSvg.push(
-          `    <path d="M${x - m},${y} H${x + m} M${x},${y - m} V${y + m} M${x + wMm - m},${y} H${x + wMm + m} M${x + wMm},${y - m} V${y + m} M${x - m},${y + hMm} H${x + m} M${x},${y + hMm - m} V${y + hMm + m} M${x + wMm - m},${y + hMm} H${x + wMm + m} M${x + wMm},${y + hMm - m} V${y + hMm + m}" />`
+          `    <path d="M${x - m},${y} H${x + m} M${x},${y - m} V${y + m} M${x + cellMmW - m},${y} H${x + cellMmW + m} M${x + cellMmW},${y - m} V${y + m} M${x - m},${y + cellMmH} H${x + m} M${x},${y + cellMmH - m} V${y + cellMmH + m} M${x + cellMmW - m},${y + cellMmH} H${x + cellMmW + m} M${x + cellMmW},${y + cellMmH - m} V${y + cellMmH + m}" />`
         );
       }
     }
 
     const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">
-  <title>Adobe Illustrator A4 Print Sheet (${wMm}x${hMm} mm)</title>
+  <title>Adobe Illustrator A4 Print Sheet (${preset.mmW}x${preset.mmH} mm)</title>
   <rect x="0" y="0" width="210" height="297" fill="#ffffff" />
   <g id="Photos">
 ${imagesSvg.join('\n')}
@@ -827,51 +864,81 @@ ${marksSvg.join('\n')}
           </div>
 
           {/* Sheet layout options */}
-          <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#DDD9D0]">
-            <div>
-              <label className="block text-[11px] text-[#57534E] mb-0.5">A4 কপি</label>
-              <input
-                type="number"
-                min={1}
-                max={40}
-                value={copies}
-                onChange={(e) => setCopies(Math.max(1, Math.min(40, Number(e.target.value) || 1)))}
-                className="w-full px-2 py-1.5 text-xs border border-[#C5BFB3] bg-white"
-              />
+          <div className="pt-2 border-t border-[#DDD9D0] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-[#57534E] uppercase tracking-wider">
+                A4 প্রিন্ট শিট লেআউট
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setPresetKey('passport');
+                  setCopies(28);
+                  setRotateOnSheet(true);
+                  setGapMm(3.5);
+                  setBorderWidth(2);
+                }}
+                className="px-2.5 py-1 text-[11px] font-medium bg-[#1B365D] text-white hover:bg-[#132744] cursor-pointer"
+              >
+                28 Passport on A4 (4×7)
+              </button>
             </div>
-            <div>
-              <label className="block text-[11px] text-[#57534E] mb-0.5">গ্যাপ (mm)</label>
-              <input
-                type="number"
-                min={0}
-                max={15}
-                step="0.5"
-                value={gapMm}
-                onChange={(e) => setGapMm(Math.max(0, Math.min(15, Number(e.target.value) || 0)))}
-                className="w-full px-2 py-1.5 text-xs border border-[#C5BFB3] bg-white"
-              />
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-[11px] text-[#57534E] mb-0.5">A4 কপি</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={40}
+                  value={copies}
+                  onChange={(e) => setCopies(Math.max(1, Math.min(40, Number(e.target.value) || 1)))}
+                  className="w-full px-2 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#57534E] mb-0.5">গ্যাপ (mm)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={15}
+                  step="0.5"
+                  value={gapMm}
+                  onChange={(e) => setGapMm(Math.max(0, Math.min(15, Number(e.target.value) || 0)))}
+                  className="w-full px-2 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#57534E] mb-0.5">বর্ডার ({borderWidth}px)</label>
+                <input
+                  type="range"
+                  min={0}
+                  max={6}
+                  value={borderWidth}
+                  onChange={(e) => setBorderWidth(Number(e.target.value))}
+                  className="w-full mt-1.5"
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-[11px] text-[#57534E] mb-0.5">বর্ডার ({borderWidth}px)</label>
-              <input
-                type="range"
-                min={0}
-                max={6}
-                value={borderWidth}
-                onChange={(e) => setBorderWidth(Number(e.target.value))}
-                className="w-full mt-1.5"
-              />
+
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              <label className="flex items-center gap-1.5 text-xs text-[#1A1A19] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={rotateOnSheet}
+                  onChange={(e) => setRotateOnSheet(e.target.checked)}
+                />
+                Rotate 90° on A4 (4×7 ফিট)
+              </label>
+              <label className="flex items-center gap-1.5 text-xs text-[#1A1A19] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={cutMarks}
+                  onChange={(e) => setCutMarks(e.target.checked)}
+                />
+                Cut Marks
+              </label>
             </div>
           </div>
-
-          <label className="flex items-center gap-2 text-xs text-[#1A1A19] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={cutMarks}
-              onChange={(e) => setCutMarks(e.target.checked)}
-            />
-            Cut Marks (কাটার সুবিধার্থে ক্রপ মার্ক যোগ করুন)
-          </label>
 
           {isNameDate && (
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#DDD9D0]">

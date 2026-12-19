@@ -1258,7 +1258,7 @@ export const DEFAULT_TOOLS_SEED: ToolInput[] = [
     slug: 'voter-slip',
     title: 'নির্বাচন ভোটার স্লিপ মেকার',
     category: 'Online Portals & BD',
-    sectionName: 'BD Portals',
+    sectionName: 'Popular',
     description: 'ভোটার তালিকা থেকে বা ম্যানুয়ালি ভোটার স্লিপ তৈরি ও A4 পেজে ব্যাচ প্রিন্ট করুন।',
     icon: 'ticket',
     accentColor: '#0b6b3a',
@@ -1266,7 +1266,7 @@ export const DEFAULT_TOOLS_SEED: ToolInput[] = [
     toolType: 'builtin',
     externalUrl: '',
     sortOrder: 83,
-    isFeatured: false,
+    isFeatured: true,
     isPublished: true,
   },
   {

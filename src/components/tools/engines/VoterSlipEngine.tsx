@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { downloadBlob, imagesToA4PdfBytes, printHtmlContent } from '../toolHelpers.ts';
+import { downloadBlob, imagesToA4PdfBytes } from '../toolHelpers.ts';
 import {
   parseBangladeshEcPdfFiles,
   parseEcVoterBlocks,
@@ -22,12 +22,48 @@ const SAMPLE_VOTERS: VoterRecord[] = Array.from({ length: 8 }, (_, idx) => ({
   area: '১নং ওয়ার্ড, সদর ইউনিয়ন',
 }));
 
-function fileToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
+async function compressImageToDataUrl(
+  file: File,
+  maxW: number,
+  maxH: number,
+  preserveAlpha = false
+): Promise<string> {
+  const rawUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
     reader.onerror = () => reject(new Error('Failed to read file'));
     reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Failed to decode image'));
+    el.src = rawUrl;
+  });
+
+  const scale = Math.min(maxW / img.width, maxH / img.height, 1);
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return rawUrl;
+  if (!preserveAlpha) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.drawImage(img, 0, 0, w, h);
+  return canvas.toDataURL(preserveAlpha ? 'image/png' : 'image/jpeg', 0.88);
+}
+
+function loadImageElement(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Image load failed'));
+    img.src = src;
   });
 }
 
@@ -126,6 +162,10 @@ export function VoterSlipEngine() {
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfProgress, setPdfProgress] = useState('');
+  const [pageScope, setPageScope] = useState<'all' | 'current' | 'range'>('all');
+  const [rangeStart, setRangeStart] = useState(1);
+  const [rangeEnd, setRangeEnd] = useState(5);
 
   // Mode & Media
   const [slipMode, setSlipMode] = useState<SlipMode>('candidate');
@@ -320,12 +360,24 @@ export function VoterSlipEngine() {
     `;
   }
 
-  function buildAllPagesHtml(): string {
+  function getTargetPageIndices(): number[] {
+    if (pageScope === 'current') return [safePage];
+    if (pageScope === 'range') {
+      const start = Math.max(0, Math.min(totalPages - 1, rangeStart - 1));
+      const end = Math.max(start, Math.min(totalPages - 1, rangeEnd - 1));
+      const indices: number[] = [];
+      for (let i = start; i <= end; i++) indices.push(i);
+      return indices;
+    }
+    return Array.from({ length: totalPages }, (_, i) => i);
+  }
+
+  function buildSelectedPagesHtml(): string {
     const pages: string[] = [];
     const rowsPerPage = slipsPerPage / 2;
     const slipHeightMm = Math.floor((297 - pageMarginMm * 2 - 6) / rowsPerPage);
 
-    for (let p = 0; p < totalPages; p++) {
+    for (const p of getTargetPageIndices()) {
       const slice = voters.slice(p * slipsPerPage, (p + 1) * slipsPerPage);
       const cells = slice
         .map(
@@ -344,23 +396,85 @@ export function VoterSlipEngine() {
   }
 
   function handlePrintAll() {
-    const html = buildAllPagesHtml();
-    printHtmlContent(
-      'নির্বাচন ভোটার স্লিপ প্রিন্ট',
-      html,
-      `@page { size: A4; margin: 0; } body { margin: 0; padding: 0; font-family: '${fontFamily}', 'Hind Siliguri', sans-serif; } .a4-page { width: 210mm; min-height: 297mm; box-sizing: border-box; }`
-    );
+    const html = buildSelectedPagesHtml();
+    const win = window.open('', '_blank', 'width=960,height=740');
+    if (!win) {
+      window.print();
+      return;
+    }
+    win.document.write(`<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <title>নির্বাচন ভোটার স্লিপ প্রিন্ট</title>
+  <style>
+    * { box-sizing: border-box; }
+    @page { size: A4; margin: 0; }
+    body { margin: 0; padding: 0; font-family: ${fontFamily}, 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif; background: #fff; color: #111; }
+    .a4-page { width: 210mm; min-height: 297mm; box-sizing: border-box; }
+  </style>
+</head>
+<body>${html}</body>
+</html>`);
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 60);
   }
 
   async function handleDownloadPdf() {
     setExportingPdf(true);
+    const targetPages = getTargetPageIndices();
     try {
+      const [candImg, symImg, postImg] = await Promise.all([
+        candidatePhoto ? loadImageElement(candidatePhoto).catch(() => null) : Promise.resolve(null),
+        symbolPhoto ? loadImageElement(symbolPhoto).catch(() => null) : Promise.resolve(null),
+        slipMode === 'poster' && posterUrl
+          ? loadImageElement(posterUrl).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
       const pageImages: string[] = [];
       const rowsPerPage = slipsPerPage / 2;
       const pCol = template === 'minimal' ? '#111827' : primaryColor;
       const aCol = template === 'minimal' ? '#111827' : accentColor;
 
-      for (let p = 0; p < totalPages; p++) {
+      const drawImageCover = (
+        ctx: CanvasRenderingContext2D,
+        img: HTMLImageElement,
+        dx: number,
+        dy: number,
+        dw: number,
+        dh: number
+      ) => {
+        const scale = Math.max(dw / img.width, dh / img.height);
+        const sw = dw / scale;
+        const sh = dh / scale;
+        const sx = (img.width - sw) / 2;
+        const sy = (img.height - sh) / 2;
+        ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+      };
+
+      const drawImageContain = (
+        ctx: CanvasRenderingContext2D,
+        img: HTMLImageElement,
+        dx: number,
+        dy: number,
+        dw: number,
+        dh: number
+      ) => {
+        const scale = Math.min(dw / img.width, dh / img.height);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        ctx.drawImage(img, dx + (dw - w) / 2, dy + (dh - h) / 2, w, h);
+      };
+
+      for (let idxPage = 0; idxPage < targetPages.length; idxPage++) {
+        const p = targetPages[idxPage];
+        setPdfProgress(`${idxPage + 1}/${targetPages.length}`);
+        if (idxPage > 0 && idxPage % 5 === 0) {
+          await new Promise((r) => setTimeout(r, 0));
+        }
+
         const slice = voters.slice(p * slipsPerPage, (p + 1) * slipsPerPage);
         const canvas = document.createElement('canvas');
         canvas.width = 1240;
@@ -399,45 +513,86 @@ export function VoterSlipEngine() {
           ctx.lineWidth = 2;
           ctx.strokeRect(sx, sy, sw, sh);
 
-          // Header bar
-          if (template !== 'minimal') {
-            ctx.fillStyle = pCol;
-            ctx.fillRect(sx, sy, sw, 32);
-            ctx.fillStyle = '#ffffff';
+          let bodyTopY = sy;
+
+          if (slipMode === 'poster' && postImg) {
+            const posterH = 128;
+            drawImageCover(ctx, postImg, sx + 1, sy + 1, sw - 2, posterH);
+            ctx.strokeStyle = pCol;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy + posterH);
+            ctx.lineTo(sx + sw, sy + posterH);
+            ctx.stroke();
+            bodyTopY = sy + posterH + 6;
           } else {
-            ctx.fillStyle = '#111827';
+            // Header bar
+            if (template !== 'minimal') {
+              ctx.fillStyle = pCol;
+              ctx.fillRect(sx, sy, sw, 32);
+              ctx.fillStyle = '#ffffff';
+            } else {
+              ctx.fillStyle = '#111827';
+            }
+            ctx.font = `bold ${Math.round(16 * (electionSize / 100))}px ${fontFamily}, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText(electionTitle, sx + sw / 2, sy + 22);
+
+            // Candidate photo (left) & Symbol photo (right)
+            const photoBoxW = 76;
+            const photoBoxH = 88;
+            const photoY = sy + 40;
+            const leftPhotoX = sx + 12;
+            const rightPhotoX = sx + sw - 12 - photoBoxW;
+
+            if (candImg) {
+              drawImageCover(ctx, candImg, leftPhotoX, photoY, photoBoxW, photoBoxH);
+              ctx.strokeStyle = '#cbd5e1';
+              ctx.lineWidth = 1;
+              ctx.strokeRect(leftPhotoX, photoY, photoBoxW, photoBoxH);
+            }
+            if (symImg) {
+              drawImageContain(ctx, symImg, rightPhotoX, photoY, photoBoxW, photoBoxH);
+              ctx.strokeStyle = '#cbd5e1';
+              ctx.lineWidth = 1;
+              ctx.strokeRect(rightPhotoX, photoY, photoBoxW, photoBoxH);
+            }
+
+            // Candidate text center
+            ctx.fillStyle = pCol;
+            ctx.font = `bold ${Math.round(20 * (candidateNameSize / 100))}px ${fontFamily}, sans-serif`;
+            ctx.fillText(candidateName, sx + sw / 2, sy + 60);
+
+            ctx.fillStyle = '#1e293b';
+            ctx.font = `600 ${Math.round(14 * (positionSize / 100))}px ${fontFamily}, sans-serif`;
+            ctx.fillText(positionTitle, sx + sw / 2, sy + 80);
+
+            ctx.fillStyle = aCol;
+            ctx.font = `bold ${Math.round(15 * (symbolNameSize / 100))}px ${fontFamily}, sans-serif`;
+            ctx.fillText(symbolName ? `${symbolName} মার্কায় ভোট দিন` : '... মার্কায় ভোট দিন', sx + sw / 2, sy + 100);
+
+            if (slogan) {
+              ctx.fillStyle = '#475569';
+              ctx.font = `${Math.round(11 * (sloganSize / 100))}px ${fontFamily}, sans-serif`;
+              ctx.fillText(slogan, sx + sw / 2, sy + 117);
+            }
+
+            const dividerY = sy + 134;
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(sx + 6, dividerY);
+            ctx.lineTo(sx + sw - 6, dividerY);
+            ctx.stroke();
+            bodyTopY = dividerY + 6;
           }
-          ctx.font = `bold ${Math.round(16 * (electionSize / 100))}px "${fontFamily}", sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.fillText(electionTitle, sx + sw / 2, sy + 22);
-
-          // Candidate block
-          ctx.fillStyle = pCol;
-          ctx.font = `bold ${Math.round(20 * (candidateNameSize / 100))}px "${fontFamily}", sans-serif`;
-          ctx.fillText(candidateName, sx + sw / 2, sy + 58);
-
-          ctx.fillStyle = '#1e293b';
-          ctx.font = `600 ${Math.round(14 * (positionSize / 100))}px "${fontFamily}", sans-serif`;
-          ctx.fillText(positionTitle, sx + sw / 2, sy + 78);
-
-          ctx.fillStyle = aCol;
-          ctx.font = `bold ${Math.round(15 * (symbolNameSize / 100))}px "${fontFamily}", sans-serif`;
-          ctx.fillText(symbolName ? `${symbolName} মার্কায় ভোট দিন` : '... মার্কায় ভোট দিন', sx + sw / 2, sy + 98);
-
-          // Divider
-          ctx.strokeStyle = '#cbd5e1';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(sx + 6, sy + 112);
-          ctx.lineTo(sx + sw - 6, sy + 112);
-          ctx.stroke();
 
           // Voter details
           ctx.textAlign = 'left';
           ctx.fillStyle = '#111827';
           const vPx = Math.round(14 * (voterFontSize / 100));
-          ctx.font = `${vPx}px "${fontFamily}", sans-serif`;
-          let ly = sy + 134;
+          ctx.font = `${vPx}px ${fontFamily}, sans-serif`;
+          let ly = bodyTopY + vPx + 4;
           const step = vPx + 7;
 
           if (fields.serial || fields.voterNo) {
@@ -459,8 +614,20 @@ export function VoterSlipEngine() {
             ctx.fillText(`মাতা: ${v.mother || '—'}`, sx + 12, ly);
             ly += step;
           }
+          if (fields.occupation && v.occupation) {
+            ctx.fillText(`পেশা: ${v.occupation}`, sx + 12, ly);
+            ly += step;
+          }
+          if (fields.dob && v.dob) {
+            ctx.fillText(`জন্ম তারিখ: ${v.dob}`, sx + 12, ly);
+            ly += step;
+          }
           if (fields.address) {
             ctx.fillText(`ঠিকানা: ${v.address || '—'}`, sx + 12, ly);
+            ly += step;
+          }
+          if (fields.area && (v.area || voterAreaText)) {
+            ctx.fillText(`এলাকা: ${v.area || voterAreaText}`, sx + 12, ly);
           }
 
           // Footer appeal
@@ -471,11 +638,11 @@ export function VoterSlipEngine() {
           ctx.stroke();
           ctx.textAlign = 'center';
           ctx.fillStyle = pCol;
-          ctx.font = `600 ${Math.round(13 * (appealSize / 100))}px "${fontFamily}", sans-serif`;
+          ctx.font = `600 ${Math.round(13 * (appealSize / 100))}px ${fontFamily}, sans-serif`;
           ctx.fillText(appealText, sx + sw / 2, sy + sh - 9);
         });
 
-        pageImages.push(canvas.toDataURL('image/jpeg', 0.94));
+        pageImages.push(canvas.toDataURL('image/jpeg', 0.92));
       }
 
       if (pageImages.length > 0) {
@@ -484,6 +651,7 @@ export function VoterSlipEngine() {
       }
     } finally {
       setExportingPdf(false);
+      setPdfProgress('');
     }
   }
 
@@ -668,7 +836,7 @@ export function VoterSlipEngine() {
               accept="image/*"
               onChange={async (e) => {
                 const f = e.target.files?.[0];
-                if (f) setPosterUrl(await fileToDataUrl(f));
+                if (f) setPosterUrl(await compressImageToDataUrl(f, 900, 280, false));
               }}
               className="text-xs"
             />
@@ -689,7 +857,7 @@ export function VoterSlipEngine() {
                     accept="image/*"
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
-                      if (f) setCandidatePhoto(await fileToDataUrl(f));
+                      if (f) setCandidatePhoto(await compressImageToDataUrl(f, 300, 340, false));
                     }}
                     className="hidden"
                   />
@@ -711,7 +879,7 @@ export function VoterSlipEngine() {
                     accept="image/*"
                     onChange={async (e) => {
                       const f = e.target.files?.[0];
-                      if (f) setSymbolPhoto(await fileToDataUrl(f));
+                      if (f) setSymbolPhoto(await compressImageToDataUrl(f, 300, 340, true));
                     }}
                     className="hidden"
                   />
@@ -1012,6 +1180,38 @@ export function VoterSlipEngine() {
               </div>
             )}
 
+            <select
+              value={pageScope}
+              onChange={(e) => setPageScope(e.target.value as 'all' | 'current' | 'range')}
+              className="px-2.5 py-2 text-xs border border-[#C5BFB3] bg-white"
+            >
+              <option value="all">সব পাতা ({totalPages})</option>
+              <option value="current">শুধু বর্তমান পাতা ({safePage + 1})</option>
+              <option value="range">নির্দিষ্ট রেঞ্জ</option>
+            </select>
+
+            {pageScope === 'range' && (
+              <div className="flex items-center gap-1 text-xs">
+                <input
+                  type="number"
+                  min={1}
+                  max={totalPages}
+                  value={rangeStart}
+                  onChange={(e) => setRangeStart(Math.max(1, Number(e.target.value) || 1))}
+                  className="w-14 px-1.5 py-1.5 border border-[#C5BFB3] bg-white text-center"
+                />
+                <span>–</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={totalPages}
+                  value={rangeEnd}
+                  onChange={(e) => setRangeEnd(Math.max(1, Number(e.target.value) || 1))}
+                  className="w-14 px-1.5 py-1.5 border border-[#C5BFB3] bg-white text-center"
+                />
+              </div>
+            )}
+
             <button
               type="button"
               onClick={handlePrintAll}
@@ -1025,7 +1225,7 @@ export function VoterSlipEngine() {
               onClick={() => void handleDownloadPdf()}
               className="px-4 py-2 text-xs font-medium bg-[#166534] text-white hover:bg-[#14532d] disabled:opacity-50 cursor-pointer"
             >
-              {exportingPdf ? 'PDF তৈরি হচ্ছে...' : 'PDF ডাউনলোড করুন'}
+              {exportingPdf ? `PDF তৈরি হচ্ছে (${pdfProgress})...` : 'PDF ডাউনলোড করুন'}
             </button>
           </div>
         </div>

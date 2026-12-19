@@ -204,8 +204,9 @@ export function VoterSlipEngine() {
           'এই PDF-টি স্ক্যান করা ছবি (Image-only) হওয়ায় টেক্সট পাওয়া যায়নি। "বাল্ক টেক্সট / CSV ইমপোর্ট" থেকে কপি-পেস্ট বা ম্যানুয়ালি ভোটার যোগ করুন।'
         );
       }
-    } catch {
-      setPdfNotice('PDF পড়তে সমস্যা হয়েছে। ম্যানুয়াল বা বাল্ক এন্ট্রি ব্যবহার করুন।');
+    } catch (err) {
+      const detail = err instanceof Error ? ` (${err.message})` : '';
+      setPdfNotice(`PDF পড়তে সমস্যা হয়েছে${detail}। ম্যানুয়াল বা বাল্ক এন্ট্রি ব্যবহার করুন।`);
     }
   }
 

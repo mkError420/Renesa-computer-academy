@@ -1,6 +1,9 @@
 Options -Indexes
 RewriteEngine On
 
+# Ensure ES module workers (.mjs) are served with JavaScript MIME type
+AddType application/javascript .mjs
+
 # Preserve Authorization: Bearer token header across CGI/FastCGI/PHP-FPM
 RewriteCond %{HTTP:Authorization} .
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

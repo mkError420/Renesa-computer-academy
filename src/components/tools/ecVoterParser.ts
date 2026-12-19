@@ -1,7 +1,27 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+let workerInitialized = false;
+
+async function ensurePdfWorker(): Promise<void> {
+  if (workerInitialized) return;
+  try {
+    // Wrap worker in a Blob with explicit text/javascript MIME so shared hosts
+    // (like InfinityFree/cPanel) that serve .mjs as text/plain do not block it.
+    const res = await fetch(pdfWorkerUrl);
+    if (res.ok) {
+      const code = await res.text();
+      const blobUrl = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      pdfjsLib.GlobalWorkerOptions.workerSrc = blobUrl;
+      workerInitialized = true;
+      return;
+    }
+  } catch {
+    // Fallback to direct URL or in-memory worker below
+  }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+  workerInitialized = true;
+}
 
 export interface ParsedVoterRecord {
   id: string;
@@ -106,14 +126,25 @@ function normalizeEcText(raw: string): string {
     [/Ï/g, 'ে'],
   ];
 
-  // Only apply legacy glyph cleanup if legacy markers are present
+  // Always apply legacy glyph cleanup if any legacy markers are present
   if (/[ÏĥėĺƁƣŘħŒûŞşĔēŌŇ×ÙĽĴŮË]/.test(text)) {
     for (const [pattern, replacement] of directReplacements) {
       text = text.replace(pattern, replacement);
     }
-    // Reorder pre-base Bengali vowel signs (ি, ে, ৈ) that appear before a consonant
-    text = text.replace(/([\u09BF\u09C7\u09C8])([\u0995-\u09B9\u09DC-\u09DF](?:\u09CD[\u0995-\u09B9\u09DC-\u09DF])*)/g, '$2$1');
   }
+
+  // Always fix pre-base Bengali vowel signs (ি, ে, ৈ) that appear before a consonant/conjunct
+  text = text.replace(
+    /([\u09BF\u09C7\u09C8])\s*([\u0995-\u09B9\u09DC-\u09DF](?:\u09CD[\u0995-\u09B9\u09DC-\u09DF])*)/g,
+    '$2$1'
+  );
+
+  // Normalize common label variants after reordering
+  text = text
+    .replace(/িপতা\s*[:：]/g, 'পিতা:')
+    .replace(/িঠকানা\s*[:：]/g, 'ঠিকানা:')
+    .replace(/Ïপশা\s*[:：]/g, 'পেশা:')
+    .replace(/তািরখ\s*[:：]/g, 'তারিখ:');
 
   return text;
 }
@@ -122,6 +153,7 @@ interface TextItemBox {
   str: string;
   x: number;
   y: number;
+  w: number;
 }
 
 function itemsToLines(items: TextItemBox[]): string[] {
@@ -142,14 +174,45 @@ function itemsToLines(items: TextItemBox[]): string[] {
     }
   }
 
-  return lines.map((line) =>
-    line.parts
-      .sort((a, b) => a.x - b.x)
-      .map((p) => p.str)
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-  );
+  return lines.map((line) => {
+    const ordered = [...line.parts].sort((a, b) => a.x - b.x);
+    let out = '';
+    for (let i = 0; i < ordered.length; i++) {
+      const curr = ordered[i];
+      if (i > 0) {
+        const prev = ordered[i - 1];
+        const gap = curr.x - (prev.x + prev.w);
+        if (gap > 2.2) {
+          out += ' ';
+        }
+      }
+      out += curr.str;
+    }
+    return out.replace(/\s+/g, ' ').trim();
+  });
+}
+
+function detectColumnBounds(items: TextItemBox[], pageWidth: number): [number, number] {
+  const anchorXs = items
+    .filter((i) => /^[০-৯0-9]{1,5}\./.test(i.str.trim()))
+    .map((i) => i.x)
+    .sort((a, b) => a - b);
+
+  const clusters: number[] = [];
+  for (const x of anchorXs) {
+    if (clusters.length === 0 || x - clusters[clusters.length - 1] > pageWidth * 0.14) {
+      clusters.push(x);
+    }
+  }
+
+  if (clusters.length >= 3) {
+    return [clusters[1] - 4, clusters[2] - 4];
+  }
+  if (clusters.length === 2) {
+    const step = clusters[1] - clusters[0];
+    return [clusters[1] - 4, clusters[1] + step - 4];
+  }
+  return [pageWidth * 0.34, pageWidth * 0.65];
 }
 
 /**
@@ -157,6 +220,7 @@ function itemsToLines(items: TextItemBox[]): string[] {
  * on each page so voter blocks never interleave across columns.
  */
 export async function parseBangladeshEcPdfFiles(files: File[]): Promise<EcPdfParseResult> {
+  await ensurePdfWorker();
   const allColumnBlocks: string[] = [];
   let detectedArea = '';
 
@@ -178,6 +242,7 @@ export async function parseBangladeshEcPdfFiles(files: File[]): Promise<EcPdfPar
           str: rawItem.str,
           x: transform[4],
           y: transform[5],
+          w: 'width' in rawItem ? rawItem.width : 0,
         });
       }
 
@@ -195,9 +260,8 @@ export async function parseBangladeshEcPdfFiles(files: File[]): Promise<EcPdfPar
         }
       }
 
-      // Split page into 3 vertical column bands (standard EC 3-column voter list)
-      const col1End = viewport.width * 0.34;
-      const col2End = viewport.width * 0.67;
+      // Split page into 3 vertical column bands using detected anchor X coordinates
+      const [col1End, col2End] = detectColumnBounds(items, viewport.width);
 
       const col1 = itemsToLines(items.filter((i) => i.x < col1End));
       const col2 = itemsToLines(items.filter((i) => i.x >= col1End && i.x < col2End));

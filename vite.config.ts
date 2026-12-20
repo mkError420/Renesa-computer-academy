@@ -25,6 +25,24 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          // Ensure ES2025 Iterator / Promise.withResolvers / getOrInsertComputed exist in older browsers inside pdf.worker
+          const assetsDir = path.resolve(distDir, 'assets');
+          if (fs.existsSync(assetsDir)) {
+            const workerShim =
+              'if(typeof globalThis.Iterator==="undefined"){globalThis.Iterator=function(){};globalThis.Iterator.prototype=Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()))||{};}' +
+              'if(typeof Promise.withResolvers!=="function"){Promise.withResolvers=function(){var a,b;var p=new Promise(function(r,j){a=r;b=j;});return{promise:p,resolve:a,reject:b};};}' +
+              'if(typeof Map.prototype.getOrInsertComputed!=="function"){Map.prototype.getOrInsertComputed=function(k,c){if(this.has(k))return this.get(k);var v=c(k);this.set(k,v);return v;};}' +
+              'if(typeof WeakMap.prototype.getOrInsertComputed!=="function"){WeakMap.prototype.getOrInsertComputed=function(k,c){if(this.has(k))return this.get(k);var v=c(k);this.set(k,v);return v;};}\n';
+            for (const entry of fs.readdirSync(assetsDir)) {
+              if (entry.startsWith('pdf.worker.') && (entry.endsWith('.mjs') || entry.endsWith('.js'))) {
+                const workerPath = path.join(assetsDir, entry);
+                const content = fs.readFileSync(workerPath, 'utf8');
+                if (!content.includes('typeof globalThis.Iterator==="undefined"')) {
+                  fs.writeFileSync(workerPath, workerShim + content, 'utf8');
+                }
+              }
+            }
+          }
         },
       },
     ],

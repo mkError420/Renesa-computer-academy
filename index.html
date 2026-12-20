@@ -24,6 +24,46 @@
   </head>
   <body class="bg-[#F8F7F4] text-[#1A1A19] antialiased selection:bg-[#1B365D] selection:text-white">
     <div id="root"></div>
+    <script>
+      (function () {
+        if (typeof globalThis.Iterator === 'undefined') {
+          function IteratorShim() {}
+          IteratorShim.prototype = Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]())) || {};
+          globalThis.Iterator = IteratorShim;
+        }
+        if (typeof globalThis.Iterator.prototype.join !== 'function') {
+          globalThis.Iterator.prototype.join = function (sep) {
+            return Array.from(this).join(sep);
+          };
+        }
+        if (typeof Promise.withResolvers !== 'function') {
+          Promise.withResolvers = function () {
+            var resolve, reject;
+            var promise = new Promise(function (res, rej) {
+              resolve = res;
+              reject = rej;
+            });
+            return { promise: promise, resolve: resolve, reject: reject };
+          };
+        }
+        if (typeof Map.prototype.getOrInsertComputed !== 'function') {
+          Map.prototype.getOrInsertComputed = function (key, callback) {
+            if (this.has(key)) return this.get(key);
+            var value = callback(key);
+            this.set(key, value);
+            return value;
+          };
+        }
+        if (typeof WeakMap.prototype.getOrInsertComputed !== 'function') {
+          WeakMap.prototype.getOrInsertComputed = function (key, callback) {
+            if (this.has(key)) return this.get(key);
+            var value = callback(key);
+            this.set(key, value);
+            return value;
+          };
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

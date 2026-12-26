@@ -1,0 +1,242 @@
+[
+  {
+    "title": "জাতীয় তথ্য বাতায়ন",
+    "category": "জাতীয় ও ই-সেবা",
+    "url": "https://bangladesh.gov.bd",
+    "description": "বাংলাদেশ সরকারের সকল মন্ত্রণালয়, দপ্তর ও জেলা-উপজেলা তথ্য পোর্টাল।",
+    "icon": "globe",
+    "accentColor": "#0f766e",
+    "sortOrder": 1,
+    "isPublished": true
+  },
+  {
+    "title": "মাইগভ (myGov)",
+    "category": "জাতীয় ও ই-সেবা",
+    "url": "https://www.mygov.bd",
+    "description": "এক ঠিকানায় সরকারের সকল অনলাইন সেবা ও আবেদনের কেন্দ্রীয় প্ল্যাটফর্ম।",
+    "icon": "landmark",
+    "accentColor": "#1b365d",
+    "sortOrder": 2,
+    "isPublished": true
+  },
+  {
+    "title": "জাতীয় পরিচয়পত্র (NID) সেবা",
+    "category": "পরিচয়পত্র ও জন্ম নিবন্ধন",
+    "url": "https://services.nidw.gov.bd",
+    "description": "নতুন এনআইডি আবেদন, সংশোধন, রি-ইস্যু এবং অনলাইন কপি ডাউনলোড।",
+    "icon": "id-card",
+    "accentColor": "#166534",
+    "sortOrder": 3,
+    "isPublished": true
+  },
+  {
+    "title": "জন্ম ও মৃত্যু নিবন্ধন (BDRIS)",
+    "category": "পরিচয়পত্র ও জন্ম নিবন্ধন",
+    "url": "https://bdris.gov.bd",
+    "description": "নতুন জন্ম/মৃত্যু নিবন্ধন আবেদন, তথ্য যাচাই ও সংশোধন সেবা।",
+    "icon": "file-badge",
+    "accentColor": "#047857",
+    "sortOrder": 4,
+    "isPublished": true
+  },
+  {
+    "title": "প্রত্যয়ন (Prottoyon)",
+    "category": "পরিচয়পত্র ও জন্ম নিবন্ধন",
+    "url": "https://prottoyon.gov.bd",
+    "description": "নাগরিকত্ব, চারিত্রিক, ওয়ারিশান ও ইউনিয়ন পরিষদের অনলাইন সনদপত্র।",
+    "icon": "badge-check",
+    "accentColor": "#0d9488",
+    "sortOrder": 5,
+    "isPublished": true
+  },
+  {
+    "title": "ই-পাসপোর্ট পোর্টাল",
+    "category": "পাসপোর্ট ও পুলিশ",
+    "url": "https://www.epassport.gov.bd",
+    "description": "নতুন ই-পাসপোর্ট আবেদন, ফি প্রদান ও ডেলিভারি স্ট্যাটাস যাচাই।",
+    "icon": "book-open",
+    "accentColor": "#1d4ed8",
+    "sortOrder": 6,
+    "isPublished": true
+  },
+  {
+    "title": "পুলিশ ক্লিয়ারেন্স সার্টিফিকেট",
+    "category": "পাসপোর্ট ও পুলিশ",
+    "url": "https://pcc.police.gov.bd",
+    "description": "বিদেশ গমন বা চাকরির জন্য অনলাইন পুলিশ ক্লিয়ারেন্স আবেদন ও যাচাই।",
+    "icon": "shield-check",
+    "accentColor": "#1e3a8a",
+    "sortOrder": 7,
+    "isPublished": true
+  },
+  {
+    "title": "অনলাইন জিডি (Online GD)",
+    "category": "পাসপোর্ট ও পুলিশ",
+    "url": "https://gd.police.gov.bd",
+    "description": "হারানো জিনিসপত্র বা সাধারণ ডায়েরির জন্য বাংলাদেশ পুলিশের অনলাইন সেবা।",
+    "icon": "shield-alert",
+    "accentColor": "#3730a3",
+    "sortOrder": 8,
+    "isPublished": true
+  },
+  {
+    "title": "ই-নামজারি (Land Mutation)",
+    "category": "ভূমি ও খতিয়ান",
+    "url": "https://mutation.land.gov.bd",
+    "description": "জমির অনলাইন নামজারি আবেদন, শুনানির তারিখ ও খতিয়ান ট্র্যাকিং।",
+    "icon": "map",
+    "accentColor": "#15803d",
+    "sortOrder": 9,
+    "isPublished": true
+  },
+  {
+    "title": "ই-পর্চা / খতিয়ান অনুসন্ধান",
+    "category": "ভূমি ও খতিয়ান",
+    "url": "https://eporcha.gov.bd",
+    "description": "সিএস, এসএ, আরএস, বিএস খতিয়ান ও মৌজা ম্যাপ অনুসন্ধান ও আবেদন।",
+    "icon": "file-search",
+    "accentColor": "#0f766e",
+    "sortOrder": 10,
+    "isPublished": true
+  },
+  {
+    "title": "ভূমি উন্নয়ন কর (LDTax)",
+    "category": "ভূমি ও খতিয়ান",
+    "url": "https://ldtax.gov.bd",
+    "description": "অনলাইনে জমির খাজনা পরিশোধ ও দাখিলা সংগ্রহ।",
+    "icon": "receipt",
+    "accentColor": "#166534",
+    "sortOrder": 11,
+    "isPublished": true
+  },
+  {
+    "title": "ই-টিন (e-TIN / NBR)",
+    "category": "কর ও টিন",
+    "url": "https://secure.incometax.gov.bd",
+    "description": "নতুন টিআইএন রেজিস্ট্রেশন ও সার্টিফিকেট ডাউনলোড (এনবিআর)।",
+    "icon": "file-text",
+    "accentColor": "#b45309",
+    "sortOrder": 12,
+    "isPublished": true
+  },
+  {
+    "title": "আয়কর ই-রিটার্ন (e-Return)",
+    "category": "কর ও টিন",
+    "url": "https://etaxnbr.gov.bd",
+    "description": "অনলাইনে আয়কর রিটার্ন দাখিল ও প্রাপ্তি স্বীকারপত্র সংগ্রহ।",
+    "icon": "calculator",
+    "accentColor": "#92400e",
+    "sortOrder": 13,
+    "isPublished": true
+  },
+  {
+    "title": "ভ্যাট অনলাইন (NBR VAT)",
+    "category": "কর ও টিন",
+    "url": "https://vat.gov.bd",
+    "description": "ব্যবসা প্রতিষ্ঠানের BIN নিবন্ধন ও ভ্যাট রিটার্ন দাখিল।",
+    "icon": "dollar-sign",
+    "accentColor": "#a16207",
+    "sortOrder": 14,
+    "isPublished": true
+  },
+  {
+    "title": "শিক্ষা বোর্ড ফলাফল",
+    "category": "শিক্ষা ও ফলাফল",
+    "url": "http://www.educationboardresults.gov.bd",
+    "description": "এসএসসি, এইচএসসি, জেএসসি ও সমমান পরীক্ষার ফলাফল।",
+    "icon": "graduation-cap",
+    "accentColor": "#4338ca",
+    "sortOrder": 15,
+    "isPublished": true
+  },
+  {
+    "title": "জাতীয় বিশ্ববিদ্যালয় (NU)",
+    "category": "শিক্ষা ও ফলাফল",
+    "url": "https://www.nu.ac.bd",
+    "description": "অনার্স, ডিগ্রি ও মাস্টার্স ভর্তি, নোটিশ ও ফলাফল পোর্টাল।",
+    "icon": "book-check",
+    "accentColor": "#1e40af",
+    "sortOrder": 16,
+    "isPublished": true
+  },
+  {
+    "title": "একাদশ শ্রেণি ভর্তি",
+    "category": "শিক্ষা ও ফলাফল",
+    "url": "https://xiclassadmission.gov.bd",
+    "description": "এসএসসি উত্তীর্ণ শিক্ষার্থীদের কলেজ ভর্তির সরকারি অনলাইন পোর্টাল।",
+    "icon": "clipboard-list",
+    "accentColor": "#4f46e5",
+    "sortOrder": 17,
+    "isPublished": true
+  },
+  {
+    "title": "BRTA সার্ভিস পোর্টাল",
+    "category": "যানবাহন ও ভ্রমণ",
+    "url": "https://bsp.brta.gov.bd",
+    "description": "ড্রাইভিং লাইসেন্স, লার্নার কার্ড, গাড়ির রেজিস্ট্রেশন ও ফিটনেস সেবা।",
+    "icon": "credit-card",
+    "accentColor": "#be123c",
+    "sortOrder": 18,
+    "isPublished": true
+  },
+  {
+    "title": "বাংলাদেশ রেলওয়ে ই-টিকিট",
+    "category": "যানবাহন ও ভ্রমণ",
+    "url": "https://eticket.railway.gov.bd",
+    "description": "অনলাইনে ট্রেনের টিকিট বুকিং ও সময়সূচি যাচাই।",
+    "icon": "plane",
+    "accentColor": "#047857",
+    "sortOrder": 19,
+    "isPublished": true
+  },
+  {
+    "title": "টেলিটক সরকারি চাকরি (All Jobs)",
+    "category": "চাকরি ও আবেদন",
+    "url": "https://alljobs.teletalk.com.bd",
+    "description": "সরকারি ও স্বায়ত্তশাসিত প্রতিষ্ঠানের চাকরির আবেদন ও প্রবেশপত্র।",
+    "icon": "briefcase",
+    "accentColor": "#0f766e",
+    "sortOrder": 20,
+    "isPublished": true
+  },
+  {
+    "title": "বাংলাদেশ পাবলিক সার্ভিস কমিশন (BPSC)",
+    "category": "চাকরি ও আবেদন",
+    "url": "https://bpsc.gov.bd",
+    "description": "বিসিএস ও নন-ক্যাডার নিয়োগ বিজ্ঞপ্তি, সিলেবাস ও ফলাফল।",
+    "icon": "file-check",
+    "accentColor": "#1b365d",
+    "sortOrder": 21,
+    "isPublished": true
+  },
+  {
+    "title": "BMET (জনশক্তি কর্মসংস্থান)",
+    "category": "চাকরি ও আবেদন",
+    "url": "https://www.bmet.gov.bd",
+    "description": "বৈদেশিক কর্মসংস্থান নিবন্ধন ও প্রবাসী কল্যাণ সেবা।",
+    "icon": "globe-2",
+    "accentColor": "#0369a1",
+    "sortOrder": 22,
+    "isPublished": true
+  },
+  {
+    "title": "বাংলাদেশ ডাক বিভাগ",
+    "category": "অন্যান্য সরকারি সেবা",
+    "url": "https://www.bangladeshpost.gov.bd",
+    "description": "পার্সেল ট্র্যাকিং, ই-পোস্ট ও ডাকঘর সঞ্চয় সেবা।",
+    "icon": "mail",
+    "accentColor": "#b91c1c",
+    "sortOrder": 23,
+    "isPublished": true
+  },
+  {
+    "title": "ই-জিপি (e-GP টেন্ডার)",
+    "category": "অন্যান্য সরকারি সেবা",
+    "url": "https://www.eprocure.gov.bd",
+    "description": "বাংলাদেশ সরকারের ইলেকট্রনিক সরকারি ক্রয় ও টেন্ডার পোর্টাল।",
+    "icon": "files",
+    "accentColor": "#334155",
+    "sortOrder": 24,
+    "isPublished": true
+  }
+]

@@ -18,6 +18,7 @@ import type {
   CertificateVerificationResponse,
   JobCategory,
   JobCircular,
+  OnlineServiceItem,
   PublicOverviewResponse,
   ServiceItem,
   SiteSettings,
@@ -33,11 +34,13 @@ import type {
   AboutPageInput,
   AboutTeamMemberInput,
   JobCircularInput,
+  OnlineServiceInput,
   ServiceInput,
   SettingsInput,
   ToolInput,
   TopicInput,
 } from './validation.ts';
+import { DEFAULT_ONLINE_SERVICES_SEED } from './onlineServicesSeed.ts';
 import { DEFAULT_TOOLS_SEED } from './toolsSeed.ts';
 import {
   DEFAULT_ABOUT_CONTENT,
@@ -183,6 +186,36 @@ interface ToolAccessUserRow {
   notes: string;
   created_at: string;
   updated_at: string;
+}
+
+interface OnlineServiceRow {
+  id: number;
+  title: string;
+  category: string;
+  url: string;
+  description: string;
+  icon: string;
+  accent_color: string;
+  sort_order: number;
+  is_published: number;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapOnlineServiceRow(row: OnlineServiceRow): OnlineServiceItem {
+  return {
+    id: row.id,
+    title: row.title,
+    category: row.category,
+    url: row.url,
+    description: row.description || '',
+    icon: row.icon || 'globe',
+    accentColor: row.accent_color || '#0f766e',
+    sortOrder: row.sort_order,
+    isPublished: row.is_published === 1,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
 }
 
 function mapToolAccessUserRow(row: ToolAccessUserRow): ToolAccessUser {
@@ -504,6 +537,23 @@ export function createDatabase(dbFilePath?: string) {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS online_services (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL,
+      url TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      icon TEXT NOT NULL DEFAULT 'globe',
+      accent_color TEXT NOT NULL DEFAULT '#0f766e',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      is_published INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_online_services_published_order
+      ON online_services(is_published, sort_order, id);
 
     CREATE TABLE IF NOT EXISTS verification_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -831,6 +881,26 @@ export function createDatabase(dbFilePath?: string) {
     WHERE id = ?
   `);
   const stmtDeleteToolAccessUser = sqlite.prepare('DELETE FROM tool_access_users WHERE id = ?');
+
+  const stmtListPublishedOnlineServices = sqlite.prepare(
+    'SELECT * FROM online_services WHERE is_published = 1 ORDER BY sort_order ASC, id ASC'
+  );
+  const stmtListAllOnlineServices = sqlite.prepare(
+    'SELECT * FROM online_services ORDER BY sort_order ASC, id ASC'
+  );
+  const stmtGetOnlineServiceById = sqlite.prepare('SELECT * FROM online_services WHERE id = ?');
+  const stmtInsertOnlineService = sqlite.prepare(`
+    INSERT INTO online_services (
+      title, category, url, description, icon, accent_color, sort_order, is_published, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+  `);
+  const stmtUpdateOnlineService = sqlite.prepare(`
+    UPDATE online_services
+    SET title = ?, category = ?, url = ?, description = ?, icon = ?, accent_color = ?,
+        sort_order = ?, is_published = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `);
+  const stmtDeleteOnlineService = sqlite.prepare('DELETE FROM online_services WHERE id = ?');
 
   const claimInitialAdminTx = sqlite.transaction((email: string, passwordHash: string) => {
     const existing = stmtCountAdmins.get() as { count: number };
@@ -1431,6 +1501,70 @@ export function createDatabase(dbFilePath?: string) {
       return result.changes > 0;
     },
 
+    // Online Services (Bangladesh Government Portals Directory)
+    listOnlineServices(
+      includeUnpublished = false,
+      filters?: { category?: string; q?: string }
+    ): OnlineServiceItem[] {
+      const rows = (
+        includeUnpublished
+          ? stmtListAllOnlineServices.all()
+          : stmtListPublishedOnlineServices.all()
+      ) as OnlineServiceRow[];
+      const items = rows.map(mapOnlineServiceRow);
+      const cat = filters?.category?.trim().toLocaleLowerCase();
+      const needle = filters?.q?.trim().toLocaleLowerCase();
+      return items.filter((item) => {
+        if (cat && cat !== 'all' && cat !== 'সব সেবা' && item.category.toLocaleLowerCase() !== cat) {
+          return false;
+        }
+        if (needle) {
+          const hay = `${item.title} ${item.category} ${item.description} ${item.url}`.toLocaleLowerCase();
+          if (!hay.includes(needle)) return false;
+        }
+        return true;
+      });
+    },
+
+    getOnlineServiceById(id: number): OnlineServiceItem | null {
+      const row = stmtGetOnlineServiceById.get(id) as OnlineServiceRow | undefined;
+      return row ? mapOnlineServiceRow(row) : null;
+    },
+
+    createOnlineService(input: OnlineServiceInput): OnlineServiceItem {
+      const res = stmtInsertOnlineService.run(
+        input.title,
+        input.category,
+        input.url,
+        input.description,
+        input.icon,
+        input.accentColor,
+        input.sortOrder,
+        input.isPublished ? 1 : 0
+      );
+      return this.getOnlineServiceById(Number(res.lastInsertRowid))!;
+    },
+
+    updateOnlineService(id: number, input: OnlineServiceInput): OnlineServiceItem | null {
+      if (!this.getOnlineServiceById(id)) return null;
+      stmtUpdateOnlineService.run(
+        input.title,
+        input.category,
+        input.url,
+        input.description,
+        input.icon,
+        input.accentColor,
+        input.sortOrder,
+        input.isPublished ? 1 : 0,
+        id
+      );
+      return this.getOnlineServiceById(id);
+    },
+
+    deleteOnlineService(id: number): boolean {
+      return stmtDeleteOnlineService.run(id).changes > 0;
+    },
+
     // Dashboard & Audit Logs
     getRecentVerifications(limit: number = 12): VerificationLogItem[] {
       const rows = stmtRecentVerificationLogs.all(limit) as VerificationLogRow[];
@@ -1989,6 +2123,29 @@ function seedInitialData(sqlite: Database.Database) {
           item.isPublished ? 1 : 0
         );
       }
+    }
+  }
+
+  const onlineServicesCount = (
+    sqlite.prepare('SELECT COUNT(*) AS c FROM online_services').get() as { c: number }
+  ).c;
+  if (onlineServicesCount === 0) {
+    const insertOnline = sqlite.prepare(`
+      INSERT INTO online_services (
+        title, category, url, description, icon, accent_color, sort_order, is_published
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const item of DEFAULT_ONLINE_SERVICES_SEED) {
+      insertOnline.run(
+        item.title,
+        item.category,
+        item.url,
+        item.description,
+        item.icon,
+        item.accentColor,
+        item.sortOrder,
+        item.isPublished ? 1 : 0
+      );
     }
   }
 }

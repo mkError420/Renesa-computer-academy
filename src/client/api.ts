@@ -17,6 +17,8 @@ import type {
   JobCategory,
   JobCircular,
   JobCircularInput,
+  OnlineServiceInput,
+  OnlineServiceItem,
   PublicOverviewResponse,
   ServiceItem,
   SiteSettings,
@@ -105,6 +107,14 @@ export function fetchPublicTools(filters?: { category?: string; q?: string }): P
   if (filters?.q) params.set('q', filters.q);
   const qs = params.toString() ? `?${params.toString()}` : '';
   return requestJson(`/api/tools${qs}`);
+}
+
+export function fetchPublicOnlineServices(filters?: { category?: string; q?: string }): Promise<OnlineServiceItem[]> {
+  const params = new URLSearchParams();
+  if (filters?.category) params.set('category', filters.category);
+  if (filters?.q) params.set('q', filters.q);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  return requestJson(`/api/online-services${qs}`);
 }
 
 export function fetchToolAuthStatus(token?: string | null): Promise<ToolAuthStatus> {
@@ -400,6 +410,22 @@ export function updateAdminToolUser(
 
 export function deleteAdminToolUser(token: string, id: number): Promise<{ deleted: boolean; id: number }> {
   return requestJson(`/api/admin/tool-users/${id}`, { method: 'DELETE' }, token);
+}
+
+export function fetchAdminOnlineServices(token: string): Promise<OnlineServiceItem[]> {
+  return requestJson('/api/admin/online-services', {}, token);
+}
+
+export function createAdminOnlineService(token: string, payload: OnlineServiceInput): Promise<OnlineServiceItem> {
+  return requestJson('/api/admin/online-services', { method: 'POST', body: JSON.stringify(payload) }, token);
+}
+
+export function updateAdminOnlineService(token: string, id: number, payload: OnlineServiceInput): Promise<OnlineServiceItem> {
+  return requestJson(`/api/admin/online-services/${id}`, { method: 'PUT', body: JSON.stringify(payload) }, token);
+}
+
+export function deleteAdminOnlineService(token: string, id: number): Promise<{ deleted: boolean; id: number }> {
+  return requestJson(`/api/admin/online-services/${id}`, { method: 'DELETE' }, token);
 }
 
 export function fetchAdminBackups(token: string): Promise<BackupRecord[]> {

@@ -12,6 +12,7 @@ import {
   fetchAdminCertificates,
   fetchAdminDashboard,
   fetchAdminJobs,
+  fetchAdminOnlineServices,
   fetchAdminServices,
   fetchAdminSettings,
   fetchAdminTopics,
@@ -27,6 +28,7 @@ import type {
   BackupRecord,
   CertificateRecord,
   JobCircular,
+  OnlineServiceItem,
   ServiceItem,
   SiteSettings,
   TrainingTopic,
@@ -37,12 +39,13 @@ import { AboutManager } from './admin/AboutManager.tsx';
 import { AdminsManager } from './admin/AdminsManager.tsx';
 import { CertificatesManager } from './admin/CertificatesManager.tsx';
 import { JobsManager } from './admin/JobsManager.tsx';
+import { OnlineServicesManager } from './admin/OnlineServicesManager.tsx';
 import { ServicesManager } from './admin/ServicesManager.tsx';
 import { BackupsManager, SettingsManager } from './admin/SettingsAndBackups.tsx';
 import { TopicsManager } from './admin/TopicsManager.tsx';
 import { ToolsManager } from './admin/ToolsManager.tsx';
 
-type AdminTab = 'overview' | 'services' | 'tools' | 'topics' | 'certificates' | 'jobs' | 'about' | 'admins' | 'settings' | 'backups';
+type AdminTab = 'overview' | 'services' | 'tools' | 'onlineServices' | 'topics' | 'certificates' | 'jobs' | 'about' | 'admins' | 'settings' | 'backups';
 
 interface AdminDashboardPageProps {
   token: string | null;
@@ -55,6 +58,7 @@ const SIDEBAR_TABS: Array<{ id: AdminTab; label: string }> = [
   { id: 'overview', label: 'একনজরে' },
   { id: 'services', label: 'সেবাসমূহ' },
   { id: 'tools', label: 'অনলাইন টুলস' },
+  { id: 'onlineServices', label: 'Online Service' },
   { id: 'topics', label: 'প্রশিক্ষণ কোর্স' },
   { id: 'certificates', label: 'সার্টিফিকেট' },
   { id: 'jobs', label: 'চাকুরী' },
@@ -85,6 +89,7 @@ export function AdminDashboardPage({
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [topics, setTopics] = useState<TrainingTopic[]>([]);
   const [tools, setTools] = useState<ToolItem[]>([]);
+  const [onlineServices, setOnlineServices] = useState<OnlineServiceItem[]>([]);
   const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
   const [jobs, setJobs] = useState<JobCircular[]>([]);
   const [aboutTeamMembers, setAboutTeamMembers] = useState<AboutTeamMember[]>([]);
@@ -118,12 +123,13 @@ export function AdminDashboardPage({
     setDataLoading(true);
     setDataError(null);
     try {
-      const [dashData, svcData, topicData, toolData, certData, jobsData, aboutTeamData, usersData, settingsData, backupData] =
+      const [dashData, svcData, topicData, toolData, onlineServiceData, certData, jobsData, aboutTeamData, usersData, settingsData, backupData] =
         await Promise.all([
         fetchAdminDashboard(token),
         fetchAdminServices(token),
         fetchAdminTopics(token),
         fetchAdminTools(token),
+        fetchAdminOnlineServices(token),
         fetchAdminCertificates(token),
         fetchAdminJobs(token),
         fetchAdminAboutTeam(token),
@@ -135,6 +141,7 @@ export function AdminDashboardPage({
       setServices(svcData);
       setTopics(topicData);
       setTools(toolData);
+      setOnlineServices(onlineServiceData);
       setCertificates(certData);
       setJobs(jobsData);
       setAboutTeamMembers(aboutTeamData);
@@ -386,6 +393,12 @@ export function AdminDashboardPage({
             <ToolsManager
               token={token}
               tools={tools}
+              onRefresh={handleRefreshAfterMutation}
+            />
+          ) : activeTab === 'onlineServices' ? (
+            <OnlineServicesManager
+              token={token}
+              items={onlineServices}
               onRefresh={handleRefreshAfterMutation}
             />
           ) : activeTab === 'certificates' ? (

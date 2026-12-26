@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Eye, EyeOff, Lock, LogOut, User, X } from 'lucide-react';
+import { ExternalLink, Eye, EyeOff, Globe, Lock, LogOut, User, Wrench, X } from 'lucide-react';
 import {
   ApiError,
+  fetchPublicOnlineServices,
   fetchPublicTools,
   fetchToolAuthStatus,
   loginToolAccess,
@@ -17,7 +18,7 @@ import { PdfSuiteEngine } from '../components/tools/engines/PdfSuiteEngine.tsx';
 import { PhotoStudioEngine } from '../components/tools/engines/PhotoStudioEngine.tsx';
 import { QrBarcodeSignEngine } from '../components/tools/engines/QrBarcodeSignEngine.tsx';
 import { VoterSlipEngine } from '../components/tools/engines/VoterSlipEngine.tsx';
-import type { ToolItem } from '../shared/types.ts';
+import type { OnlineServiceItem, ToolItem } from '../shared/types.ts';
 
 const ID_AND_DOC_TOOLS = new Set(['id-card-pdf', 'passport-pdf', 'nid-joiner', 'a4-doc-scan']);
 const PHOTO_TOOLS = new Set([
@@ -125,7 +126,11 @@ const TOOL_TOKEN_KEY = 'renesh_tool_access_token';
 const TOOL_USER_KEY = 'renesh_tool_access_user';
 
 export function ToolsPage() {
+  const [activeView, setActiveView] = useState<'tools' | 'onlineServices'>('tools');
   const [tools, setTools] = useState<ToolItem[]>([]);
+  const [onlineServices, setOnlineServices] = useState<OnlineServiceItem[]>([]);
+  const [onlineCategory, setOnlineCategory] = useState('সব সেবা');
+  const [onlineQuery, setOnlineQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -204,9 +209,12 @@ export function ToolsPage() {
 
   useEffect(() => {
     let active = true;
-    fetchPublicTools()
-      .then((items) => {
-        if (active) setTools(items);
+    Promise.all([fetchPublicTools(), fetchPublicOnlineServices().catch(() => [])])
+      .then(([items, govServices]) => {
+        if (active) {
+          setTools(items);
+          setOnlineServices(govServices);
+        }
       })
       .catch(() => {
         if (active) setError('টুলগুলো লোড করা যায়নি। অনুগ্রহ করে পেজটি রিলোড করুন।');
@@ -334,6 +342,30 @@ export function ToolsPage() {
     return Array.from(groups.entries());
   }, [filteredTools]);
 
+  const onlineCategories = useMemo(
+    () => ['সব সেবা', ...Array.from(new Set(onlineServices.map((s) => s.category)))],
+    [onlineServices]
+  );
+  const filteredOnlineServices = useMemo(() => {
+    const needle = onlineQuery.trim().toLocaleLowerCase();
+    return onlineServices.filter((s) => {
+      const inCat = onlineCategory === 'সব সেবা' || s.category === onlineCategory;
+      const matches =
+        !needle ||
+        `${s.title} ${s.category} ${s.description} ${s.url}`.toLocaleLowerCase().includes(needle);
+      return inCat && matches;
+    });
+  }, [onlineServices, onlineCategory, onlineQuery]);
+  const groupedOnlineServices = useMemo(() => {
+    const groups = new Map<string, OnlineServiceItem[]>();
+    for (const item of filteredOnlineServices) {
+      const group = groups.get(item.category) || [];
+      group.push(item);
+      groups.set(item.category, group);
+    }
+    return Array.from(groups.entries());
+  }, [filteredOnlineServices]);
+
   return (
     <main className="max-w-6xl mx-auto px-5 sm:px-8 py-12 sm:py-16">
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-6">
@@ -377,7 +409,112 @@ export function ToolsPage() {
         </div>
       </header>
 
-      <div className="mt-8 grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3">
+      {/* View Switcher: Tools vs Online Service (Bangladesh Govt Portals) */}
+      <div className="mt-8 flex flex-wrap gap-2 border-b border-[#DDD9D0] pb-4">
+        <button
+          type="button"
+          onClick={() => setActiveView('tools')}
+          className={`inline-flex items-center gap-2 min-h-[44px] px-5 py-2 text-sm font-semibold border cursor-pointer transition-colors ${
+            activeView === 'tools'
+              ? 'bg-[#1B365D] border-[#1B365D] text-white'
+              : 'bg-white border-[#C5BFB3] text-[#1A1A19] hover:border-[#1B365D]'
+          }`}
+        >
+          <Wrench className="w-4 h-4" />
+          সব টুলস ({tools.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveView('onlineServices');
+            setSelectedTool(null);
+          }}
+          className={`inline-flex items-center gap-2 min-h-[44px] px-5 py-2 text-sm font-semibold border cursor-pointer transition-colors ${
+            activeView === 'onlineServices'
+              ? 'bg-[#0F766E] border-[#0F766E] text-white'
+              : 'bg-white border-[#C5BFB3] text-[#1A1A19] hover:border-[#0F766E]'
+          }`}
+        >
+          <Globe className="w-4 h-4" />
+          Online Service ({onlineServices.length})
+        </button>
+      </div>
+
+      {activeView === 'onlineServices' ? (
+        <div className="mt-6 space-y-8">
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3">
+            <label className="sr-only" htmlFor="online-service-search">সরকারি সেবা খুঁজুন</label>
+            <input
+              id="online-service-search"
+              type="search"
+              value={onlineQuery}
+              onChange={(event) => setOnlineQuery(event.target.value)}
+              placeholder="সরকারি সাইটের নাম বা সেবা লিখুন (যেমন: NID, পাসপোর্ট, ভূমি, ফলাফল)..."
+              className="min-h-[46px] px-4 border border-[#C5BFB3] bg-white text-sm focus:border-[#0F766E] focus:outline-none"
+            />
+            <label className="sr-only" htmlFor="online-service-category">সেবার বিভাগ</label>
+            <select
+              id="online-service-category"
+              value={onlineCategory}
+              onChange={(event) => setOnlineCategory(event.target.value)}
+              className="min-h-[46px] px-4 border border-[#C5BFB3] bg-white text-sm"
+            >
+              {onlineCategories.map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </div>
+
+          {groupedOnlineServices.map(([cat, items]) => (
+            <section key={cat} aria-label={cat}>
+              <div className="flex items-end justify-between gap-4 pb-3 border-b border-[#DDD9D0]">
+                <h2 className="font-serif text-2xl font-medium">{cat}</h2>
+                <span className="text-xs text-[#57534E]">{items.length}টি পোর্টাল</span>
+              </div>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {items.map((service) => (
+                  <a
+                    key={service.id}
+                    href={service.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group min-h-[126px] p-4 text-left bg-white border border-[#DDD9D0] hover:border-[#0F766E] hover:shadow-sm transition-all flex flex-col justify-between"
+                  >
+                    <div>
+                      <span className="flex items-center justify-between gap-3">
+                        <span className="flex items-center gap-3 min-w-0">
+                          <span
+                            className="grid place-items-center w-10 h-10 shrink-0"
+                            style={{ backgroundColor: `${service.accentColor}16`, color: service.accentColor }}
+                          >
+                            <ToolIcon name={service.icon} />
+                          </span>
+                          <span className="font-medium text-sm text-[#1A1A19] group-hover:text-[#0F766E]">
+                            {service.title}
+                          </span>
+                        </span>
+                        <ExternalLink className="w-4 h-4 shrink-0 text-[#57534E] group-hover:text-[#0F766E]" />
+                      </span>
+                      <span className="mt-3 block text-xs leading-relaxed text-[#57534E] line-clamp-2">
+                        {service.description}
+                      </span>
+                    </div>
+                    <span className="mt-2.5 block text-[11px] text-[#0F766E] truncate">
+                      {service.url}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          ))}
+
+          {filteredOnlineServices.length === 0 && (
+            <p className="border border-[#DDD9D0] bg-white p-8 text-center text-sm text-[#57534E]">
+              কোনো সরকারি সেবা লিঙ্ক পাওয়া যায়নি। অন্য শব্দ দিয়ে খুঁজুন।
+            </p>
+          )}
+        </div>
+      ) : (
+      <>
+      <div className="mt-6 grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3">
         <label className="sr-only" htmlFor="tool-search">টুল খুঁজুন</label>
         <input
           id="tool-search"
@@ -460,6 +597,8 @@ export function ToolsPage() {
           ))}
           {filteredTools.length === 0 && <p className="border border-[#DDD9D0] bg-white p-8 text-center text-sm text-[#57534E]">কোনো টুল পাওয়া যায়নি। অন্য শব্দ দিয়ে খুঁজুন।</p>}
         </div>
+      )}
+      </>
       )}
 
       {loginModalOpen && (

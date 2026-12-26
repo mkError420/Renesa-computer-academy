@@ -32,6 +32,7 @@ import {
   isValidCertificateCodeFormat,
   jobCircularSchema,
   normalizeCertificateCode,
+  onlineServiceInputSchema,
   parsePositiveIntId,
   serviceInputSchema,
   settingsInputSchema,
@@ -231,6 +232,17 @@ export function createApiApp(options: ApiAppOptions = {}): {
     } catch (err) {
       console.error('Tools query error:', err);
       res.status(500).json({ error: 'Unable to load tools.' });
+    }
+  });
+
+  app.get('/api/online-services', (req, res) => {
+    try {
+      const category = typeof req.query.category === 'string' ? req.query.category.trim() : undefined;
+      const q = typeof req.query.q === 'string' ? req.query.q.trim() : undefined;
+      res.json(db.listOnlineServices(false, { category, q }));
+    } catch (err) {
+      console.error('Online services query error:', err);
+      res.status(500).json({ error: 'Unable to load online services.' });
     }
   });
 
@@ -872,6 +884,52 @@ export function createApiApp(options: ApiAppOptions = {}): {
     }
     if (!db.deleteToolAccessUser(id)) {
       res.status(404).json({ error: 'ইউজার খুঁজে পাওয়া যায়নি।' });
+      return;
+    }
+    res.json({ deleted: true, id });
+  });
+
+  // Admin Online Services CRUD (Bangladesh Government Portals Directory)
+  app.get('/api/admin/online-services', requireAdmin, (_req, res) => {
+    res.json(db.listOnlineServices(true));
+  });
+
+  app.post('/api/admin/online-services', requireAdmin, (req, res) => {
+    const parsed = onlineServiceInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    res.status(201).json(db.createOnlineService(parsed.data));
+  });
+
+  app.put('/api/admin/online-services/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id || ''));
+    if (!id) {
+      res.status(400).json({ error: 'অবৈধ আইডি।' });
+      return;
+    }
+    const parsed = onlineServiceInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+    const updated = db.updateOnlineService(id, parsed.data);
+    if (!updated) {
+      res.status(404).json({ error: 'সেবাটি খুঁজে পাওয়া যায়নি।' });
+      return;
+    }
+    res.json(updated);
+  });
+
+  app.delete('/api/admin/online-services/:id', requireAdmin, (req, res) => {
+    const id = parsePositiveIntId(String(req.params.id || ''));
+    if (!id) {
+      res.status(400).json({ error: 'অবৈধ আইডি।' });
+      return;
+    }
+    if (!db.deleteOnlineService(id)) {
+      res.status(404).json({ error: 'সেবাটি খুঁজে পাওয়া যায়নি।' });
       return;
     }
     res.json({ deleted: true, id });

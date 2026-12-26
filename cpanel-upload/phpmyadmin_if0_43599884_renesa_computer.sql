@@ -380,6 +380,24 @@ INSERT IGNORE INTO `tools` (
 );
 
 -- ----------------------------------------------------------------------------
+-- Table structure: online_services (Bangladesh Government Portals Directory)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `online_services` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `title` VARCHAR(160) NOT NULL,
+  `category` VARCHAR(80) NOT NULL,
+  `url` VARCHAR(500) NOT NULL,
+  `description` VARCHAR(400) NOT NULL DEFAULT '',
+  `icon` VARCHAR(40) NOT NULL DEFAULT 'globe',
+  `accent_color` CHAR(7) NOT NULL DEFAULT '#0f766e',
+  `sort_order` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `is_published` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX `idx_online_services_published_order` (`is_published`, `sort_order`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
 -- Seed data: site_settings
 -- ----------------------------------------------------------------------------
 INSERT IGNORE INTO `site_settings` (

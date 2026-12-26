@@ -342,6 +342,29 @@ export const toolAccessUserUpdateSchema = z.object({
   notes: z.string().trim().max(255).optional().default(''),
 });
 
+export const onlineServiceInputSchema = z.object({
+  title: z.string().trim().min(2, 'শিরোনাম কমপক্ষে ২ অক্ষরের হতে হবে').max(160),
+  category: z.string().trim().min(2, 'ক্যাটাগরি দিন').max(80),
+  url: z
+    .string()
+    .trim()
+    .min(8, 'সঠিক ওয়েবসাইট লিঙ্ক দিন')
+    .max(500)
+    .refine((v) => /^https?:\/\//i.test(v), {
+      message: 'লিংকটি অবশ্যই http:// অথবা https:// দিয়ে শুরু হতে হবে',
+    }),
+  description: z.string().trim().max(400).optional().default(''),
+  icon: z.string().trim().min(1).max(40).optional().default('globe'),
+  accentColor: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Accent color must be a valid 6-digit hex color')
+    .optional()
+    .default('#0f766e'),
+  sortOrder: z.number().int().min(0).max(9999).default(0),
+  isPublished: z.boolean().default(true),
+});
+
 export type ServiceInput = z.infer<typeof serviceInputSchema>;
 export type TopicInput = z.infer<typeof topicInputSchema>;
 export type CertificateInput = z.infer<typeof certificateInputSchema>;
@@ -350,6 +373,7 @@ export type AboutPageInput = z.infer<typeof aboutPageInputSchema>;
 export type AboutTeamMemberInput = z.infer<typeof aboutTeamMemberSchema>;
 export type JobCircularInput = z.infer<typeof jobCircularSchema>;
 export type ToolInput = z.infer<typeof toolInputSchema>;
+export type OnlineServiceInput = z.infer<typeof onlineServiceInputSchema>;
 export type ToolAccessUserCreateInput = z.infer<typeof toolAccessUserCreateSchema>;
 export type ToolAccessUserUpdateInput = z.infer<typeof toolAccessUserUpdateSchema>;
 export type AdminCreateInput = z.infer<typeof adminCreateSchema>;

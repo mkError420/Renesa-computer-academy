@@ -28,6 +28,7 @@ final class AppRepository
     private bool $topicsSchemaChecked = false;
     private bool $toolsSchemaChecked = false;
     private bool $toolAccessUsersSchemaChecked = false;
+    private bool $onlineServicesSchemaChecked = false;
 
     public function __construct(private readonly PDO $pdo)
     {
@@ -1736,6 +1737,189 @@ final class AppRepository
             'username' => (string) $row['username'],
             'isActive' => ((int) $row['is_active']) === 1,
             'notes' => (string) ($row['notes'] ?? ''),
+            'createdAt' => (string) $row['created_at'],
+            'updatedAt' => (string) $row['updated_at'],
+        ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Online Services (Bangladesh Government Portals Directory)
+    // -------------------------------------------------------------------------
+
+    private function ensureOnlineServicesSchema(): void
+    {
+        if ($this->onlineServicesSchemaChecked) {
+            return;
+        }
+        $this->pdo->exec(
+            "CREATE TABLE IF NOT EXISTS online_services (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                title VARCHAR(160) NOT NULL,
+                category VARCHAR(80) NOT NULL,
+                url VARCHAR(500) NOT NULL,
+                description VARCHAR(400) NOT NULL DEFAULT '',
+                icon VARCHAR(40) NOT NULL DEFAULT 'globe',
+                accent_color CHAR(7) NOT NULL DEFAULT '#0f766e',
+                sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+                is_published TINYINT(1) NOT NULL DEFAULT 1,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_online_services_published_order (is_published, sort_order, id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        $count = (int) $this->pdo->query('SELECT COUNT(*) FROM online_services')->fetchColumn();
+        if ($count === 0) {
+            $seedFile = __DIR__ . '/../config/online_services.json';
+            $seedContent = is_file($seedFile) ? file_get_contents($seedFile) : false;
+            $items = is_string($seedContent) ? json_decode($seedContent, true) : null;
+            if (is_array($items)) {
+                $insert = $this->pdo->prepare(
+                    'INSERT INTO online_services (
+                        title, category, url, description, icon, accent_color, sort_order, is_published
+                     ) VALUES (
+                        :title, :category, :url, :description, :icon, :accent_color, :sort_order, :is_published
+                     )'
+                );
+                foreach ($items as $item) {
+                    if (!is_array($item)) continue;
+                    $insert->execute([
+                        ':title' => (string) ($item['title'] ?? ''),
+                        ':category' => (string) ($item['category'] ?? ''),
+                        ':url' => (string) ($item['url'] ?? ''),
+                        ':description' => (string) ($item['description'] ?? ''),
+                        ':icon' => (string) ($item['icon'] ?? 'globe'),
+                        ':accent_color' => (string) ($item['accentColor'] ?? '#0f766e'),
+                        ':sort_order' => (int) ($item['sortOrder'] ?? 0),
+                        ':is_published' => !empty($item['isPublished']) ? 1 : 0,
+                    ]);
+                }
+            }
+        }
+        $this->onlineServicesSchemaChecked = true;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listOnlineServices(bool $includeUnpublished, ?string $category = null, ?string $query = null): array
+    {
+        $this->ensureOnlineServicesSchema();
+        $sql = $includeUnpublished
+            ? 'SELECT * FROM online_services ORDER BY sort_order ASC, id ASC'
+            : 'SELECT * FROM online_services WHERE is_published = 1 ORDER BY sort_order ASC, id ASC';
+        $items = array_map([$this, 'mapOnlineServiceRow'], $this->pdo->query($sql)->fetchAll());
+        $cat = $category !== null ? mb_strtolower(trim($category)) : '';
+        $needle = $query !== null ? mb_strtolower(trim($query)) : '';
+        return array_values(array_filter($items, static function (array $item) use ($cat, $needle): bool {
+            if ($cat !== '' && $cat !== 'all' && $cat !== 'সব সেবা' && mb_strtolower((string) $item['category']) !== $cat) {
+                return false;
+            }
+            if ($needle !== '') {
+                $hay = mb_strtolower($item['title'] . ' ' . $item['category'] . ' ' . $item['description'] . ' ' . $item['url']);
+                if (mb_strpos($hay, $needle) === false) {
+                    return false;
+                }
+            }
+            return true;
+        }));
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getOnlineServiceById(int $id): ?array
+    {
+        $this->ensureOnlineServicesSchema();
+        $stmt = $this->pdo->prepare('SELECT * FROM online_services WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+        return $row ? $this->mapOnlineServiceRow($row) : null;
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    public function createOnlineService(array $input): array
+    {
+        $this->ensureOnlineServicesSchema();
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO online_services (title, category, url, description, icon, accent_color, sort_order, is_published)
+             VALUES (:title, :category, :url, :description, :icon, :accent_color, :sort_order, :is_published)'
+        );
+        $stmt->execute([
+            ':title' => $input['title'],
+            ':category' => $input['category'],
+            ':url' => $input['url'],
+            ':description' => $input['description'],
+            ':icon' => $input['icon'],
+            ':accent_color' => $input['accentColor'],
+            ':sort_order' => $input['sortOrder'],
+            ':is_published' => $input['isPublished'] ? 1 : 0,
+        ]);
+        return $this->getOnlineServiceById((int) $this->pdo->lastInsertId()) ?? [];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>|null
+     */
+    public function updateOnlineService(int $id, array $input): ?array
+    {
+        if ($this->getOnlineServiceById($id) === null) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'UPDATE online_services
+                SET title = :title,
+                    category = :category,
+                    url = :url,
+                    description = :description,
+                    icon = :icon,
+                    accent_color = :accent_color,
+                    sort_order = :sort_order,
+                    is_published = :is_published
+              WHERE id = :id'
+        );
+        $stmt->execute([
+            ':title' => $input['title'],
+            ':category' => $input['category'],
+            ':url' => $input['url'],
+            ':description' => $input['description'],
+            ':icon' => $input['icon'],
+            ':accent_color' => $input['accentColor'],
+            ':sort_order' => $input['sortOrder'],
+            ':is_published' => $input['isPublished'] ? 1 : 0,
+            ':id' => $id,
+        ]);
+        return $this->getOnlineServiceById($id);
+    }
+
+    public function deleteOnlineService(int $id): bool
+    {
+        $this->ensureOnlineServicesSchema();
+        $stmt = $this->pdo->prepare('DELETE FROM online_services WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function mapOnlineServiceRow(array $row): array
+    {
+        return [
+            'id' => (int) $row['id'],
+            'title' => (string) $row['title'],
+            'category' => (string) $row['category'],
+            'url' => (string) $row['url'],
+            'description' => (string) ($row['description'] ?? ''),
+            'icon' => (string) ($row['icon'] ?? 'globe'),
+            'accentColor' => (string) ($row['accent_color'] ?? '#0f766e'),
+            'sortOrder' => (int) $row['sort_order'],
+            'isPublished' => ((int) $row['is_published']) === 1,
             'createdAt' => (string) $row['created_at'],
             'updatedAt' => (string) $row['updated_at'],
         ];

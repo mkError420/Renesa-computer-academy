@@ -235,6 +235,23 @@ export interface ToolAccessUser {
   updatedAt: string;
 }
 
+export interface OnlineServiceInput {
+  title: string;
+  category: string;
+  url: string;
+  description: string;
+  icon: string;
+  accentColor: string;
+  sortOrder: number;
+  isPublished: boolean;
+}
+
+export interface OnlineServiceItem extends OnlineServiceInput {
+  id: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ToolAuthStatus {
   authenticated: boolean;
   username: string | null;

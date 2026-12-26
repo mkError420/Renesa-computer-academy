@@ -820,6 +820,58 @@ final class Validator
         ];
     }
 
+    /**
+     * @param array<string, mixed> $input
+     * @return array{ok: true, data: array{title: string, category: string, url: string, description: string, icon: string, accentColor: string, sortOrder: int, isPublished: bool}}|array{ok: false, error: string, details: array<int, string>}
+     */
+    public static function validateOnlineServiceInput(array $input): array
+    {
+        $details = [];
+        $title = self::cleanStr($input['title'] ?? '');
+        $category = self::cleanStr($input['category'] ?? '');
+        $url = self::cleanStr($input['url'] ?? '');
+        $description = self::cleanStr($input['description'] ?? '');
+        $icon = self::cleanStr($input['icon'] ?? 'globe') ?: 'globe';
+        $accentColor = self::cleanStr($input['accentColor'] ?? '#0f766e') ?: '#0f766e';
+        $sortOrder = filter_var($input['sortOrder'] ?? 0, FILTER_VALIDATE_INT);
+        $isPublished = array_key_exists('isPublished', $input) ? (bool) $input['isPublished'] : true;
+
+        if (mb_strlen($title) < 2 || mb_strlen($title) > 160) {
+            $details[] = 'title: শিরোনাম কমপক্ষে ২ অক্ষরের হতে হবে';
+        }
+        if (mb_strlen($category) < 2 || mb_strlen($category) > 80) {
+            $details[] = 'category: ক্যাটাগরি দিন';
+        }
+        if ($url === '' || mb_strlen($url) > 500 || !preg_match('#^https?://#i', $url)) {
+            $details[] = 'url: লিংকটি অবশ্যই http:// অথবা https:// দিয়ে শুরু হতে হবে';
+        }
+        if (mb_strlen($description) > 400) {
+            $details[] = 'description: বিবরণ সর্বোচ্চ ৪০০ অক্ষরের হতে পারবে';
+        }
+        if (!preg_match('/^#[0-9a-fA-F]{6}$/', $accentColor)) {
+            $accentColor = '#0f766e';
+        }
+        if ($sortOrder === false || $sortOrder < 0 || $sortOrder > 9999) {
+            $sortOrder = 0;
+        }
+        if ($details !== []) {
+            return ['ok' => false, 'error' => $details[0], 'details' => $details];
+        }
+        return [
+            'ok' => true,
+            'data' => [
+                'title' => $title,
+                'category' => $category,
+                'url' => $url,
+                'description' => $description,
+                'icon' => mb_substr($icon, 0, 40),
+                'accentColor' => $accentColor,
+                'sortOrder' => (int) $sortOrder,
+                'isPublished' => $isPublished,
+            ],
+        ];
+    }
+
     private static function cleanStr(mixed $val): string
     {
         return is_string($val) ? trim($val) : '';

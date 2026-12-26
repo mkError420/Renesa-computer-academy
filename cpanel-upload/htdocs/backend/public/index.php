@@ -178,6 +178,12 @@ try {
         jsonResponse($repo->listTools(false, $category, $query));
     }
 
+    if ($method === 'GET' && $path === '/api/online-services') {
+        $category = isset($_GET['category']) && is_string($_GET['category']) ? trim($_GET['category']) : null;
+        $query = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : null;
+        jsonResponse($repo->listOnlineServices(false, $category, $query));
+    }
+
     // Tool Access Authentication (separate from Admin auth)
     if ($method === 'GET' && $path === '/api/tools/auth/status') {
         $verified = $verifyToolAccess();
@@ -526,6 +532,46 @@ try {
         if ($method === 'DELETE') {
             if (!$repo->deleteToolAccessUser($id)) {
                 jsonResponse(['error' => 'ইউজার খুঁজে পাওয়া যায়নি।'], 404);
+            }
+            jsonResponse(['deleted' => true, 'id' => $id]);
+        }
+    }
+
+    // Admin Online Services CRUD (Bangladesh Government Portals Directory)
+    if ($method === 'GET' && $path === '/api/admin/online-services') {
+        $requireAdmin();
+        jsonResponse($repo->listOnlineServices(true));
+    }
+
+    if ($method === 'POST' && $path === '/api/admin/online-services') {
+        $requireAdmin();
+        $validated = Validator::validateOnlineServiceInput(readJsonBody());
+        if (!$validated['ok']) {
+            jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
+        }
+        jsonResponse($repo->createOnlineService($validated['data']), 201);
+    }
+
+    if (preg_match('#^/api/admin/online-services/([^/]+)$#', $path, $matches)) {
+        $requireAdmin();
+        $id = Validator::parsePositiveIntId($matches[1]);
+        if ($id === null) {
+            jsonResponse(['error' => 'অবৈধ আইডি।'], 400);
+        }
+        if ($method === 'PUT') {
+            $validated = Validator::validateOnlineServiceInput(readJsonBody());
+            if (!$validated['ok']) {
+                jsonResponse(['error' => $validated['error'], 'details' => $validated['details']], 400);
+            }
+            $updated = $repo->updateOnlineService($id, $validated['data']);
+            if ($updated === null) {
+                jsonResponse(['error' => 'সেবাটি খুঁজে পাওয়া যায়নি।'], 404);
+            }
+            jsonResponse($updated);
+        }
+        if ($method === 'DELETE') {
+            if (!$repo->deleteOnlineService($id)) {
+                jsonResponse(['error' => 'সেবাটি খুঁজে পাওয়া যায়নি।'], 404);
             }
             jsonResponse(['deleted' => true, 'id' => $id]);
         }

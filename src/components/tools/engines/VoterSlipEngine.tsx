@@ -168,6 +168,7 @@ export function VoterSlipEngine() {
   const [rangeEnd, setRangeEnd] = useState(5);
   const [addressFilter, setAddressFilter] = useState('');
   const [addressSearch, setAddressSearch] = useState('');
+  const [filterMatchMode, setFilterMatchMode] = useState<'first' | 'any'>('first');
 
   // Mode & Media
   const [slipMode, setSlipMode] = useState<SlipMode>('candidate');
@@ -222,10 +223,18 @@ export function VoterSlipEngine() {
 
   const NO_ADDRESS_KEY = '__NO_ADDRESS__';
 
+  function normalizeText(text: string): string {
+    return text
+      .normalize('NFC')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .trim();
+  }
+
   function getAddressFirstWord(address?: string): string {
-    const trimmed = (address || '').trim();
+    const trimmed = normalizeText(address || '');
     if (!trimmed) return '';
-    return (trimmed.split(/[\s,;।|]+/)[0] || '').trim();
+    const first = (trimmed.split(/[\s,;।|/–—]+/)[0] || '').replace(/^[:.\-'"()[\]{}]+|[:.\-'"()[\]{}]+$/g, '');
+    return first.trim();
   }
 
   const addressOptions = useMemo(() => {
@@ -239,30 +248,47 @@ export function VoterSlipEngine() {
         counts.set(firstWord, (counts.get(firstWord) || 0) + 1);
       }
     }
-    const list = Array.from(counts.entries())
-      .map(([value, count]) => ({ value, label: value, count }))
+    const entries = Array.from(counts.entries()).map(([value, count]) => ({
+      value,
+      label: value,
+      count,
+    }));
+    const major = entries
+      .filter((item) => item.count >= 2 && item.label.length >= 2)
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'bn'));
+    const minor = entries
+      .filter((item) => item.count < 2 || item.label.length < 2)
       .sort((a, b) => a.label.localeCompare(b.label, 'bn'));
     if (emptyCount > 0) {
-      list.push({ value: NO_ADDRESS_KEY, label: 'ঠিকানা নেই', count: emptyCount });
+      minor.push({ value: NO_ADDRESS_KEY, label: 'ঠিকানা নেই', count: emptyCount });
     }
-    return list;
+    return { major, minor };
   }, [voters]);
 
   const filteredVoters = useMemo(() => {
-    const needle = addressSearch.trim().toLocaleLowerCase();
+    const keywords = normalizeText(addressSearch)
+      .split(/[,।|]+/)
+      .map((k) => k.trim().toLocaleLowerCase())
+      .filter(Boolean);
+
     return voters.filter((v) => {
       const firstWord = getAddressFirstWord(v.address);
+      const fullAddr = normalizeText(v.address || '').toLocaleLowerCase();
+
       if (addressFilter === NO_ADDRESS_KEY) {
         if (firstWord !== '') return false;
       } else if (addressFilter && firstWord !== addressFilter) {
         return false;
       }
-      if (needle && !firstWord.toLocaleLowerCase().includes(needle)) {
-        return false;
+
+      if (keywords.length > 0) {
+        const target = filterMatchMode === 'first' ? firstWord.toLocaleLowerCase() : fullAddr;
+        const matched = keywords.some((kw) => target.includes(kw));
+        if (!matched) return false;
       }
       return true;
     });
-  }, [voters, addressFilter, addressSearch]);
+  }, [voters, addressFilter, addressSearch, filterMatchMode]);
 
   const hasAddressFilter = addressFilter !== '' || addressSearch.trim() !== '';
 
@@ -1286,57 +1312,126 @@ export function VoterSlipEngine() {
         </div>
 
         {/* Address Filter Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 p-3 border border-[#DDD9D0] bg-[#F8F7F4]">
-          <label className="text-xs font-semibold text-[#1A1A19] shrink-0" htmlFor="voter-address-filter">
-            ঠিকানার প্রথম শব্দ:
-          </label>
-          <select
-            id="voter-address-filter"
-            value={addressFilter}
-            onChange={(e) => {
-              setAddressFilter(e.target.value);
-              setCurrentPage(0);
-            }}
-            className="min-h-[36px] px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white sm:max-w-[260px] w-full"
-          >
-            <option value="">সব ঠিকানা ({voters.length} জন)</option>
-            {addressOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label} ({opt.count} জন)
-              </option>
-            ))}
-          </select>
+        <div className="space-y-2.5 p-3 border border-[#DDD9D0] bg-[#F8F7F4]">
+          <div className="flex flex-col md:flex-row md:items-center gap-2.5">
+            <label className="text-xs font-semibold text-[#1A1A19] shrink-0" htmlFor="voter-address-filter">
+              ঠিকানা ফিল্টার:
+            </label>
 
-          <input
-            type="search"
-            value={addressSearch}
-            onChange={(e) => {
-              setAddressSearch(e.target.value);
-              setCurrentPage(0);
-            }}
-            placeholder="প্রথম শব্দ লিখুন (যেমন: কদমতলী)..."
-            aria-label="ঠিকানার প্রথম শব্দ লিখে খুঁজুন"
-            className="min-h-[36px] flex-1 px-3 py-1.5 text-xs border border-[#C5BFB3] bg-white"
-          />
+            <input
+              type="search"
+              value={addressSearch}
+              onChange={(e) => {
+                setAddressSearch(e.target.value);
+                setCurrentPage(0);
+              }}
+              placeholder="ঠিকানা লিখে ফিল্টার করুন (একাধিক হলে কমা দিন, যেমন: কদমতলী, হরিদেবপুর)"
+              aria-label="ঠিকানা লিখে ফিল্টার করুন"
+              className="min-h-[38px] flex-1 px-3 py-1.5 text-xs border border-[#C5BFB3] bg-white focus:border-[#166534] focus:outline-none"
+            />
 
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-xs text-[#57534E] whitespace-nowrap">
-              দেখাচ্ছে: <strong className="text-[#1A1A19]">{filteredVoters.length}</strong> / {voters.length} জন
-            </span>
-            {hasAddressFilter && (
+            <select
+              value={filterMatchMode}
+              onChange={(e) => {
+                setFilterMatchMode(e.target.value as 'first' | 'any');
+                setCurrentPage(0);
+              }}
+              aria-label="ফিল্টার মিলানোর ধরন"
+              className="min-h-[38px] px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white shrink-0"
+            >
+              <option value="first">শুধু প্রথম শব্দ</option>
+              <option value="any">সম্পূর্ণ ঠিকানা</option>
+            </select>
+
+            <select
+              id="voter-address-filter"
+              value={addressFilter}
+              onChange={(e) => {
+                setAddressFilter(e.target.value);
+                setCurrentPage(0);
+              }}
+              className="min-h-[38px] px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white md:max-w-[230px] w-full"
+            >
+              <option value="">সব ঠিকানা ({voters.length} জন)</option>
+              {addressOptions.major.length > 0 && (
+                <optgroup label="প্রধান ঠিকানা (বেশি ভোটার)">
+                  {addressOptions.major.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label} ({opt.count} জন)
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {addressOptions.minor.length > 0 && (
+                <optgroup label="অন্যান্য / ১ জন">
+                  {addressOptions.minor.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label} ({opt.count} জন)
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs text-[#57534E] whitespace-nowrap">
+                দেখাচ্ছে: <strong className="text-[#1A1A19]">{filteredVoters.length}</strong> / {voters.length} জন
+              </span>
+              {hasAddressFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddressFilter('');
+                    setAddressSearch('');
+                    setCurrentPage(0);
+                  }}
+                  className="min-h-[32px] px-2.5 py-1 text-xs border border-[#881337]/40 text-[#881337] bg-white hover:bg-[#FDF2F4] cursor-pointer whitespace-nowrap"
+                >
+                  ফিল্টার মুছুন
+                </button>
+              )}
+            </div>
+          </div>
+
+          {addressOptions.major.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5E0D8]">
+              <span className="text-[11px] text-[#57534E] mr-1">দ্রুত নির্বাচন:</span>
               <button
                 type="button"
                 onClick={() => {
                   setAddressFilter('');
-                  setAddressSearch('');
                   setCurrentPage(0);
                 }}
-                className="min-h-[32px] px-2.5 py-1 text-xs border border-[#881337]/40 text-[#881337] bg-white hover:bg-[#FDF2F4] cursor-pointer whitespace-nowrap"
+                className={`px-2.5 py-1 text-[11px] border cursor-pointer ${
+                  addressFilter === ''
+                    ? 'bg-[#166534] text-white border-[#166534]'
+                    : 'bg-white text-[#1A1A19] border-[#C5BFB3] hover:border-[#166534]'
+                }`}
               >
-                ফিল্টার মুছুন
+                সব ({voters.length})
               </button>
-            )}
-          </div>
+              {addressOptions.major.slice(0, 8).map((opt) => {
+                const active = addressFilter === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => {
+                      setAddressFilter(active ? '' : opt.value);
+                      setCurrentPage(0);
+                    }}
+                    className={`px-2.5 py-1 text-[11px] border cursor-pointer ${
+                      active
+                        ? 'bg-[#166534] text-white border-[#166534]'
+                        : 'bg-white text-[#1A1A19] border-[#C5BFB3] hover:border-[#166534]'
+                    }`}
+                  >
+                    {opt.label} ({opt.count})
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Live A4 Sheet Preview */}

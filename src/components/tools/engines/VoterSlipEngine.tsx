@@ -230,22 +230,26 @@ export function VoterSlipEngine() {
       .trim();
   }
 
-  function getAddressFirstWord(address?: string): string {
+  function getAddressBeforeFirstComma(address?: string): string {
     const trimmed = normalizeText(address || '');
     if (!trimmed) return '';
-    const first = (trimmed.split(/[\s,;।|/–—]+/)[0] || '').replace(/^[:.\-'"()[\]{}]+|[:.\-'"()[\]{}]+$/g, '');
-    return first.trim();
+    const commaIdx = trimmed.indexOf(',');
+    const segment = commaIdx >= 0 ? trimmed.slice(0, commaIdx) : trimmed;
+    return segment
+      .replace(/^[:.;।|\-'"()[\]{}]+|[:.;।|\-'"()[\]{}]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   const addressOptions = useMemo(() => {
     const counts = new Map<string, number>();
     let emptyCount = 0;
     for (const v of voters) {
-      const firstWord = getAddressFirstWord(v.address);
-      if (!firstWord) {
+      const part = getAddressBeforeFirstComma(v.address);
+      if (!part) {
         emptyCount += 1;
       } else {
-        counts.set(firstWord, (counts.get(firstWord) || 0) + 1);
+        counts.set(part, (counts.get(part) || 0) + 1);
       }
     }
     const entries = Array.from(counts.entries()).map(([value, count]) => ({
@@ -272,17 +276,17 @@ export function VoterSlipEngine() {
       .filter(Boolean);
 
     return voters.filter((v) => {
-      const firstWord = getAddressFirstWord(v.address);
+      const beforeComma = getAddressBeforeFirstComma(v.address);
       const fullAddr = normalizeText(v.address || '').toLocaleLowerCase();
 
       if (addressFilter === NO_ADDRESS_KEY) {
-        if (firstWord !== '') return false;
-      } else if (addressFilter && firstWord !== addressFilter) {
+        if (beforeComma !== '') return false;
+      } else if (addressFilter && beforeComma !== addressFilter) {
         return false;
       }
 
       if (keywords.length > 0) {
-        const target = filterMatchMode === 'first' ? firstWord.toLocaleLowerCase() : fullAddr;
+        const target = filterMatchMode === 'first' ? beforeComma.toLocaleLowerCase() : fullAddr;
         const matched = keywords.some((kw) => target.includes(kw));
         if (!matched) return false;
       }
@@ -1339,7 +1343,7 @@ export function VoterSlipEngine() {
               aria-label="ফিল্টার মিলানোর ধরন"
               className="min-h-[38px] px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white shrink-0"
             >
-              <option value="first">শুধু প্রথম শব্দ</option>
+              <option value="first">প্রথম কমার আগের অংশ</option>
               <option value="any">সম্পূর্ণ ঠিকানা</option>
             </select>
 

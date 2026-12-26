@@ -14,6 +14,7 @@ import { CvBuilderEngine } from '../components/tools/engines/CvBuilderEngine.tsx
 import { HeightWeightEngine } from '../components/tools/engines/HeightWeightEngine.tsx';
 import { IdAndDocScannerEngine } from '../components/tools/engines/IdAndDocScannerEngine.tsx';
 import { ImageEditorEngine } from '../components/tools/engines/ImageEditorEngine.tsx';
+import { InvoiceMakerEngine } from '../components/tools/engines/InvoiceMakerEngine.tsx';
 import { MarriageMemoriesEngine } from '../components/tools/engines/MarriageMemoriesEngine.tsx';
 import { PdfSuiteEngine } from '../components/tools/engines/PdfSuiteEngine.tsx';
 import { PhotoStudioEngine } from '../components/tools/engines/PhotoStudioEngine.tsx';
@@ -59,6 +60,7 @@ function ToolRunner({ tool }: { tool: ToolItem }) {
   if (QR_TOOLS.has(tool.slug)) return <QrBarcodeSignEngine slug={tool.slug} />;
   if (CALCULATOR_TOOLS.has(tool.slug)) return <CalculatorsEngine slug={tool.slug} />;
   if (tool.slug === 'cv-builder') return <CvBuilderEngine />;
+  if (tool.slug === 'invoice-maker' || tool.slug === 'cash-memo') return <InvoiceMakerEngine />;
   if (tool.slug === 'height-weight-measurement') return <HeightWeightEngine />;
   if (tool.slug === 'marriage-memories') return <MarriageMemoriesEngine />;
   if (tool.slug === 'police-gd-writing') return <PoliceGdWritingEngine />;

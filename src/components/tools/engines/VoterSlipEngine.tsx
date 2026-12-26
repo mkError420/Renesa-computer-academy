@@ -222,15 +222,21 @@ export function VoterSlipEngine() {
 
   const NO_ADDRESS_KEY = '__NO_ADDRESS__';
 
+  function getAddressFirstWord(address?: string): string {
+    const trimmed = (address || '').trim();
+    if (!trimmed) return '';
+    return (trimmed.split(/[\s,;।|]+/)[0] || '').trim();
+  }
+
   const addressOptions = useMemo(() => {
     const counts = new Map<string, number>();
     let emptyCount = 0;
     for (const v of voters) {
-      const addr = (v.address || '').trim();
-      if (!addr) {
+      const firstWord = getAddressFirstWord(v.address);
+      if (!firstWord) {
         emptyCount += 1;
       } else {
-        counts.set(addr, (counts.get(addr) || 0) + 1);
+        counts.set(firstWord, (counts.get(firstWord) || 0) + 1);
       }
     }
     const list = Array.from(counts.entries())
@@ -245,15 +251,14 @@ export function VoterSlipEngine() {
   const filteredVoters = useMemo(() => {
     const needle = addressSearch.trim().toLocaleLowerCase();
     return voters.filter((v) => {
-      const addr = (v.address || '').trim();
+      const firstWord = getAddressFirstWord(v.address);
       if (addressFilter === NO_ADDRESS_KEY) {
-        if (addr !== '') return false;
-      } else if (addressFilter && addr !== addressFilter) {
+        if (firstWord !== '') return false;
+      } else if (addressFilter && firstWord !== addressFilter) {
         return false;
       }
-      if (needle) {
-        const haystack = `${addr} ${v.area || ''}`.toLocaleLowerCase();
-        if (!haystack.includes(needle)) return false;
+      if (needle && !firstWord.toLocaleLowerCase().includes(needle)) {
+        return false;
       }
       return true;
     });
@@ -1283,7 +1288,7 @@ export function VoterSlipEngine() {
         {/* Address Filter Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 p-3 border border-[#DDD9D0] bg-[#F8F7F4]">
           <label className="text-xs font-semibold text-[#1A1A19] shrink-0" htmlFor="voter-address-filter">
-            ঠিকানা অনুযায়ী ফিল্টার:
+            ঠিকানার প্রথম শব্দ:
           </label>
           <select
             id="voter-address-filter"
@@ -1309,8 +1314,8 @@ export function VoterSlipEngine() {
               setAddressSearch(e.target.value);
               setCurrentPage(0);
             }}
-            placeholder="ঠিকানা লিখে খুঁজুন..."
-            aria-label="ঠিকানা লিখে খুঁজুন"
+            placeholder="প্রথম শব্দ লিখুন (যেমন: কদমতলী)..."
+            aria-label="ঠিকানার প্রথম শব্দ লিখে খুঁজুন"
             className="min-h-[36px] flex-1 px-3 py-1.5 text-xs border border-[#C5BFB3] bg-white"
           />
 

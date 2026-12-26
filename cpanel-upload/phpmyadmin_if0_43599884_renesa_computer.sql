@@ -379,6 +379,26 @@ INSERT IGNORE INTO `tools` (
   1
 );
 
+-- Ensure "Police GD Writing" tool is present in the Popular section
+INSERT IGNORE INTO `tools` (
+  `slug`, `title`, `category`, `section_name`, `description`, `icon`, `accent_color`,
+  `badge`, `tool_type`, `external_url`, `sort_order`, `is_featured`, `is_published`
+) VALUES (
+  'police-gd-writing',
+  'Police GD Writing',
+  'Legal & Office Forms',
+  'Popular',
+  'বাংলা ও ইংরেজিতে মোবাইল, এনআইডি, পাসপোর্ট, সার্টিফিকেট বা যেকোনো হারানো জিনিসের পুলিশ জিডি (GD) আবেদন লিখে A4 প্রিন্ট করুন।',
+  'shield-alert',
+  '#1e3a8a',
+  'Popular',
+  'builtin',
+  '',
+  7,
+  1,
+  1
+);
+
 -- ----------------------------------------------------------------------------
 -- Table structure: online_services (Bangladesh Government Portals Directory)
 -- ----------------------------------------------------------------------------

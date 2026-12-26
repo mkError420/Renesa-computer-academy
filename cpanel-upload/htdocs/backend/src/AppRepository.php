@@ -666,6 +666,21 @@ final class AppRepository
                 ':is_featured' => 1,
                 ':is_published' => 1,
             ]);
+            $ensureStmt->execute([
+                ':slug' => 'police-gd-writing',
+                ':title' => 'Police GD Writing',
+                ':category' => 'Legal & Office Forms',
+                ':section_name' => 'Popular',
+                ':description' => 'বাংলা ও ইংরেজিতে মোবাইল, এনআইডি, পাসপোর্ট, সার্টিফিকেট বা যেকোনো হারানো জিনিসের পুলিশ জিডি (GD) আবেদন লিখে A4 প্রিন্ট করুন।',
+                ':icon' => 'shield-alert',
+                ':accent_color' => '#1e3a8a',
+                ':badge' => 'Popular',
+                ':tool_type' => 'builtin',
+                ':external_url' => '',
+                ':sort_order' => 7,
+                ':is_featured' => 1,
+                ':is_published' => 1,
+            ]);
             return;
         }
 

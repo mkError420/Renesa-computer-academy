@@ -2097,7 +2097,7 @@ function seedInitialData(sqlite: Database.Database) {
     }
   } else {
     // Ensure newly added popular tools are available in existing databases without overwriting customizations
-    const ensuredSlugs = ['marriage-memories', 'height-weight-measurement'];
+    const ensuredSlugs = ['marriage-memories', 'height-weight-measurement', 'police-gd-writing'];
     const insertIgnoreTool = sqlite.prepare(`
       INSERT OR IGNORE INTO tools (
         slug, title, category, section_name, description, icon, accent_color,

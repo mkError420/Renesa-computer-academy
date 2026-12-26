@@ -90,6 +90,21 @@
     "isPublished": true
   },
   {
+    "slug": "police-gd-writing",
+    "title": "Police GD Writing",
+    "category": "Legal & Office Forms",
+    "sectionName": "Popular",
+    "description": "বাংলা ও ইংরেজিতে মোবাইল, এনআইডি, পাসপোর্ট, সার্টিফিকেট বা যেকোনো হারানো জিনিসের পুলিশ জিডি (GD) আবেদন লিখে A4 প্রিন্ট করুন।",
+    "icon": "shield-alert",
+    "accentColor": "#1e3a8a",
+    "badge": "Popular",
+    "toolType": "builtin",
+    "externalUrl": "",
+    "sortOrder": 7,
+    "isFeatured": true,
+    "isPublished": true
+  },
+  {
     "slug": "passport-photo",
     "title": "Manual Passport Photo Maker",
     "category": "ID & Photo Studio",

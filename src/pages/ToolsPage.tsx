@@ -16,6 +16,7 @@ import { ImageEditorEngine } from '../components/tools/engines/ImageEditorEngine
 import { MarriageMemoriesEngine } from '../components/tools/engines/MarriageMemoriesEngine.tsx';
 import { PdfSuiteEngine } from '../components/tools/engines/PdfSuiteEngine.tsx';
 import { PhotoStudioEngine } from '../components/tools/engines/PhotoStudioEngine.tsx';
+import { PoliceGdWritingEngine } from '../components/tools/engines/PoliceGdWritingEngine.tsx';
 import { QrBarcodeSignEngine } from '../components/tools/engines/QrBarcodeSignEngine.tsx';
 import { VoterSlipEngine } from '../components/tools/engines/VoterSlipEngine.tsx';
 import type { OnlineServiceItem, ToolItem } from '../shared/types.ts';
@@ -58,6 +59,7 @@ function ToolRunner({ tool }: { tool: ToolItem }) {
   if (CALCULATOR_TOOLS.has(tool.slug)) return <CalculatorsEngine slug={tool.slug} />;
   if (tool.slug === 'height-weight-measurement') return <HeightWeightEngine />;
   if (tool.slug === 'marriage-memories') return <MarriageMemoriesEngine />;
+  if (tool.slug === 'police-gd-writing') return <PoliceGdWritingEngine />;
   if (tool.slug === 'voter-slip') return <VoterSlipEngine />;
   return <DocumentToolsEngine tool={tool} />;
 }

@@ -16,7 +16,8 @@ type GdSubjectId =
   | 'vehicle'
   | 'bag-money'
   | 'documents'
-  | 'threat';
+  | 'threat'
+  | 'custom';
 
 interface GdTemplate {
   id: GdSubjectId;
@@ -139,6 +140,15 @@ const GD_TEMPLATES: GdTemplate[] = [
     enPlaceholder: 'Brief incident details, involved person name/address (if known)',
     isSecurity: true,
   },
+  {
+    id: 'custom',
+    bnLabel: 'কাস্টম অ্যাড (নিজে লিখুন)',
+    enLabel: 'Custom Add (Write Your Own)',
+    bnItemName: 'প্রয়োজনীয় জিনিসটি',
+    enItemName: 'item',
+    bnPlaceholder: 'হারানো জিনিস বা ঘটনার বিস্তারিত বিবরণ লিখুন',
+    enPlaceholder: 'Write details of the lost item or incident',
+  },
 ];
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -180,6 +190,9 @@ export function PoliceGdWritingEngine() {
   const [lostDateTime, setLostDateTime] = useState('');
   const [itemDetails, setItemDetails] = useState('');
 
+  // Custom GD field (when "কাস্টম অ্যাড" is selected)
+  const [customItemName, setCustomItemName] = useState('');
+
   const [copied, setCopied] = useState(false);
 
   const template = useMemo(
@@ -198,6 +211,13 @@ export function PoliceGdWritingEngine() {
   const fDetails = itemDetails.trim() || '.......';
 
   const bodyParagraph = useMemo(() => {
+    if (subjectId === 'custom') {
+      const itemLabel = customItemName.trim() || (lang === 'bn' ? '.......' : '.......');
+      if (lang === 'bn') {
+        return `আমি নিম্নস্বাক্ষরকারী এই মর্মে জানাচ্ছি যে, আজ/গত ইংরেজি ${fTime} ঘটিকার সময় ${fPlace} হইতে আমার ${itemLabel} অসাবধানতাবশত হারাইয়া গিয়াছে। হারানো জিনিসের বিবরণ: ${fDetails}। অনেক খোঁজাখুঁজি করিয়াও তা পাওয়া যায় নাই। এমতাবস্থায় ভবিষ্যতের প্রয়োজনে বিষয়টি আপনার থানায় সাধারণ ডায়েরিভুক্ত (GD) করার জন্য বিনীত অনুরোধ জানাচ্ছি।`;
+      }
+      return `I, the undersigned, would like to respectfully inform you that on ${fTime} at ${fPlace}, my ${itemLabel} was accidentally lost. Details of the lost item: ${fDetails}. Despite thorough searching, I have not been able to find it. I therefore kindly request you to record this matter as a General Diary (GD) in your police station for future reference.`;
+    }
     if (lang === 'bn') {
       if (template.isSecurity) {
         return `আমি নিম্নস্বাক্ষরকারী এই মর্মে জানাচ্ছি যে, গত/আজ ${fTime} ঘটিকার সময় ${fPlace} এলাকায়/স্থানে আমার সাথে অনাকাঙ্ক্ষিত ঘটনা/হুমকির সৃষ্টি হয়। ঘটনার বিবরণ: ${fDetails}। এমতাবস্থায় আমি চরম নিরাপত্তাহীনতায় ভুগছি। ভবিষ্যতের নিরাপত্তার স্বার্থে বিষয়টি আপনার থানায় সাধারণ ডায়েরিভুক্ত করার জন্য বিনীত অনুরোধ জানাচ্ছি।`;
@@ -208,7 +228,7 @@ export function PoliceGdWritingEngine() {
       return `I, the undersigned, would like to respectfully inform you that on ${fTime} at ${fPlace}, an untoward incident/threat took place concerning my personal safety. Details of the incident: ${fDetails}. I am currently feeling insecure and request you to kindly record this matter as a General Diary (GD) in your police station for future safety and legal reference.`;
     }
     return `I, the undersigned, would like to respectfully inform you that on ${fTime} at ${fPlace}, my ${template.enItemName} was accidentally lost. Details of the lost item: ${fDetails}. Despite thorough searching, I have not been able to find it. I therefore kindly request you to record this matter as a General Diary (GD) in your police station for future reference.`;
-  }, [lang, template, fTime, fPlace, fDetails]);
+  }, [subjectId, customItemName, lang, template, fTime, fPlace, fDetails]);
 
   const subjectLine =
     lang === 'bn'
@@ -272,6 +292,7 @@ export function PoliceGdWritingEngine() {
     setLostPlace('');
     setLostDateTime('');
     setItemDetails('');
+    setCustomItemName('');
   }
 
   function handleCopy() {
@@ -363,6 +384,22 @@ export function PoliceGdWritingEngine() {
                 </option>
               ))}
             </select>
+
+            {subjectId === 'custom' && (
+              <div className="p-3 border border-[#0F766E]/40 rounded-lg bg-[#F0FDFA]">
+                <input
+                  value={customItemName}
+                  onChange={(e) => setCustomItemName(e.target.value)}
+                  placeholder={
+                    lang === 'bn'
+                      ? 'হারিয়ে যাওয়ার জিনিসের নাম লিখুন'
+                      : 'Enter the name of the lost item'
+                  }
+                  aria-label={lang === 'bn' ? 'হারিয়ে যাওয়ার জিনিসের নাম' : 'Lost item name'}
+                  className="w-full min-h-[40px] px-3 border border-[#99F6E4] rounded bg-white text-sm"
+                />
+              </div>
+            )}
           </div>
 
           {/* Section 1: Thana & Date */}

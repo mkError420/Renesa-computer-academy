@@ -1963,30 +1963,32 @@ function seedInitialData(sqlite: Database.Database) {
     }
   } else {
     // Ensure newly added popular tools are available in existing databases without overwriting customizations
-    const marriageTool = DEFAULT_TOOLS_SEED.find((t) => t.slug === 'marriage-memories');
-    if (marriageTool) {
-      sqlite
-        .prepare(`
-          INSERT OR IGNORE INTO tools (
-            slug, title, category, section_name, description, icon, accent_color,
-            badge, tool_type, external_url, sort_order, is_featured, is_published
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `)
-        .run(
-          marriageTool.slug,
-          marriageTool.title,
-          marriageTool.category,
-          marriageTool.sectionName,
-          marriageTool.description,
-          marriageTool.icon,
-          marriageTool.accentColor,
-          marriageTool.badge,
-          marriageTool.toolType,
-          marriageTool.externalUrl,
-          marriageTool.sortOrder,
-          marriageTool.isFeatured ? 1 : 0,
-          marriageTool.isPublished ? 1 : 0
+    const ensuredSlugs = ['marriage-memories', 'height-weight-measurement'];
+    const insertIgnoreTool = sqlite.prepare(`
+      INSERT OR IGNORE INTO tools (
+        slug, title, category, section_name, description, icon, accent_color,
+        badge, tool_type, external_url, sort_order, is_featured, is_published
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const slug of ensuredSlugs) {
+      const item = DEFAULT_TOOLS_SEED.find((t) => t.slug === slug);
+      if (item) {
+        insertIgnoreTool.run(
+          item.slug,
+          item.title,
+          item.category,
+          item.sectionName,
+          item.description,
+          item.icon,
+          item.accentColor,
+          item.badge,
+          item.toolType,
+          item.externalUrl,
+          item.sortOrder,
+          item.isFeatured ? 1 : 0,
+          item.isPublished ? 1 : 0
         );
+      }
     }
   }
 }

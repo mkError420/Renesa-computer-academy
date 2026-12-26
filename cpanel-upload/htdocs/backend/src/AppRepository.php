@@ -626,7 +626,7 @@ final class AppRepository
         $count = (int) $this->pdo->query('SELECT COUNT(*) FROM tools')->fetchColumn();
         if ($count !== 0) {
             // Ensure newly added popular tools are available in existing databases without overwriting customizations
-            $this->pdo->prepare(
+            $ensureStmt = $this->pdo->prepare(
                 'INSERT IGNORE INTO tools (
                     slug, title, category, section_name, description, icon, accent_color, badge,
                     tool_type, external_url, sort_order, is_featured, is_published
@@ -634,7 +634,8 @@ final class AppRepository
                     :slug, :title, :category, :section_name, :description, :icon, :accent_color, :badge,
                     :tool_type, :external_url, :sort_order, :is_featured, :is_published
                  )'
-            )->execute([
+            );
+            $ensureStmt->execute([
                 ':slug' => 'marriage-memories',
                 ':title' => 'Marriage memories',
                 ':category' => 'ID & Photo Studio',
@@ -646,6 +647,21 @@ final class AppRepository
                 ':tool_type' => 'builtin',
                 ':external_url' => '',
                 ':sort_order' => 5,
+                ':is_featured' => 1,
+                ':is_published' => 1,
+            ]);
+            $ensureStmt->execute([
+                ':slug' => 'height-weight-measurement',
+                ':title' => 'Height & Weight Measurement',
+                ':category' => 'Calculators & Utilities',
+                ':section_name' => 'Popular',
+                ':description' => 'বাংলাদেশি (ফুট-ইঞ্চি, হাত, মণ, সের, ভরি-আনা-রতি) ও আন্তর্জাতিক এককে উচ্চতা-ওজন রূপান্তর এবং BMI ও আদর্শ ওজন ক্যালকুলেটর।',
+                ':icon' => 'ruler',
+                ':accent_color' => '#0f766e',
+                ':badge' => 'New',
+                ':tool_type' => 'builtin',
+                ':external_url' => '',
+                ':sort_order' => 6,
                 ':is_featured' => 1,
                 ':is_published' => 1,
             ]);

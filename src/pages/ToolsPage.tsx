@@ -9,6 +9,7 @@ import {
 } from '../client/api.ts';
 import { ToolIcon } from '../components/tools/toolIcons.tsx';
 import { CalculatorsEngine } from '../components/tools/engines/CalculatorsEngine.tsx';
+import { HeightWeightEngine } from '../components/tools/engines/HeightWeightEngine.tsx';
 import { IdAndDocScannerEngine } from '../components/tools/engines/IdAndDocScannerEngine.tsx';
 import { ImageEditorEngine } from '../components/tools/engines/ImageEditorEngine.tsx';
 import { MarriageMemoriesEngine } from '../components/tools/engines/MarriageMemoriesEngine.tsx';
@@ -54,6 +55,7 @@ function ToolRunner({ tool }: { tool: ToolItem }) {
   if (PDF_TOOLS.has(tool.slug)) return <PdfSuiteEngine slug={tool.slug} />;
   if (QR_TOOLS.has(tool.slug)) return <QrBarcodeSignEngine slug={tool.slug} />;
   if (CALCULATOR_TOOLS.has(tool.slug)) return <CalculatorsEngine slug={tool.slug} />;
+  if (tool.slug === 'height-weight-measurement') return <HeightWeightEngine />;
   if (tool.slug === 'marriage-memories') return <MarriageMemoriesEngine />;
   if (tool.slug === 'voter-slip') return <VoterSlipEngine />;
   return <DocumentToolsEngine tool={tool} />;

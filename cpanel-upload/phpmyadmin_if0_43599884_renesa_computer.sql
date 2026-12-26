@@ -359,6 +359,26 @@ INSERT IGNORE INTO `tools` (
   1
 );
 
+-- Ensure "Height & Weight Measurement" tool is present in the Popular section
+INSERT IGNORE INTO `tools` (
+  `slug`, `title`, `category`, `section_name`, `description`, `icon`, `accent_color`,
+  `badge`, `tool_type`, `external_url`, `sort_order`, `is_featured`, `is_published`
+) VALUES (
+  'height-weight-measurement',
+  'Height & Weight Measurement',
+  'Calculators & Utilities',
+  'Popular',
+  'বাংলাদেশি (ফুট-ইঞ্চি, হাত, মণ, সের, ভরি-আনা-রতি) ও আন্তর্জাতিক এককে উচ্চতা-ওজন রূপান্তর এবং BMI ও আদর্শ ওজন ক্যালকুলেটর।',
+  'ruler',
+  '#0f766e',
+  'New',
+  'builtin',
+  '',
+  6,
+  1,
+  1
+);
+
 -- ----------------------------------------------------------------------------
 -- Seed data: site_settings
 -- ----------------------------------------------------------------------------

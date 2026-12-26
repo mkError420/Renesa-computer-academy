@@ -248,6 +248,9 @@ export function InvoiceMakerEngine() {
     if (found) {
       setConfig(found.defaults);
     }
+    if (id === 'hotel-english') {
+      setSerialLang('en');
+    }
   }
 
   function updateConfig<K extends keyof InvoiceConfig>(key: K, value: InvoiceConfig[K]) {
@@ -314,7 +317,10 @@ export function InvoiceMakerEngine() {
 
     const metaHtml =
       templateId === 'hotel-english'
-        ? `<div style="text-align:right;font-size:${fs(11)};margin:4px 0 8px;">Date: <span style="display:inline-block;width:110px;border-bottom:1px dotted ${bc};text-align:left;padding-left:4px;">${isFilled ? escapeHtml(invoiceDate) : ''}</span></div>`
+        ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;font-size:${fs(11)};margin:4px 0 8px;">
+            <div style="flex:1;display:flex;gap:4px;"><span>Serial No.-</span><span style="flex:1;border-bottom:1px dotted ${bc};font-weight:${effectiveSerial ? '700' : '400'};padding:0 4px;">${escapeHtml(effectiveSerial)}</span></div>
+            <div style="width:140px;display:flex;gap:4px;"><span>Date:</span><span style="flex:1;border-bottom:1px dotted ${bc};padding-left:4px;">${isFilled ? escapeHtml(invoiceDate) : ''}</span></div>
+          </div>`
         : `<div style="margin-bottom:6px;">
             <div style="display:flex;justify-content:space-between;gap:16px;font-size:${fs(11)};margin-bottom:4px;">
               <div style="flex:1;display:flex;gap:4px;"><span>${templateId === 'workshop-green' ? 'সূত্রঃ-' : 'ক্রমিক নং-'}</span><span style="flex:1;border-bottom:1px dotted ${bc};font-weight:${effectiveSerial ? '700' : '400'};padding:0 4px;">${escapeHtml(effectiveSerial)}</span></div>
@@ -477,23 +483,25 @@ export function InvoiceMakerEngine() {
       ? 'page-break-after:auto;break-after:auto;'
       : 'page-break-after:always;break-after:page;';
 
+    const effectiveLang: 'bn' | 'en' = templateId === 'hotel-english' ? 'en' : serialLang;
+
     if (copiesMode === 'dual') {
       const leftSerial = autoSerial
-        ? formatSerial(safeSerialStart + pageIndex * 2, serialPadDigits, serialLang)
+        ? formatSerial(safeSerialStart + pageIndex * 2, serialPadDigits, effectiveLang)
         : undefined;
       const rightSerial = autoSerial
-        ? formatSerial(safeSerialStart + pageIndex * 2 + 1, serialPadDigits, serialLang)
+        ? formatSerial(safeSerialStart + pageIndex * 2 + 1, serialPadDigits, effectiveLang)
         : undefined;
-      return `<div class="inv-sheet" style="display:grid;grid-template-columns:1fr 1fr;width:289mm;height:198mm;max-height:198mm;background:#fff;box-sizing:border-box;overflow:hidden;${breakRule}">
-          <div style="${showCutLine ? 'border-right:1px dashed #94a3b8;' : ''}padding-right:3mm;height:100%;box-sizing:border-box;overflow:hidden;">${renderSingleMemoHtml(leftSerial)}</div>
-          <div style="padding-left:3mm;height:100%;box-sizing:border-box;overflow:hidden;">${renderSingleMemoHtml(rightSerial)}</div>
+      return `<div class="inv-sheet" style="display:grid;grid-template-columns:1fr 1fr;width:297mm;height:209mm;max-height:209mm;padding:5mm 6mm;background:#fff;box-sizing:border-box;overflow:hidden;${breakRule}">
+          <div style="${showCutLine ? 'border-right:1px dashed #94a3b8;' : ''}padding-right:4mm;height:100%;box-sizing:border-box;overflow:hidden;">${renderSingleMemoHtml(leftSerial)}</div>
+          <div style="padding-left:4mm;height:100%;box-sizing:border-box;overflow:hidden;">${renderSingleMemoHtml(rightSerial)}</div>
         </div>`;
     }
 
     const singleSerial = autoSerial
-      ? formatSerial(safeSerialStart + pageIndex, serialPadDigits, serialLang)
+      ? formatSerial(safeSerialStart + pageIndex, serialPadDigits, effectiveLang)
       : undefined;
-    return `<div class="inv-sheet" style="width:289mm;height:198mm;max-height:198mm;background:#fff;box-sizing:border-box;overflow:hidden;${breakRule}">${renderSingleMemoHtml(singleSerial)}</div>`;
+    return `<div class="inv-sheet" style="width:297mm;height:209mm;max-height:209mm;padding:5mm 6mm;background:#fff;box-sizing:border-box;overflow:hidden;${breakRule}">${renderSingleMemoHtml(singleSerial)}</div>`;
   }
 
   const previewSheetHtml = buildSheetHtmlForPage(0, true);
@@ -503,9 +511,9 @@ export function InvoiceMakerEngine() {
       buildSheetHtmlForPage(idx, idx === safePageCount - 1)
     ).join('');
     printHtmlContent(
-      `${config.shopName || 'Invoice'} — ${safePageCount} Page${safePageCount > 1 ? 's' : ''} Landscape Print`,
+      '',
       pagesHtml,
-      `@page { size: A4 landscape; margin: 3mm; } html, body { margin: 0 !important; padding: 0 !important; background: #fff; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } .inv-sheet { width: 100% !important; height: 200mm !important; max-height: 200mm !important; overflow: hidden !important; page-break-inside: avoid !important; break-inside: avoid !important; }`
+      `@page { size: A4 landscape; margin: 0mm !important; } html, body { margin: 0 !important; padding: 0 !important; width: 297mm; background: #fff; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } .inv-sheet { width: 297mm !important; height: 209mm !important; max-height: 209mm !important; padding: 5mm 6mm !important; box-sizing: border-box !important; overflow: hidden !important; page-break-inside: avoid !important; break-inside: avoid !important; }`
     );
   }
 

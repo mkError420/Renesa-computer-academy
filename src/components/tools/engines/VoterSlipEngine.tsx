@@ -166,6 +166,8 @@ export function VoterSlipEngine() {
   const [pageScope, setPageScope] = useState<'all' | 'current' | 'range'>('all');
   const [rangeStart, setRangeStart] = useState(1);
   const [rangeEnd, setRangeEnd] = useState(5);
+  const [addressFilter, setAddressFilter] = useState('');
+  const [addressSearch, setAddressSearch] = useState('');
 
   // Mode & Media
   const [slipMode, setSlipMode] = useState<SlipMode>('candidate');
@@ -218,11 +220,52 @@ export function VoterSlipEngine() {
   });
   const [voterFontSize, setVoterFontSize] = useState(100);
 
-  const totalPages = Math.max(1, Math.ceil(voters.length / slipsPerPage));
+  const NO_ADDRESS_KEY = '__NO_ADDRESS__';
+
+  const addressOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    let emptyCount = 0;
+    for (const v of voters) {
+      const addr = (v.address || '').trim();
+      if (!addr) {
+        emptyCount += 1;
+      } else {
+        counts.set(addr, (counts.get(addr) || 0) + 1);
+      }
+    }
+    const list = Array.from(counts.entries())
+      .map(([value, count]) => ({ value, label: value, count }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'bn'));
+    if (emptyCount > 0) {
+      list.push({ value: NO_ADDRESS_KEY, label: 'ঠিকানা নেই', count: emptyCount });
+    }
+    return list;
+  }, [voters]);
+
+  const filteredVoters = useMemo(() => {
+    const needle = addressSearch.trim().toLocaleLowerCase();
+    return voters.filter((v) => {
+      const addr = (v.address || '').trim();
+      if (addressFilter === NO_ADDRESS_KEY) {
+        if (addr !== '') return false;
+      } else if (addressFilter && addr !== addressFilter) {
+        return false;
+      }
+      if (needle) {
+        const haystack = `${addr} ${v.area || ''}`.toLocaleLowerCase();
+        if (!haystack.includes(needle)) return false;
+      }
+      return true;
+    });
+  }, [voters, addressFilter, addressSearch]);
+
+  const hasAddressFilter = addressFilter !== '' || addressSearch.trim() !== '';
+
+  const totalPages = Math.max(1, Math.ceil(filteredVoters.length / slipsPerPage));
   const safePage = Math.min(currentPage, totalPages - 1);
   const pageVoters = useMemo(
-    () => voters.slice(safePage * slipsPerPage, (safePage + 1) * slipsPerPage),
-    [voters, safePage, slipsPerPage]
+    () => filteredVoters.slice(safePage * slipsPerPage, (safePage + 1) * slipsPerPage),
+    [filteredVoters, safePage, slipsPerPage]
   );
 
   async function handlePdfUpload(files: FileList | null) {
@@ -235,6 +278,8 @@ export function VoterSlipEngine() {
       }
       if (parsed.length > 0) {
         setVoters(parsed);
+        setAddressFilter('');
+        setAddressSearch('');
         setCurrentPage(0);
         setPdfNotice(
           `${files.length}টি PDF থেকে ${parsed.length} জন ভোটারের তথ্য সঠিকভাবে লোড হয়েছে${voterArea ? ` (${voterArea})` : ''}।`
@@ -280,6 +325,8 @@ export function VoterSlipEngine() {
     const imported = parseVoterTextBlock(bulkText, voterAreaText);
     if (imported.length > 0) {
       setVoters(imported);
+      setAddressFilter('');
+      setAddressSearch('');
       setCurrentPage(0);
       setShowBulkModal(false);
       setBulkText('');
@@ -378,7 +425,7 @@ export function VoterSlipEngine() {
     const slipHeightMm = Math.floor((297 - pageMarginMm * 2 - 6) / rowsPerPage);
 
     for (const p of getTargetPageIndices()) {
-      const slice = voters.slice(p * slipsPerPage, (p + 1) * slipsPerPage);
+      const slice = filteredVoters.slice(p * slipsPerPage, (p + 1) * slipsPerPage);
       const cells = slice
         .map(
           (v) => `
@@ -396,6 +443,7 @@ export function VoterSlipEngine() {
   }
 
   function handlePrintAll() {
+    if (filteredVoters.length === 0) return;
     const html = buildSelectedPagesHtml();
     const win = window.open('', '_blank', 'width=960,height=740');
     if (!win) {
@@ -422,6 +470,7 @@ export function VoterSlipEngine() {
   }
 
   async function handleDownloadPdf() {
+    if (filteredVoters.length === 0) return;
     setExportingPdf(true);
     const targetPages = getTargetPageIndices();
     try {
@@ -475,7 +524,7 @@ export function VoterSlipEngine() {
           await new Promise((r) => setTimeout(r, 0));
         }
 
-        const slice = voters.slice(p * slipsPerPage, (p + 1) * slipsPerPage);
+        const slice = filteredVoters.slice(p * slipsPerPage, (p + 1) * slipsPerPage);
         const canvas = document.createElement('canvas');
         canvas.width = 1240;
         canvas.height = 1754;
@@ -1214,14 +1263,15 @@ export function VoterSlipEngine() {
 
             <button
               type="button"
+              disabled={filteredVoters.length === 0}
               onClick={handlePrintAll}
-              className="px-4 py-2 text-xs font-medium border border-[#1B365D] text-[#1B365D] bg-white hover:bg-[#F1EFEA] cursor-pointer"
+              className="px-4 py-2 text-xs font-medium border border-[#1B365D] text-[#1B365D] bg-white hover:bg-[#F1EFEA] disabled:opacity-40 cursor-pointer"
             >
               A4 প্রিন্ট করুন
             </button>
             <button
               type="button"
-              disabled={exportingPdf}
+              disabled={exportingPdf || filteredVoters.length === 0}
               onClick={() => void handleDownloadPdf()}
               className="px-4 py-2 text-xs font-medium bg-[#166534] text-white hover:bg-[#14532d] disabled:opacity-50 cursor-pointer"
             >
@@ -1230,24 +1280,84 @@ export function VoterSlipEngine() {
           </div>
         </div>
 
+        {/* Address Filter Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 p-3 border border-[#DDD9D0] bg-[#F8F7F4]">
+          <label className="text-xs font-semibold text-[#1A1A19] shrink-0" htmlFor="voter-address-filter">
+            ঠিকানা অনুযায়ী ফিল্টার:
+          </label>
+          <select
+            id="voter-address-filter"
+            value={addressFilter}
+            onChange={(e) => {
+              setAddressFilter(e.target.value);
+              setCurrentPage(0);
+            }}
+            className="min-h-[36px] px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white sm:max-w-[260px] w-full"
+          >
+            <option value="">সব ঠিকানা ({voters.length} জন)</option>
+            {addressOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label} ({opt.count} জন)
+              </option>
+            ))}
+          </select>
+
+          <input
+            type="search"
+            value={addressSearch}
+            onChange={(e) => {
+              setAddressSearch(e.target.value);
+              setCurrentPage(0);
+            }}
+            placeholder="ঠিকানা লিখে খুঁজুন..."
+            aria-label="ঠিকানা লিখে খুঁজুন"
+            className="min-h-[36px] flex-1 px-3 py-1.5 text-xs border border-[#C5BFB3] bg-white"
+          />
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs text-[#57534E] whitespace-nowrap">
+              দেখাচ্ছে: <strong className="text-[#1A1A19]">{filteredVoters.length}</strong> / {voters.length} জন
+            </span>
+            {hasAddressFilter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAddressFilter('');
+                  setAddressSearch('');
+                  setCurrentPage(0);
+                }}
+                className="min-h-[32px] px-2.5 py-1 text-xs border border-[#881337]/40 text-[#881337] bg-white hover:bg-[#FDF2F4] cursor-pointer whitespace-nowrap"
+              >
+                ফিল্টার মুছুন
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Live A4 Sheet Preview */}
         <div className="bg-[#334155] p-3 sm:p-5 overflow-auto">
-          <div
-            style={{
-              fontFamily: `'${fontFamily}', 'Hind Siliguri', sans-serif`,
-              padding: `${pageMarginMm}mm`,
-            }}
-            className="bg-white mx-auto max-w-[794px] shadow-md grid grid-cols-1 sm:grid-cols-2"
-          >
-            {pageVoters.map((v) => (
-              <div
-                key={v.id}
-                style={{ minHeight: slipsPerPage <= 4 ? '260px' : slipsPerPage <= 6 ? '205px' : '165px' }}
-                className={`p-1.5 ${fields.cutMarks ? 'border border-dashed border-[#94a3b8]' : ''}`}
-                dangerouslySetInnerHTML={{ __html: buildSlipHtml(v) }}
-              />
-            ))}
-          </div>
+          {filteredVoters.length === 0 ? (
+            <div className="bg-white mx-auto max-w-[794px] p-12 text-center text-sm text-[#57534E] shadow-md">
+              এই ঠিকানায় কোনো ভোটার পাওয়া যায়নি। অন্য ঠিকানা নির্বাচন করুন অথবা ফিল্টার মুছুন।
+            </div>
+          ) : (
+            <div
+              style={{
+                fontFamily: `'${fontFamily}', 'Hind Siliguri', sans-serif`,
+                padding: `${pageMarginMm}mm`,
+              }}
+              className="bg-white mx-auto max-w-[794px] shadow-md grid grid-cols-1 sm:grid-cols-2"
+            >
+              {pageVoters.map((v) => (
+                <div
+                  key={v.id}
+                  style={{ minHeight: slipsPerPage <= 4 ? '260px' : slipsPerPage <= 6 ? '205px' : '165px' }}
+                  className={`p-1.5 ${fields.cutMarks ? 'border border-dashed border-[#94a3b8]' : ''}`}
+                  dangerouslySetInnerHTML={{ __html: buildSlipHtml(v) }}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

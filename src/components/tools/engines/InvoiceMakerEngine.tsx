@@ -182,6 +182,16 @@ function numVal(v: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+
+function formatSerial(num: number, minDigits: number, lang: 'bn' | 'en'): string {
+  const padded = String(Math.max(1, num)).padStart(minDigits, '0');
+  if (lang === 'bn') {
+    return padded.replace(/\d/g, (d) => BN_DIGITS[Number(d)] || d);
+  }
+  return padded;
+}
+
 export function InvoiceMakerEngine() {
   const [templateId, setTemplateId] = useState<InvoiceTemplateId>('rental-memo');
   const [config, setConfig] = useState<InvoiceConfig>(TEMPLATES[0].defaults);
@@ -189,7 +199,13 @@ export function InvoiceMakerEngine() {
   const [padMode, setPadMode] = useState<'blank' | 'filled'>('blank');
   const [showCutLine, setShowCutLine] = useState(true);
   const [fontScale, setFontScale] = useState(100);
-  const [bodyHeightMm, setBodyHeightMm] = useState(96);
+  const [bodyHeightMm, setBodyHeightMm] = useState(76);
+
+  // Auto multi-page serial numbering
+  const [autoSerial, setAutoSerial] = useState(true);
+  const [serialStart, setSerialStart] = useState(1);
+  const [pageCount, setPageCount] = useState(1);
+  const [serialLang, setSerialLang] = useState<'bn' | 'en'>('bn');
 
   // Invoice Customer & Items
   const [serialNo, setSerialNo] = useState('');
@@ -266,10 +282,17 @@ export function InvoiceMakerEngine() {
     );
   }
 
-  const buildSingleMemoHtml = useMemo(() => {
+  const safePageCount = Math.max(1, Math.min(200, Math.floor(pageCount) || 1));
+  const safeSerialStart = Math.max(1, Math.floor(serialStart) || 1);
+  const totalMemos = copiesMode === 'dual' ? safePageCount * 2 : safePageCount;
+  const lastSerialNum = safeSerialStart + totalMemos - 1;
+  const serialPadDigits = Math.max(2, String(lastSerialNum).length);
+
+  function renderSingleMemoHtml(overrideSerial?: string): string {
     const fs = (px: number) => `${(px * (fontScale / 100)).toFixed(1)}px`;
     const bc = config.borderColor;
     const isFilled = padMode === 'filled';
+    const effectiveSerial = overrideSerial !== undefined ? overrideSerial : isFilled ? serialNo : '';
 
     const headerHtml = `
       <div style="background:${config.headerBg};padding:${config.headerBg !== '#FFFFFF' && config.headerBg !== '#ffffff' ? '8px 10px' : '2px 4px 4px'};text-align:center;position:relative;">
@@ -294,7 +317,7 @@ export function InvoiceMakerEngine() {
         ? `<div style="text-align:right;font-size:${fs(11)};margin:4px 0 8px;">Date: <span style="display:inline-block;width:110px;border-bottom:1px dotted ${bc};text-align:left;padding-left:4px;">${isFilled ? escapeHtml(invoiceDate) : ''}</span></div>`
         : `<div style="margin-bottom:6px;">
             <div style="display:flex;justify-content:space-between;gap:16px;font-size:${fs(11)};margin-bottom:4px;">
-              <div style="flex:1;display:flex;gap:4px;"><span>${templateId === 'workshop-green' ? 'সূত্রঃ-' : 'ক্রমিক নং-'}</span><span style="flex:1;border-bottom:1px dotted ${bc};">${isFilled ? escapeHtml(serialNo) : ''}</span></div>
+              <div style="flex:1;display:flex;gap:4px;"><span>${templateId === 'workshop-green' ? 'সূত্রঃ-' : 'ক্রমিক নং-'}</span><span style="flex:1;border-bottom:1px dotted ${bc};font-weight:${effectiveSerial ? '700' : '400'};padding:0 4px;">${escapeHtml(effectiveSerial)}</span></div>
               <div style="width:140px;display:flex;gap:4px;"><span>তারিখঃ</span><span style="flex:1;border-bottom:1px dotted ${bc};">${isFilled ? escapeHtml(invoiceDate) : ''}</span></div>
             </div>
             ${dottedLine('নামঃ', customerName)}
@@ -433,39 +456,56 @@ export function InvoiceMakerEngine() {
     }
 
     const footerHtml = `
-      <div style="margin-top:8px;">
+      <div style="margin-top:6px;flex-shrink:0;">
         ${templateId !== 'hotel-english' ? dottedLine('কথায়ঃ', inWords) : ''}
-        ${config.noteText ? `<div style="font-size:${fs(10)};font-weight:600;margin-top:3px;color:#1E293B;">${escapeHtml(config.noteText)}</div>` : ''}
-        <div style="display:flex;justify-content:space-between;margin-top:26px;font-size:${fs(11)};font-weight:600;">
+        ${config.noteText ? `<div style="font-size:${fs(10)};font-weight:600;margin-top:2px;color:#1E293B;">${escapeHtml(config.noteText)}</div>` : ''}
+        <div style="display:flex;justify-content:space-between;margin-top:20px;font-size:${fs(11)};font-weight:600;">
           <div>${config.leftSig ? escapeHtml(config.leftSig) : ''}</div>
           <div>${config.rightSig ? escapeHtml(config.rightSig) : ''}</div>
         </div>
       </div>
     `;
 
-    return `<div style="padding:10px 14px;background:#fff;color:#111;font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif;height:100%;display:flex;flex-direction:column;justify-content:space-between;">
+    return `<div style="padding:8px 12px;background:#fff;color:#111;font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif;height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;">
       <div>${headerHtml}${metaHtml}${tableHtml}</div>
       ${footerHtml}
     </div>`;
-  }, [
-    templateId, config, padMode, fontScale, bodyHeightMm,
-    serialNo, invoiceDate, customerName, customerAddress, customerMobile,
-    items, grandTotal, advance, dueAmount, inWords,
-  ]);
+  }
 
-  const sheetHtml =
-    copiesMode === 'dual'
-      ? `<div class="inv-sheet" style="display:grid;grid-template-columns:1fr 1fr;width:289mm;min-height:198mm;background:#fff;">
-          <div style="${showCutLine ? 'border-right:1px dashed #94a3b8;' : ''}padding-right:4mm;">${buildSingleMemoHtml}</div>
-          <div style="padding-left:4mm;">${buildSingleMemoHtml}</div>
-        </div>`
-      : `<div class="inv-sheet" style="width:289mm;min-height:198mm;background:#fff;">${buildSingleMemoHtml}</div>`;
+  function buildSheetHtmlForPage(pageIndex: number, isLastPage: boolean): string {
+    const breakRule = isLastPage
+      ? 'page-break-after:auto;break-after:auto;'
+      : 'page-break-after:always;break-after:page;';
+
+    if (copiesMode === 'dual') {
+      const leftSerial = autoSerial
+        ? formatSerial(safeSerialStart + pageIndex * 2, serialPadDigits, serialLang)
+        : undefined;
+      const rightSerial = autoSerial
+        ? formatSerial(safeSerialStart + pageIndex * 2 + 1, serialPadDigits, serialLang)
+        : undefined;
+      return `<div class="inv-sheet" style="display:grid;grid-template-columns:1fr 1fr;width:289mm;height:198mm;max-height:198mm;background:#fff;box-sizing:border-box;overflow:hidden;${breakRule}">
+          <div style="${showCutLine ? 'border-right:1px dashed #94a3b8;' : ''}padding-right:3mm;height:100%;box-sizing:border-box;overflow:hidden;">${renderSingleMemoHtml(leftSerial)}</div>
+          <div style="padding-left:3mm;height:100%;box-sizing:border-box;overflow:hidden;">${renderSingleMemoHtml(rightSerial)}</div>
+        </div>`;
+    }
+
+    const singleSerial = autoSerial
+      ? formatSerial(safeSerialStart + pageIndex, serialPadDigits, serialLang)
+      : undefined;
+    return `<div class="inv-sheet" style="width:289mm;height:198mm;max-height:198mm;background:#fff;box-sizing:border-box;overflow:hidden;${breakRule}">${renderSingleMemoHtml(singleSerial)}</div>`;
+  }
+
+  const previewSheetHtml = buildSheetHtmlForPage(0, true);
 
   function handlePrintLandscape() {
+    const pagesHtml = Array.from({ length: safePageCount }, (_, idx) =>
+      buildSheetHtmlForPage(idx, idx === safePageCount - 1)
+    ).join('');
     printHtmlContent(
-      `${config.shopName || 'Invoice'} — Landscape Print`,
-      sheetHtml,
-      `@page { size: A4 landscape; margin: 4mm; } body { margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } .inv-sheet { width: 100%; box-sizing: border-box; }`
+      `${config.shopName || 'Invoice'} — ${safePageCount} Page${safePageCount > 1 ? 's' : ''} Landscape Print`,
+      pagesHtml,
+      `@page { size: A4 landscape; margin: 3mm; } html, body { margin: 0 !important; padding: 0 !important; background: #fff; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } .inv-sheet { width: 100% !important; height: 200mm !important; max-height: 200mm !important; overflow: hidden !important; page-break-inside: avoid !important; break-inside: avoid !important; }`
     );
   }
 
@@ -542,6 +582,55 @@ export function InvoiceMakerEngine() {
             মাঝখানে কাটার দাগ
           </label>
         )}
+
+        <div className="w-full pt-2.5 mt-1 border-t border-[#E5E0D8] flex flex-wrap items-center gap-3">
+          <label className="inline-flex items-center gap-1.5 font-semibold text-[#1B365D] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoSerial}
+              onChange={(e) => setAutoSerial(e.target.checked)}
+            />
+            অটো ক্রমিক নং (Serial)
+          </label>
+          {autoSerial && (
+            <>
+              <label className="inline-flex items-center gap-1.5">
+                শুরু:
+                <input
+                  type="number"
+                  min={1}
+                  max={99999}
+                  value={serialStart}
+                  onChange={(e) => setSerialStart(Math.max(1, Number(e.target.value) || 1))}
+                  className="w-16 px-2 py-1 border border-[#C5BFB3] bg-white text-xs text-center"
+                />
+              </label>
+              <label className="inline-flex items-center gap-1.5">
+                পাতা সংখ্যা:
+                <input
+                  type="number"
+                  min={1}
+                  max={200}
+                  value={pageCount}
+                  onChange={(e) => setPageCount(Math.max(1, Math.min(200, Number(e.target.value) || 1)))}
+                  className="w-16 px-2 py-1 border border-[#C5BFB3] bg-white text-xs text-center"
+                />
+              </label>
+              <select
+                value={serialLang}
+                onChange={(e) => setSerialLang(e.target.value as 'bn' | 'en')}
+                aria-label="ক্রমিক সংখ্যার ভাষা"
+                className="px-2 py-1 border border-[#C5BFB3] bg-white text-xs"
+              >
+                <option value="bn">বাংলা (০১, ০২...)</option>
+                <option value="en">English (01, 02...)</option>
+              </select>
+              <span className="px-2.5 py-1 bg-[#F0FDFA] border border-[#0F766E]/30 text-[#0F766E] font-semibold">
+                প্রিন্ট হবে: {formatSerial(safeSerialStart, serialPadDigits, serialLang)} → {formatSerial(lastSerialNum, serialPadDigits, serialLang)} ({safePageCount} পাতা / {totalMemos}টি মেমো)
+              </span>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Editor + Live Landscape Preview */}
@@ -636,7 +725,7 @@ export function InvoiceMakerEngine() {
                 </label>
                 <label className="block text-xs font-medium">
                   টেবিল ঘরের উচ্চতা ({bodyHeightMm}mm)
-                  <input type="range" min={60} max={125} value={bodyHeightMm} onChange={(e) => setBodyHeightMm(Number(e.target.value))} className="mt-1 w-full" />
+                  <input type="range" min={50} max={108} value={bodyHeightMm} onChange={(e) => setBodyHeightMm(Number(e.target.value))} className="mt-1 w-full" />
                 </label>
               </div>
             )}
@@ -646,7 +735,7 @@ export function InvoiceMakerEngine() {
         {/* Live Landscape Sheet Preview */}
         <div className="xl:col-span-8 border border-[#DDD9D0] bg-[#475569] p-3 sm:p-4 overflow-auto">
           <div className="mx-auto shadow-xl" style={{ width: 'fit-content' }}>
-            <div dangerouslySetInnerHTML={{ __html: sheetHtml }} />
+            <div dangerouslySetInnerHTML={{ __html: previewSheetHtml }} />
           </div>
         </div>
       </div>

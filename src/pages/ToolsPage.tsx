@@ -10,6 +10,7 @@ import {
 } from '../client/api.ts';
 import { ToolIcon } from '../components/tools/toolIcons.tsx';
 import { CalculatorsEngine } from '../components/tools/engines/CalculatorsEngine.tsx';
+import { CvBuilderEngine } from '../components/tools/engines/CvBuilderEngine.tsx';
 import { HeightWeightEngine } from '../components/tools/engines/HeightWeightEngine.tsx';
 import { IdAndDocScannerEngine } from '../components/tools/engines/IdAndDocScannerEngine.tsx';
 import { ImageEditorEngine } from '../components/tools/engines/ImageEditorEngine.tsx';
@@ -57,6 +58,7 @@ function ToolRunner({ tool }: { tool: ToolItem }) {
   if (PDF_TOOLS.has(tool.slug)) return <PdfSuiteEngine slug={tool.slug} />;
   if (QR_TOOLS.has(tool.slug)) return <QrBarcodeSignEngine slug={tool.slug} />;
   if (CALCULATOR_TOOLS.has(tool.slug)) return <CalculatorsEngine slug={tool.slug} />;
+  if (tool.slug === 'cv-builder') return <CvBuilderEngine />;
   if (tool.slug === 'height-weight-measurement') return <HeightWeightEngine />;
   if (tool.slug === 'marriage-memories') return <MarriageMemoriesEngine />;
   if (tool.slug === 'police-gd-writing') return <PoliceGdWritingEngine />;

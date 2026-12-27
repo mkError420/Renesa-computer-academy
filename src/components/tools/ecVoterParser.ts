@@ -1,17 +1,21 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { ES_COMPAT_SHIM } from './esCompatShim.ts';
 
 let workerInitialized = false;
 
 async function ensurePdfWorker(): Promise<void> {
   if (workerInitialized) return;
   try {
-    // Wrap worker in a Blob with explicit text/javascript MIME so shared hosts
-    // (like InfinityFree/cPanel) that serve .mjs as text/plain do not block it.
+    // Wrap worker in a Blob with explicit text/javascript MIME and ES compat shim
+    // so shared hosts and older browsers (e.g. Chrome 109 / Windows 7) work cleanly.
     const res = await fetch(pdfWorkerUrl);
     if (res.ok) {
       const code = await res.text();
-      const blobUrl = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      const wrapped = code.includes('Promise.try') && code.includes('__renesa_es_compat__')
+        ? code
+        : `/* __renesa_es_compat__ */\n${ES_COMPAT_SHIM}\n${code}`;
+      const blobUrl = URL.createObjectURL(new Blob([wrapped], { type: 'text/javascript' }));
       pdfjsLib.GlobalWorkerOptions.workerSrc = blobUrl;
       workerInitialized = true;
       return;

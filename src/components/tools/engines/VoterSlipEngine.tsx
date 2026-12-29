@@ -200,7 +200,7 @@ export function VoterSlipEngine() {
 
   // Design & Page Setup
   const [template, setTemplate] = useState<DesignTemplate>('classic');
-  const [slipsPerPage, setSlipsPerPage] = useState<4 | 6 | 8 | 10>(8);
+  const [slipsPerPage, setSlipsPerPage] = useState<4 | 6 | 8 | 10 | 16 | 18>(8);
   const [fontFamily, setFontFamily] = useState('Hind Siliguri');
   const [primaryColor, setPrimaryColor] = useState('#166534');
   const [accentColor, setAccentColor] = useState('#b91c1c');
@@ -374,39 +374,40 @@ export function VoterSlipEngine() {
     const headerBg = template === 'minimal' ? '#ffffff' : pCol;
     const headerFg = template === 'minimal' ? '#111827' : '#ffffff';
     const vScale = voterFontSize / 100;
+    const isDense = slipsPerPage >= 16;
 
     const topBanner =
       slipMode === 'poster' && posterUrl
-        ? `<div style="width:100%;height:74px;overflow:hidden;border-bottom:1px solid ${pCol};"><img src="${posterUrl}" style="width:100%;height:100%;object-fit:cover;" /></div>`
+        ? `<div style="width:100%;height:${isDense ? 44 : 66}px;overflow:hidden;border-bottom:1px solid ${pCol};flex-shrink:0;"><img src="${posterUrl}" style="width:100%;height:100%;object-fit:cover;" /></div>`
         : template === 'sidebar'
-        ? `<div style="display:flex;align-items:center;gap:6px;padding:5px 7px;border-bottom:1.5px solid ${pCol};background:#f8fafc;">
-            ${candidatePhoto ? `<img src="${candidatePhoto}" style="width:42px;height:48px;object-fit:cover;border:1px solid #cbd5e1;" />` : ''}
-            <div style="flex:1;text-align:center;">
-              <div style="font-size:${9 * (electionSize / 100)}px;font-weight:700;color:${pCol};">${escapeHtml(electionTitle)}</div>
-              <div style="font-size:${13 * (candidateNameSize / 100)}px;font-weight:700;color:#111827;">${escapeHtml(candidateName)}</div>
-              <div style="font-size:${9.5 * (positionSize / 100)}px;color:#334155;">${escapeHtml(positionTitle)}</div>
-              <div style="font-size:${10 * (symbolNameSize / 100)}px;font-weight:700;color:${aCol};">${symbolName ? `${escapeHtml(symbolName)} মার্কায় ভোট দিন` : '... মার্কায় ভোট দিন'}</div>
+        ? `<div style="display:flex;align-items:center;gap:${isDense ? 4 : 6}px;padding:${isDense ? '2px 5px' : '3px 6px'};border-bottom:1.5px solid ${pCol};background:#f8fafc;flex-shrink:0;">
+            ${candidatePhoto ? `<img src="${candidatePhoto}" style="width:${isDense ? 28 : 38}px;height:${isDense ? 32 : 42}px;object-fit:cover;border:1px solid #cbd5e1;" />` : ''}
+            <div style="flex:1;text-align:center;line-height:1.15;">
+              <div style="font-size:${(isDense ? 7.5 : 8.5) * (electionSize / 100)}px;font-weight:700;color:${pCol};">${escapeHtml(electionTitle)}</div>
+              <div style="font-size:${(isDense ? 9.5 : 12) * (candidateNameSize / 100)}px;font-weight:700;color:#111827;">${escapeHtml(candidateName)}</div>
+              <div style="font-size:${(isDense ? 7 : 9) * (positionSize / 100)}px;color:#334155;">${escapeHtml(positionTitle)}</div>
+              <div style="font-size:${(isDense ? 7.5 : 9.5) * (symbolNameSize / 100)}px;font-weight:700;color:${aCol};">${symbolName ? `${escapeHtml(symbolName)} মার্কায় ভোট দিন` : '... মার্কায় ভোট দিন'}</div>
             </div>
-            ${symbolPhoto ? `<img src="${symbolPhoto}" style="width:42px;height:48px;object-fit:contain;border:1px solid #cbd5e1;background:#fff;" />` : ''}
+            ${symbolPhoto ? `<img src="${symbolPhoto}" style="width:${isDense ? 28 : 38}px;height:${isDense ? 32 : 42}px;object-fit:contain;border:1px solid #cbd5e1;background:#fff;" />` : ''}
           </div>`
         : `
-          <div style="background:${headerBg};color:${headerFg};text-align:center;padding:3px 6px;font-weight:700;font-size:${10.5 * (electionSize / 100)}px;${template === 'minimal' ? `border-bottom:1px solid ${pCol};` : ''}">
+          <div style="background:${headerBg};color:${headerFg};text-align:center;padding:${isDense ? '1.5px 4px' : '2.5px 6px'};font-weight:700;font-size:${(isDense ? 8 : 10) * (electionSize / 100)}px;flex-shrink:0;${template === 'minimal' ? `border-bottom:1px solid ${pCol};` : ''}">
             ${escapeHtml(electionTitle)}
           </div>
-          <div style="display:flex;align-items:center;gap:6px;padding:5px 7px;border-bottom:1px solid #cbd5e1;">
-            <div style="width:44px;height:50px;border:1px dashed #94a3b8;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;background:#fff;">
-              ${candidatePhoto ? `<img src="${candidatePhoto}" style="width:100%;height:100%;object-fit:cover;" />` : '<span style="font-size:8px;color:#64748b;text-align:center;">প্রার্থীর ছবি</span>'}
+          <div style="display:flex;align-items:center;gap:${isDense ? 4 : 6}px;padding:${isDense ? '2px 5px' : '3px 6px'};border-bottom:1px solid #cbd5e1;flex-shrink:0;">
+            <div style="width:${isDense ? 28 : 38}px;height:${isDense ? 30 : 40}px;border:1px dashed #94a3b8;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;background:#fff;">
+              ${candidatePhoto ? `<img src="${candidatePhoto}" style="width:100%;height:100%;object-fit:cover;" />` : `<span style="font-size:${isDense ? 6 : 7.5}px;color:#64748b;text-align:center;">প্রার্থীর ছবি</span>`}
             </div>
-            <div style="flex:1;text-align:center;line-height:1.25;">
-              <div style="font-size:${13 * (candidateNameSize / 100)}px;font-weight:700;color:${pCol};">${escapeHtml(candidateName)}</div>
-              <div style="font-size:${9.5 * (positionSize / 100)}px;font-weight:600;color:#1e293b;">${escapeHtml(positionTitle)}</div>
-              <div style="font-size:${10 * (symbolNameSize / 100)}px;font-weight:700;color:${aCol};">${symbolName ? `${escapeHtml(symbolName)} মার্কায় ভোট দিন` : '... মার্কায় ভোট দিন'}</div>
-              ${slogan ? `<div style="font-size:${8 * (sloganSize / 100)}px;color:#475569;">${escapeHtml(slogan)}</div>` : ''}
-              ${voteDate ? `<div style="font-size:${8 * (voteDateSize / 100)}px;color:#334155;">${escapeHtml(voteDate)}</div>` : ''}
-              ${pollingCenter ? `<div style="font-size:${8 * (pollingCenterSize / 100)}px;color:#334155;">কেন্দ্র: ${escapeHtml(pollingCenter)}</div>` : ''}
+            <div style="flex:1;text-align:center;line-height:1.12;">
+              <div style="font-size:${(isDense ? 9.5 : 12) * (candidateNameSize / 100)}px;font-weight:700;color:${pCol};">${escapeHtml(candidateName)}</div>
+              <div style="font-size:${(isDense ? 7 : 9) * (positionSize / 100)}px;font-weight:600;color:#1e293b;">${escapeHtml(positionTitle)}</div>
+              <div style="font-size:${(isDense ? 7.5 : 9.5) * (symbolNameSize / 100)}px;font-weight:700;color:${aCol};">${symbolName ? `${escapeHtml(symbolName)} মার্কায় ভোট দিন` : '... মার্কায় ভোট দিন'}</div>
+              ${slogan && !isDense ? `<div style="font-size:${7.5 * (sloganSize / 100)}px;color:#475569;">${escapeHtml(slogan)}</div>` : ''}
+              ${voteDate && !isDense ? `<div style="font-size:${7.5 * (voteDateSize / 100)}px;color:#334155;">${escapeHtml(voteDate)}</div>` : ''}
+              ${pollingCenter && !isDense ? `<div style="font-size:${7.5 * (pollingCenterSize / 100)}px;color:#334155;">কেন্দ্র: ${escapeHtml(pollingCenter)}</div>` : ''}
             </div>
-            <div style="width:44px;height:50px;border:1px dashed #94a3b8;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;background:#fff;">
-              ${symbolPhoto ? `<img src="${symbolPhoto}" style="width:100%;height:100%;object-fit:contain;" />` : '<span style="font-size:8px;color:#64748b;text-align:center;">মার্কার ছবি</span>'}
+            <div style="width:${isDense ? 28 : 38}px;height:${isDense ? 30 : 40}px;border:1px dashed #94a3b8;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;background:#fff;">
+              ${symbolPhoto ? `<img src="${symbolPhoto}" style="width:100%;height:100%;object-fit:contain;" />` : `<span style="font-size:${isDense ? 6 : 7.5}px;color:#64748b;text-align:center;">মার্কার ছবি</span>`}
             </div>
           </div>
         `;
@@ -428,15 +429,13 @@ export function VoterSlipEngine() {
 
     return `
       <div style="border:${template === 'symbol' ? `2px solid ${aCol}` : `1.5px solid ${pCol}`};background:#fff;display:flex;flex-direction:column;justify-content:space-between;height:100%;box-sizing:border-box;overflow:hidden;${template === 'sidebar' ? `border-left:6px solid ${pCol};` : ''}">
-        <div>
-          ${topBanner}
-          <div style="padding:5px 7px;font-size:${9.5 * vScale}px;line-height:1.38;color:#111827;">
-            ${voterLines.join('')}
-          </div>
+        ${topBanner}
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:space-evenly;padding:${isDense ? '2px 5px' : '4px 8px'};font-size:${((isDense ? 8.8 : 12.2) * vScale).toFixed(1)}px;line-height:${isDense ? 1.18 : 1.28};color:#111827;overflow:hidden;">
+          ${voterLines.join('')}
         </div>
-        <div style="border-top:1px solid ${pCol};padding:2.5px 6px;text-align:center;font-size:${8.5 * (appealSize / 100)}px;font-weight:600;color:${pCol};display:flex;justify-content:space-between;align-items:center;">
+        <div style="border-top:1px solid ${pCol};padding:${isDense ? '1px 4px' : '2.5px 6px'};text-align:center;font-size:${(isDense ? 7 : 8.5) * (appealSize / 100)}px;font-weight:600;color:${pCol};display:flex;justify-content:space-between;align-items:center;flex-shrink:0;">
           <span style="flex:1;text-align:center;">${escapeHtml(appealText)}</span>
-          ${printCredit ? `<span style="font-size:${7.5 * (printCreditSize / 100)}px;color:#64748b;font-weight:400;">${escapeHtml(printCredit)}</span>` : ''}
+          ${printCredit ? `<span style="font-size:${(isDense ? 6.5 : 7.5) * (printCreditSize / 100)}px;color:#64748b;font-weight:400;">${escapeHtml(printCredit)}</span>` : ''}
         </div>
       </div>
     `;
@@ -569,7 +568,7 @@ export function VoterSlipEngine() {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        const marginPx = (pageMarginMm / 210) * 1240;
+        const marginPx = Math.max(0, Math.round((pageMarginMm / 210) * 1240));
         const cellW = (1240 - marginPx * 2) / 2;
         const cellH = (1754 - marginPx * 2) / rowsPerPage;
 
@@ -579,15 +578,8 @@ export function VoterSlipEngine() {
           const x = marginPx + col * cellW;
           const y = marginPx + row * cellH;
 
-          if (fields.cutMarks) {
-            ctx.save();
-            ctx.setLineDash([5, 5]);
-            ctx.strokeStyle = '#94a3b8';
-            ctx.strokeRect(x, y, cellW, cellH);
-            ctx.restore();
-          }
-
-          const pad = 8;
+          // Pack slips tightly edge-to-edge with zero wasted gap between rows/columns
+          const pad = 2;
           const sx = x + pad;
           const sy = y + pad;
           const sw = cellW - pad * 2;
@@ -597,10 +589,39 @@ export function VoterSlipEngine() {
           ctx.lineWidth = 2;
           ctx.strokeRect(sx, sy, sw, sh);
 
+          if (fields.cutMarks) {
+            ctx.save();
+            ctx.setLineDash([5, 5]);
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x, y, cellW, cellH);
+            ctx.restore();
+          }
+
+          const hasFooter = Boolean(appealText.trim());
+          const isDense = slipsPerPage >= 16;
+          const footerH = hasFooter ? Math.max(isDense ? 15 : 22, Math.round(sh * (isDense ? 0.08 : 0.085))) : 0;
+
+          // Build voter lines first so vertical spacing fills the body cleanly with no dead gap
+          const voterLines: string[] = [];
+          if (fields.serial || fields.voterNo) {
+            const topParts = [];
+            if (fields.serial) topParts.push(`ক্র. নং: ${v.serial}`);
+            if (fields.voterNo) topParts.push(`ভোটার নং: ${v.voterNo || '—'}`);
+            voterLines.push(topParts.join('  |  '));
+          }
+          if (fields.name) voterLines.push(`নাম: ${v.name}`);
+          if (fields.guardian) voterLines.push(`পিতা/স্বামী: ${v.guardian || '—'}`);
+          if (fields.mother) voterLines.push(`মাতা: ${v.mother || '—'}`);
+          if (fields.occupation && v.occupation) voterLines.push(`পেশা: ${v.occupation}`);
+          if (fields.dob && v.dob) voterLines.push(`জন্ম তারিখ: ${v.dob}`);
+          if (fields.address) voterLines.push(`ঠিকানা: ${v.address || '—'}`);
+          if (fields.area && (v.area || voterAreaText)) voterLines.push(`এলাকা: ${v.area || voterAreaText}`);
+
           let bodyTopY = sy;
 
           if (slipMode === 'poster' && postImg) {
-            const posterH = 128;
+            const posterH = Math.round((sh - footerH) * 0.44);
             drawImageCover(ctx, postImg, sx + 1, sy + 1, sw - 2, posterH);
             ctx.strokeStyle = pCol;
             ctx.lineWidth = 1;
@@ -608,122 +629,118 @@ export function VoterSlipEngine() {
             ctx.moveTo(sx, sy + posterH);
             ctx.lineTo(sx + sw, sy + posterH);
             ctx.stroke();
-            bodyTopY = sy + posterH + 6;
+            bodyTopY = sy + posterH;
           } else {
-            // Header bar
-            if (template !== 'minimal') {
+            // Scale header area proportionally to slip height so there is no gap above/below
+            const hasHeaderContent = Boolean(
+              electionTitle.trim() || candidateName.trim() || positionTitle.trim() || symbolName.trim() || slogan.trim() || candImg || symImg
+            );
+            const headerBarH = template === 'minimal' ? (isDense ? 16 : 24) : Math.max(isDense ? 17 : 26, Math.round(sh * 0.085));
+            const candBlockH = hasHeaderContent ? Math.max(isDense ? 42 : 74, Math.round(sh * (isDense ? 0.24 : 0.28))) : 0;
+
+            if (hasHeaderContent) {
+              if (template !== 'minimal') {
+                ctx.fillStyle = pCol;
+                ctx.fillRect(sx, sy, sw, headerBarH);
+                ctx.fillStyle = '#ffffff';
+              } else {
+                ctx.fillStyle = '#111827';
+              }
+              ctx.font = `bold ${Math.round(Math.min(isDense ? 13 : 20, headerBarH * 0.56) * (electionSize / 100))}px ${fontFamily}, sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(electionTitle, sx + sw / 2, sy + headerBarH / 2);
+
+              const photoBoxH = Math.max(isDense ? 32 : 56, Math.round(candBlockH * 0.84));
+              const photoBoxW = Math.round(photoBoxH * 0.86);
+              const photoY = sy + headerBarH + Math.round((candBlockH - photoBoxH) / 2);
+              const leftPhotoX = sx + 8;
+              const rightPhotoX = sx + sw - 8 - photoBoxW;
+
+              if (candImg) {
+                drawImageCover(ctx, candImg, leftPhotoX, photoY, photoBoxW, photoBoxH);
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(leftPhotoX, photoY, photoBoxW, photoBoxH);
+              }
+              if (symImg) {
+                drawImageContain(ctx, symImg, rightPhotoX, photoY, photoBoxW, photoBoxH);
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(rightPhotoX, photoY, photoBoxW, photoBoxH);
+              }
+
+              const textCenterY = sy + headerBarH + candBlockH / 2;
+              const showSloganInCanvas = Boolean(slogan.trim()) && !isDense;
+              const lineGap = Math.max(isDense ? 10 : 16, Math.round(candBlockH / (showSloganInCanvas ? 4.2 : 3.3)));
+              let ty = textCenterY - lineGap * (showSloganInCanvas ? 1.35 : 0.95);
+
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
               ctx.fillStyle = pCol;
-              ctx.fillRect(sx, sy, sw, 32);
-              ctx.fillStyle = '#ffffff';
-            } else {
-              ctx.fillStyle = '#111827';
-            }
-            ctx.font = `bold ${Math.round(16 * (electionSize / 100))}px ${fontFamily}, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.fillText(electionTitle, sx + sw / 2, sy + 22);
+              ctx.font = `bold ${Math.round(Math.min(isDense ? 14 : 22, lineGap * 1.05) * (candidateNameSize / 100))}px ${fontFamily}, sans-serif`;
+              ctx.fillText(candidateName, sx + sw / 2, ty);
+              ty += lineGap;
 
-            // Candidate photo (left) & Symbol photo (right)
-            const photoBoxW = 76;
-            const photoBoxH = 88;
-            const photoY = sy + 40;
-            const leftPhotoX = sx + 12;
-            const rightPhotoX = sx + sw - 12 - photoBoxW;
+              ctx.fillStyle = '#1e293b';
+              ctx.font = `600 ${Math.round(Math.min(isDense ? 11 : 16, lineGap * 0.72) * (positionSize / 100))}px ${fontFamily}, sans-serif`;
+              ctx.fillText(positionTitle, sx + sw / 2, ty);
+              ty += lineGap;
 
-            if (candImg) {
-              drawImageCover(ctx, candImg, leftPhotoX, photoY, photoBoxW, photoBoxH);
+              ctx.fillStyle = aCol;
+              ctx.font = `bold ${Math.round(Math.min(isDense ? 11 : 17, lineGap * 0.78) * (symbolNameSize / 100))}px ${fontFamily}, sans-serif`;
+              ctx.fillText(symbolName ? `${symbolName} মার্কায় ভোট দিন` : '... মার্কায় ভোট দিন', sx + sw / 2, ty);
+              if (showSloganInCanvas) {
+                ty += lineGap * 0.88;
+                ctx.fillStyle = '#475569';
+                ctx.font = `${Math.round(Math.min(12, lineGap * 0.58) * (sloganSize / 100))}px ${fontFamily}, sans-serif`;
+                ctx.fillText(slogan, sx + sw / 2, ty);
+              }
+
+              const dividerY = sy + headerBarH + candBlockH;
               ctx.strokeStyle = '#cbd5e1';
               ctx.lineWidth = 1;
-              ctx.strokeRect(leftPhotoX, photoY, photoBoxW, photoBoxH);
+              ctx.beginPath();
+              ctx.moveTo(sx + 4, dividerY);
+              ctx.lineTo(sx + sw - 4, dividerY);
+              ctx.stroke();
+              bodyTopY = dividerY;
             }
-            if (symImg) {
-              drawImageContain(ctx, symImg, rightPhotoX, photoY, photoBoxW, photoBoxH);
-              ctx.strokeStyle = '#cbd5e1';
-              ctx.lineWidth = 1;
-              ctx.strokeRect(rightPhotoX, photoY, photoBoxW, photoBoxH);
-            }
+          }
 
-            // Candidate text center
-            ctx.fillStyle = pCol;
-            ctx.font = `bold ${Math.round(20 * (candidateNameSize / 100))}px ${fontFamily}, sans-serif`;
-            ctx.fillText(candidateName, sx + sw / 2, sy + 60);
+          // Distribute voter lines evenly to fill the full body box with larger readable text
+          const bodyBottomY = sy + sh - footerH;
+          const availH = Math.max(36, bodyBottomY - bodyTopY);
+          const lineCount = Math.max(1, voterLines.length);
+          const step = Math.max(11, availH / (lineCount + 0.15));
+          const vPx = Math.round(Math.min(step * 0.72, isDense ? 15 : 28) * (voterFontSize / 100));
+          const totalTextH = (lineCount - 1) * step;
+          let ly = bodyTopY + (availH - totalTextH) / 2;
 
-            ctx.fillStyle = '#1e293b';
-            ctx.font = `600 ${Math.round(14 * (positionSize / 100))}px ${fontFamily}, sans-serif`;
-            ctx.fillText(positionTitle, sx + sw / 2, sy + 80);
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#111827';
+          ctx.font = `600 ${vPx}px ${fontFamily}, sans-serif`;
 
-            ctx.fillStyle = aCol;
-            ctx.font = `bold ${Math.round(15 * (symbolNameSize / 100))}px ${fontFamily}, sans-serif`;
-            ctx.fillText(symbolName ? `${symbolName} মার্কায় ভোট দিন` : '... মার্কায় ভোট দিন', sx + sw / 2, sy + 100);
+          for (const line of voterLines) {
+            ctx.fillText(line, sx + (isDense ? 8 : 12), ly, sw - (isDense ? 16 : 24));
+            ly += step;
+          }
 
-            if (slogan) {
-              ctx.fillStyle = '#475569';
-              ctx.font = `${Math.round(11 * (sloganSize / 100))}px ${fontFamily}, sans-serif`;
-              ctx.fillText(slogan, sx + sw / 2, sy + 117);
-            }
-
-            const dividerY = sy + 134;
-            ctx.strokeStyle = '#cbd5e1';
+          // Footer appeal pinned cleanly to bottom
+          if (hasFooter) {
+            ctx.strokeStyle = pCol;
             ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.moveTo(sx + 6, dividerY);
-            ctx.lineTo(sx + sw - 6, dividerY);
+            ctx.moveTo(sx, bodyBottomY);
+            ctx.lineTo(sx + sw, bodyBottomY);
             ctx.stroke();
-            bodyTopY = dividerY + 6;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = pCol;
+            ctx.font = `600 ${Math.round(Math.min(16, footerH * 0.5) * (appealSize / 100))}px ${fontFamily}, sans-serif`;
+            ctx.fillText(appealText, sx + sw / 2, bodyBottomY + footerH / 2);
           }
-
-          // Voter details
-          ctx.textAlign = 'left';
-          ctx.fillStyle = '#111827';
-          const vPx = Math.round(14 * (voterFontSize / 100));
-          ctx.font = `${vPx}px ${fontFamily}, sans-serif`;
-          let ly = bodyTopY + vPx + 4;
-          const step = vPx + 7;
-
-          if (fields.serial || fields.voterNo) {
-            const topParts = [];
-            if (fields.serial) topParts.push(`ক্র. নং: ${v.serial}`);
-            if (fields.voterNo) topParts.push(`ভোটার নং: ${v.voterNo || '—'}`);
-            ctx.fillText(topParts.join('  |  '), sx + 12, ly);
-            ly += step;
-          }
-          if (fields.name) {
-            ctx.fillText(`নাম: ${v.name}`, sx + 12, ly);
-            ly += step;
-          }
-          if (fields.guardian) {
-            ctx.fillText(`পিতা/স্বামী: ${v.guardian || '—'}`, sx + 12, ly);
-            ly += step;
-          }
-          if (fields.mother) {
-            ctx.fillText(`মাতা: ${v.mother || '—'}`, sx + 12, ly);
-            ly += step;
-          }
-          if (fields.occupation && v.occupation) {
-            ctx.fillText(`পেশা: ${v.occupation}`, sx + 12, ly);
-            ly += step;
-          }
-          if (fields.dob && v.dob) {
-            ctx.fillText(`জন্ম তারিখ: ${v.dob}`, sx + 12, ly);
-            ly += step;
-          }
-          if (fields.address) {
-            ctx.fillText(`ঠিকানা: ${v.address || '—'}`, sx + 12, ly);
-            ly += step;
-          }
-          if (fields.area && (v.area || voterAreaText)) {
-            ctx.fillText(`এলাকা: ${v.area || voterAreaText}`, sx + 12, ly);
-          }
-
-          // Footer appeal
-          ctx.strokeStyle = pCol;
-          ctx.beginPath();
-          ctx.moveTo(sx, sy + sh - 28);
-          ctx.lineTo(sx + sw, sy + sh - 28);
-          ctx.stroke();
-          ctx.textAlign = 'center';
-          ctx.fillStyle = pCol;
-          ctx.font = `600 ${Math.round(13 * (appealSize / 100))}px ${fontFamily}, sans-serif`;
-          ctx.fillText(appealText, sx + sw / 2, sy + sh - 9);
         });
 
         pageImages.push(canvas.toDataURL('image/jpeg', 0.92));
@@ -1135,7 +1152,7 @@ export function VoterSlipEngine() {
             <select
               value={slipsPerPage}
               onChange={(e) => {
-                setSlipsPerPage(Number(e.target.value) as 4 | 6 | 8 | 10);
+                setSlipsPerPage(Number(e.target.value) as 4 | 6 | 8 | 10 | 16 | 18);
                 setCurrentPage(0);
               }}
               className="w-full px-2 py-1.5 text-xs border border-[#C5BFB3] bg-white"
@@ -1144,6 +1161,8 @@ export function VoterSlipEngine() {
               <option value={6}>৬টি স্লিপ</option>
               <option value={4}>৪টি স্লিপ</option>
               <option value={10}>১০টি স্লিপ</option>
+              <option value={16}>১৬টি স্লিপ</option>
+              <option value={18}>১৮টি স্লিপ</option>
             </select>
           </div>
           <div>
@@ -1455,7 +1474,18 @@ export function VoterSlipEngine() {
               {pageVoters.map((v) => (
                 <div
                   key={v.id}
-                  style={{ minHeight: slipsPerPage <= 4 ? '260px' : slipsPerPage <= 6 ? '205px' : '165px' }}
+                  style={{
+                    minHeight:
+                      slipsPerPage <= 4
+                        ? '260px'
+                        : slipsPerPage <= 6
+                          ? '205px'
+                          : slipsPerPage <= 10
+                            ? '165px'
+                            : slipsPerPage <= 16
+                              ? '115px'
+                              : '102px',
+                  }}
                   className={`p-1.5 ${fields.cutMarks ? 'border border-dashed border-[#94a3b8]' : ''}`}
                   dangerouslySetInnerHTML={{ __html: buildSlipHtml(v) }}
                 />

@@ -264,72 +264,54 @@ export function VoterSlipEngine() {
       .trim();
   }
 
+  function getVoterAddressKey(address?: string): string {
+    const beforeComma = getAddressBeforeFirstComma(address);
+    if (!beforeComma) return NO_ADDRESS_KEY;
+    return compactForMatch(beforeComma) || NO_ADDRESS_KEY;
+  }
+
+  // Exact, disjoint grouping: every voter belongs to EXACTLY ONE option,
+  // so the sum of all dropdown option counts ALWAYS equals voters.length.
   const addressOptions = useMemo(() => {
-    // Group display labels cleanly by normalized key (ignoring brackets/punctuation/extra spaces)
-    const canonicalByKey = new Map<string, { label: string; exactCount: number }>();
-    const allBeforeComma: string[] = [];
-    let emptyCount = 0;
+    const buckets = new Map<string, { value: string; label: string; count: number }>();
 
     for (const v of voters) {
       const part = getAddressBeforeFirstComma(v.address);
-      if (!part) {
-        emptyCount += 1;
-        continue;
-      }
-      allBeforeComma.push(part);
-      const key = compactForMatch(part);
-      if (!key) continue;
-      const existing = canonicalByKey.get(key);
+      const key = part ? compactForMatch(part) || NO_ADDRESS_KEY : NO_ADDRESS_KEY;
+      const existing = buckets.get(key);
       if (existing) {
-        existing.exactCount += 1;
-        // Prefer cleaner label without brackets when choosing display text
-        if (/[()[\]{}]/.test(existing.label) && !/[()[\]{}]/.test(part)) {
+        existing.count += 1;
+        // Prefer cleaner display label without brackets/punctuation
+        if (
+          key !== NO_ADDRESS_KEY &&
+          /[()[\]{}]/.test(existing.label) &&
+          !/[()[\]{}]/.test(part)
+        ) {
           existing.label = part;
         }
       } else {
-        canonicalByKey.set(key, { label: part, exactCount: 1 });
+        buckets.set(key, {
+          value: key,
+          label: key === NO_ADDRESS_KEY ? 'ঠিকানা নেই' : part,
+          count: 1,
+        });
       }
     }
 
-    const entries = Array.from(canonicalByKey.values()).map(({ label }) => {
-      // Count every voter whose text before the first comma contains this phrase
-      // regardless of brackets, punctuation, or extra spaces
-      let count = 0;
-      for (const seg of allBeforeComma) {
-        if (matchesFilterText(seg, label)) count += 1;
-      }
-      return { value: label, label, count };
-    });
-
-    const majorAll = entries
-      .filter((item) => item.count >= 2 && item.label.length >= 2)
+    const all = Array.from(buckets.values());
+    const major = all
+      .filter((item) => item.value !== NO_ADDRESS_KEY && item.count >= 2)
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'bn'));
+    const minor = all
+      .filter((item) => item.value === NO_ADDRESS_KEY || item.count < 2)
+      .sort((a, b) => {
+        if (a.value === NO_ADDRESS_KEY) return 1;
+        if (b.value === NO_ADDRESS_KEY) return -1;
+        return a.label.localeCompare(b.label, 'bn');
+      });
 
-    // Separate standalone primary names (e.g. "গোকুলপুর") from compound sub-names
-    // (e.g. "গোকুলপুর আলোয়া", "গোকুলপুর ধনীপাড়া") already covered by a larger primary name.
-    const primary: typeof entries = [];
-    const sub: typeof entries = [];
-    for (const item of majorAll) {
-      const hasSpace = /\s/.test(item.label);
-      const coveredByLarger =
-        hasSpace &&
-        primary.some(
-          (p) => p.label.length >= 2 && p.count >= item.count && matchesFilterText(item.label, p.label)
-        );
-      if (coveredByLarger) {
-        sub.push(item);
-      } else {
-        primary.push(item);
-      }
-    }
-
-    const minor = entries
-      .filter((item) => item.count < 2 || item.label.length < 2)
-      .sort((a, b) => a.label.localeCompare(b.label, 'bn'));
-    if (emptyCount > 0) {
-      minor.push({ value: NO_ADDRESS_KEY, label: 'ঠিকানা নেই', count: emptyCount });
-    }
-    return { primary, sub, minor };
+    const sumCount = all.reduce((acc, item) => acc + item.count, 0);
+    return { major, minor, totalGroups: all.length, sumCount };
   }, [voters]);
 
   const filteredVoters = useMemo(() => {
@@ -339,16 +321,15 @@ export function VoterSlipEngine() {
       .filter(Boolean);
 
     return voters.filter((v) => {
-      const beforeComma = getAddressBeforeFirstComma(v.address);
-      const fullAddr = normalizeText(v.address || '');
-
-      if (addressFilter === NO_ADDRESS_KEY) {
-        if (beforeComma !== '') return false;
-      } else if (addressFilter && !matchesFilterText(beforeComma, addressFilter)) {
-        return false;
+      if (addressFilter) {
+        if (getVoterAddressKey(v.address) !== addressFilter) {
+          return false;
+        }
       }
 
       if (keywords.length > 0) {
+        const beforeComma = getAddressBeforeFirstComma(v.address);
+        const fullAddr = normalizeText(v.address || '');
         const target = filterMatchMode === 'first' ? beforeComma : fullAddr;
         const matched = keywords.some((kw) => matchesFilterText(target, kw));
         if (!matched) return false;
@@ -1442,19 +1423,10 @@ export function VoterSlipEngine() {
               }}
               className="min-h-[38px] px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white md:max-w-[240px] w-full"
             >
-              <option value="">সব ঠিকানা ({voters.length} জন)</option>
-              {addressOptions.primary.length > 0 && (
-                <optgroup label="প্রধান ঠিকানা (একক ও বেশি ভোটার)">
-                  {addressOptions.primary.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label} ({opt.count} জন)
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {addressOptions.sub.length > 0 && (
-                <optgroup label="সাব-ঠিকানা / যৌথ নাম">
-                  {addressOptions.sub.map((opt) => (
+              <option value="">সব ঠিকানা ({addressOptions.sumCount} জন)</option>
+              {addressOptions.major.length > 0 && (
+                <optgroup label="প্রধান ঠিকানা (২+ জন ভোটার)">
+                  {addressOptions.major.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label} ({opt.count} জন)
                     </option>
@@ -1462,7 +1434,7 @@ export function VoterSlipEngine() {
                 </optgroup>
               )}
               {addressOptions.minor.length > 0 && (
-                <optgroup label="অন্যান্য / ১ জন">
+                <optgroup label="অন্যান্য (১ জন / ঠিকানা নেই)">
                   {addressOptions.minor.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label} ({opt.count} জন)
@@ -1492,7 +1464,7 @@ export function VoterSlipEngine() {
             </div>
           </div>
 
-          {addressOptions.primary.length > 0 && (
+          {addressOptions.major.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5E0D8]">
               <span className="text-[11px] text-[#57534E] mr-1">দ্রুত নির্বাচন:</span>
               <button
@@ -1510,7 +1482,7 @@ export function VoterSlipEngine() {
               >
                 সব ({voters.length})
               </button>
-              {addressOptions.primary.slice(0, 8).map((opt) => {
+              {addressOptions.major.slice(0, 8).map((opt) => {
                 const active = addressFilter === opt.value;
                 return (
                   <button
@@ -1531,6 +1503,9 @@ export function VoterSlipEngine() {
                   </button>
                 );
               })}
+              <span className="ml-auto text-[11px] text-[#57534E]">
+                মোট {addressOptions.totalGroups}টি গ্রুপ = <strong className="text-[#166534]">{addressOptions.sumCount}</strong> জন
+              </span>
             </div>
           )}
         </div>

@@ -230,64 +230,127 @@ export function VoterSlipEngine() {
       .trim();
   }
 
+  function normalizeForMatch(text: string): string {
+    return normalizeText(text)
+      .replace(/[()[\]{}<>.,;:।|/\\–—\-_'"`~!?@#$%^&*+=ঃ]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLocaleLowerCase();
+  }
+
+  function compactForMatch(text: string): string {
+    return normalizeForMatch(text).replace(/\s+/g, '');
+  }
+
+  function matchesFilterText(haystackRaw: string, needleRaw: string): boolean {
+    const nNorm = normalizeForMatch(needleRaw);
+    if (!nNorm) return true;
+    const hNorm = normalizeForMatch(haystackRaw);
+    if (hNorm.includes(nNorm)) return true;
+    // Also match when spaces/brackets/punctuation differ (e.g. "চওড়া পাড়া" vs "চওড়াপাড়া", "গোকুলপুর (পূর্ব)" vs "গোকুলপুর")
+    const nCompact = nNorm.replace(/\s+/g, '');
+    const hCompact = hNorm.replace(/\s+/g, '');
+    return nCompact.length > 0 && hCompact.includes(nCompact);
+  }
+
   function getAddressBeforeFirstComma(address?: string): string {
     const trimmed = normalizeText(address || '');
     if (!trimmed) return '';
     const commaIdx = trimmed.indexOf(',');
     const segment = commaIdx >= 0 ? trimmed.slice(0, commaIdx) : trimmed;
     return segment
-      .replace(/^[:.;।|\-'"()[\]{}]+|[:.;।|\-'"()[\]{}]+$/g, '')
+      .replace(/^[:.;।|\-'"()[\]{}<>]+|[:.;।|\-'"()[\]{}<>]+$/g, '')
       .replace(/\s+/g, ' ')
       .trim();
   }
 
   const addressOptions = useMemo(() => {
-    const counts = new Map<string, number>();
+    // Group display labels cleanly by normalized key (ignoring brackets/punctuation/extra spaces)
+    const canonicalByKey = new Map<string, { label: string; exactCount: number }>();
+    const allBeforeComma: string[] = [];
     let emptyCount = 0;
+
     for (const v of voters) {
       const part = getAddressBeforeFirstComma(v.address);
       if (!part) {
         emptyCount += 1;
+        continue;
+      }
+      allBeforeComma.push(part);
+      const key = compactForMatch(part);
+      if (!key) continue;
+      const existing = canonicalByKey.get(key);
+      if (existing) {
+        existing.exactCount += 1;
+        // Prefer cleaner label without brackets when choosing display text
+        if (/[()[\]{}]/.test(existing.label) && !/[()[\]{}]/.test(part)) {
+          existing.label = part;
+        }
       } else {
-        counts.set(part, (counts.get(part) || 0) + 1);
+        canonicalByKey.set(key, { label: part, exactCount: 1 });
       }
     }
-    const entries = Array.from(counts.entries()).map(([value, count]) => ({
-      value,
-      label: value,
-      count,
-    }));
-    const major = entries
+
+    const entries = Array.from(canonicalByKey.values()).map(({ label }) => {
+      // Count every voter whose text before the first comma contains this phrase
+      // regardless of brackets, punctuation, or extra spaces
+      let count = 0;
+      for (const seg of allBeforeComma) {
+        if (matchesFilterText(seg, label)) count += 1;
+      }
+      return { value: label, label, count };
+    });
+
+    const majorAll = entries
       .filter((item) => item.count >= 2 && item.label.length >= 2)
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'bn'));
+
+    // Separate standalone primary names (e.g. "গোকুলপুর") from compound sub-names
+    // (e.g. "গোকুলপুর আলোয়া", "গোকুলপুর ধনীপাড়া") already covered by a larger primary name.
+    const primary: typeof entries = [];
+    const sub: typeof entries = [];
+    for (const item of majorAll) {
+      const hasSpace = /\s/.test(item.label);
+      const coveredByLarger =
+        hasSpace &&
+        primary.some(
+          (p) => p.label.length >= 2 && p.count >= item.count && matchesFilterText(item.label, p.label)
+        );
+      if (coveredByLarger) {
+        sub.push(item);
+      } else {
+        primary.push(item);
+      }
+    }
+
     const minor = entries
       .filter((item) => item.count < 2 || item.label.length < 2)
       .sort((a, b) => a.label.localeCompare(b.label, 'bn'));
     if (emptyCount > 0) {
       minor.push({ value: NO_ADDRESS_KEY, label: 'ঠিকানা নেই', count: emptyCount });
     }
-    return { major, minor };
+    return { primary, sub, minor };
   }, [voters]);
 
   const filteredVoters = useMemo(() => {
     const keywords = normalizeText(addressSearch)
       .split(/[,।|]+/)
-      .map((k) => k.trim().toLocaleLowerCase())
+      .map((k) => k.trim())
       .filter(Boolean);
 
     return voters.filter((v) => {
       const beforeComma = getAddressBeforeFirstComma(v.address);
-      const fullAddr = normalizeText(v.address || '').toLocaleLowerCase();
+      const fullAddr = normalizeText(v.address || '');
 
       if (addressFilter === NO_ADDRESS_KEY) {
         if (beforeComma !== '') return false;
-      } else if (addressFilter && beforeComma !== addressFilter) {
+      } else if (addressFilter && !matchesFilterText(beforeComma, addressFilter)) {
         return false;
       }
 
       if (keywords.length > 0) {
-        const target = filterMatchMode === 'first' ? beforeComma.toLocaleLowerCase() : fullAddr;
-        const matched = keywords.some((kw) => target.includes(kw));
+        const target = filterMatchMode === 'first' ? beforeComma : fullAddr;
+        const matched = keywords.some((kw) => matchesFilterText(target, kw));
         if (!matched) return false;
       }
       return true;
@@ -1346,9 +1409,11 @@ export function VoterSlipEngine() {
               value={addressSearch}
               onChange={(e) => {
                 setAddressSearch(e.target.value);
+                // Clear dropdown selection when typing so search always scans ALL voters
+                if (addressFilter) setAddressFilter('');
                 setCurrentPage(0);
               }}
-              placeholder="ঠিকানা লিখে ফিল্টার করুন (একাধিক হলে কমা দিন, যেমন: কদমতলী, হরিদেবপুর)"
+              placeholder="ঠিকানা লিখে ফিল্টার করুন (একাধিক হলে কমা দিন, যেমন: গোকুলপুর, ধনীপাড়া)"
               aria-label="ঠিকানা লিখে ফিল্টার করুন"
               className="min-h-[38px] flex-1 px-3 py-1.5 text-xs border border-[#C5BFB3] bg-white focus:border-[#166534] focus:outline-none"
             />
@@ -1371,14 +1436,25 @@ export function VoterSlipEngine() {
               value={addressFilter}
               onChange={(e) => {
                 setAddressFilter(e.target.value);
+                // Clear typed search when selecting from dropdown so counts always match
+                if (addressSearch) setAddressSearch('');
                 setCurrentPage(0);
               }}
-              className="min-h-[38px] px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white md:max-w-[230px] w-full"
+              className="min-h-[38px] px-2.5 py-1.5 text-xs border border-[#C5BFB3] bg-white md:max-w-[240px] w-full"
             >
               <option value="">সব ঠিকানা ({voters.length} জন)</option>
-              {addressOptions.major.length > 0 && (
-                <optgroup label="প্রধান ঠিকানা (বেশি ভোটার)">
-                  {addressOptions.major.map((opt) => (
+              {addressOptions.primary.length > 0 && (
+                <optgroup label="প্রধান ঠিকানা (একক ও বেশি ভোটার)">
+                  {addressOptions.primary.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label} ({opt.count} জন)
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {addressOptions.sub.length > 0 && (
+                <optgroup label="সাব-ঠিকানা / যৌথ নাম">
+                  {addressOptions.sub.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label} ({opt.count} জন)
                     </option>
@@ -1416,24 +1492,25 @@ export function VoterSlipEngine() {
             </div>
           </div>
 
-          {addressOptions.major.length > 0 && (
+          {addressOptions.primary.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5E0D8]">
               <span className="text-[11px] text-[#57534E] mr-1">দ্রুত নির্বাচন:</span>
               <button
                 type="button"
                 onClick={() => {
                   setAddressFilter('');
+                  setAddressSearch('');
                   setCurrentPage(0);
                 }}
                 className={`px-2.5 py-1 text-[11px] border cursor-pointer ${
-                  addressFilter === ''
+                  addressFilter === '' && addressSearch.trim() === ''
                     ? 'bg-[#166534] text-white border-[#166534]'
                     : 'bg-white text-[#1A1A19] border-[#C5BFB3] hover:border-[#166534]'
                 }`}
               >
                 সব ({voters.length})
               </button>
-              {addressOptions.major.slice(0, 8).map((opt) => {
+              {addressOptions.primary.slice(0, 8).map((opt) => {
                 const active = addressFilter === opt.value;
                 return (
                   <button
@@ -1441,6 +1518,7 @@ export function VoterSlipEngine() {
                     type="button"
                     onClick={() => {
                       setAddressFilter(active ? '' : opt.value);
+                      if (addressSearch) setAddressSearch('');
                       setCurrentPage(0);
                     }}
                     className={`px-2.5 py-1 text-[11px] border cursor-pointer ${
